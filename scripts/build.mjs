@@ -2,7 +2,7 @@
 // Sem dependências: só Node 18+.
 //
 // O que faz:
-//   1. Lê SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY do ambiente (chaves PÚBLICAS, protegidas por RLS).
+//   1. Lê a configuração pública do ambiente; se estiver incompleta, publica sem ligação ao banco.
 //   2. Recusa chaves secretas (sb_secret_… ou JWT com role "service_role").
 //   3. Copia site/ para dist/ e gera dist/config.js com o URL e a chave pública.
 //   4. Verifica a integridade do site (ficheiros e ligações). Se algo falhar, o build falha
@@ -11,6 +11,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { jwtRole, readPublicConfig } from './public-config.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'site');
@@ -22,31 +23,14 @@ const fail = (msg) => {
 };
 
 // ---------------------------------------------------------------- 1. configuração pública
-const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-const key = (process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
-
-if (!url || !key) {
-  fail('faltam as variáveis SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY (ver .env.example e README.md).');
+let setup;
+try {
+  setup = readPublicConfig(process.env);
+} catch (error) {
+  fail(error.message);
 }
-if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) {
-  fail('SUPABASE_URL tem de ter o formato https://<projeto>.supabase.co');
-}
-
-// ---------------------------------------------------------------- 2. nunca chaves secretas
-function jwtRole(token) {
-  const parts = token.split('.');
-  if (parts.length !== 3) return null;
-  try {
-    return JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')).role || null;
-  } catch {
-    return null;
-  }
-}
-if (key.startsWith('sb_secret_') || jwtRole(key) === 'service_role') {
-  fail('SUPABASE_PUBLISHABLE_KEY parece uma chave SECRETA. Só a chave pública (sb_publishable_… ou anon) pode ir para o site.');
-}
-if (!key.startsWith('sb_publishable_') && jwtRole(key) !== 'anon') {
-  fail('SUPABASE_PUBLISHABLE_KEY não parece uma chave pública do Supabase (sb_publishable_… ou JWT com role "anon").');
+if (setup.missing.length) {
+  console.warn('⚠ Faltam as variáveis ' + setup.missing.join(' e ') + '. O site estático será publicado sem ligação ao Supabase; o painel administrativo permanece indisponível.');
 }
 
 // ---------------------------------------------------------------- 3. copiar e gerar config.js
@@ -58,7 +42,7 @@ cpSync(src, out, { recursive: true });
 writeFileSync(
   join(out, 'config.js'),
   '/* Gerado por scripts/build.mjs. Só contém valores públicos. */\n' +
-    'window.MOVA_CONFIG = Object.freeze(' + JSON.stringify({ supabaseUrl: url, supabaseKey: key }) + ');\n'
+    'window.MOVA_CONFIG = Object.freeze(' + JSON.stringify(setup.config) + ');\n'
 );
 
 // ---------------------------------------------------------------- 4. verificações

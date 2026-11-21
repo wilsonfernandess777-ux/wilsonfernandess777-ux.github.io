@@ -43,6 +43,10 @@ npm run preview        # http://localhost:8080   (admin em /admin/)
 O build **recusa** chaves secretas (`sb_secret_…` ou JWT `service_role`) e falha se faltarem ficheiros
 ou ligações entre ecrãs. Se falhar, o Netlify não publica e mantém a última versão boa.
 
+Se faltar uma das variáveis do Supabase, o build emite um aviso e publica os ecrãs estáticos com a
+configuração de conexão vazia. O painel administrativo continua bloqueado e mostra que a ligação
+não está configurada. Variáveis presentes com URL inválida ou chave secreta continuam a impedir a publicação.
+
 ## Publicação (Netlify)
 
 - Branch de produção: `main`. Cada push dispara o build e a publicação.

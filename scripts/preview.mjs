@@ -2,7 +2,7 @@
 // Uso: npm run build && npm run preview   →   http://localhost:8080
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -18,15 +18,34 @@ if (!existsSync(dist)) {
 }
 
 createServer((req, res) => {
-  let path = decodeURIComponent((req.url || '/').split('?')[0]);
+  let path;
+  try {
+    path = decodeURIComponent((req.url || '/').split('?')[0]);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Endereço inválido');
+  }
+  if (path.includes('\0')) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Endereço inválido');
+  }
   if (path === '/') path = '/Main.dc.html'; // igual ao redirecionamento do netlify.toml
   if (path === '/admin') { res.writeHead(301, { Location: '/admin/' }); return res.end(); }
   if (path.endsWith('/')) path += 'index.html';
-  const file = normalize(join(dist, path));
-  if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) {
+  const file = join(dist, path);
+  const withinDist = relative(dist, file);
+  if (withinDist === '..' || withinDist.startsWith('..' + sep) || isAbsolute(withinDist)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Não encontrado');
+  }
+  let content;
+  try {
+    if (!statSync(file).isFile()) throw new Error('Não é um ficheiro');
+    content = readFileSync(file);
+  } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Não encontrado');
   }
   res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' });
-  res.end(readFileSync(file));
+  res.end(content);
 }).listen(port, () => console.log('MOVA em http://localhost:' + port));
