@@ -1,0 +1,16 @@
+# Resultado do build (gerado)
+dist/
+
+# Dependências e ferramentas
+node_modules/
+.netlify/
+
+# Segredos e variáveis locais: nunca no repositório
+.env
+.env.*
+!.env.example
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log

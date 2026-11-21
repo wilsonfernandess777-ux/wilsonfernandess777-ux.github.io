@@ -1,0 +1,39 @@
+# MOVA · configuração do Netlify
+# Cada push para a branch "main" faz o build abaixo e publica a pasta "dist".
+# Se o build falhar, o Netlify NÃO publica e mantém no ar a última versão boa.
+
+[build]
+  command = "node scripts/build.mjs"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+  # SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY são definidas no painel do Netlify
+  # (Site configuration → Environment variables). São valores públicos; nunca usar chaves secretas.
+
+# A app do cliente é composta por páginas estáticas (não é uma SPA de rota única),
+# por isso não há regra "/* → /index.html". A página inicial é o ecrã Início.
+[[redirects]]
+  from = "/"
+  to = "/Main.dc.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin/"
+  status = 301
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Painel administrativo: sem enquadramento em outros sites, sem indexação e com política de
+# conteúdo restrita (só scripts do próprio site e ligações ao Supabase).
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Robots-Tag = "noindex, nofollow"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"

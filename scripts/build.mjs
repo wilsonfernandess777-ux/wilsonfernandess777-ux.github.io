@@ -1,0 +1,104 @@
+// MOVA · build do site para o Netlify (e para uso local).
+// Sem dependências: só Node 18+.
+//
+// O que faz:
+//   1. Lê SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY do ambiente (chaves PÚBLICAS, protegidas por RLS).
+//   2. Recusa chaves secretas (sb_secret_… ou JWT com role "service_role").
+//   3. Copia site/ para dist/ e gera dist/config.js com o URL e a chave pública.
+//   4. Verifica a integridade do site (ficheiros e ligações). Se algo falhar, o build falha
+//      e o Netlify não publica, ficando no ar a última versão boa.
+
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const src = join(root, 'site');
+const out = join(root, 'dist');
+
+const fail = (msg) => {
+  console.error('\n✖ Build cancelado: ' + msg + '\n');
+  process.exit(1);
+};
+
+// ---------------------------------------------------------------- 1. configuração pública
+const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const key = (process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+
+if (!url || !key) {
+  fail('faltam as variáveis SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY (ver .env.example e README.md).');
+}
+if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) {
+  fail('SUPABASE_URL tem de ter o formato https://<projeto>.supabase.co');
+}
+
+// ---------------------------------------------------------------- 2. nunca chaves secretas
+function jwtRole(token) {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    return JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')).role || null;
+  } catch {
+    return null;
+  }
+}
+if (key.startsWith('sb_secret_') || jwtRole(key) === 'service_role') {
+  fail('SUPABASE_PUBLISHABLE_KEY parece uma chave SECRETA. Só a chave pública (sb_publishable_… ou anon) pode ir para o site.');
+}
+if (!key.startsWith('sb_publishable_') && jwtRole(key) !== 'anon') {
+  fail('SUPABASE_PUBLISHABLE_KEY não parece uma chave pública do Supabase (sb_publishable_… ou JWT com role "anon").');
+}
+
+// ---------------------------------------------------------------- 3. copiar e gerar config.js
+if (!existsSync(src)) fail('a pasta site/ não existe.');
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+cpSync(src, out, { recursive: true });
+
+writeFileSync(
+  join(out, 'config.js'),
+  '/* Gerado por scripts/build.mjs. Só contém valores públicos. */\n' +
+    'window.MOVA_CONFIG = Object.freeze(' + JSON.stringify({ supabaseUrl: url, supabaseKey: key }) + ');\n'
+);
+
+// ---------------------------------------------------------------- 4. verificações
+const walk = (dir) =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+const files = walk(out);
+const rel = (p) => relative(out, p).split('\\').join('/');
+const problems = [];
+
+for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/admin.css']) {
+  if (!existsSync(join(out, f))) problems.push('ficheiro em falta: ' + f);
+}
+
+// Componentes e ecrãs referenciados têm de existir.
+for (const p of files.filter((x) => x.endsWith('.dc.html'))) {
+  const text = readFileSync(p, 'utf8');
+  for (const m of text.matchAll(/<dc-import\s+name="([A-Za-z0-9_-]+)"/g)) {
+    if (!existsSync(join(out, m[1] + '.dc.html'))) problems.push(rel(p) + ' importa ' + m[1] + '.dc.html, que não existe');
+  }
+  for (const m of text.matchAll(/href="([A-Za-z0-9_-]+\.dc\.html)"/g)) {
+    if (!existsSync(join(out, m[1]))) problems.push(rel(p) + ' liga a ' + m[1] + ', que não existe');
+  }
+}
+
+// Nenhum segredo no que vai para a internet (a única chave permitida é a pública).
+const secretPatterns = [/sb_secret_[A-Za-z0-9_-]{10,}/, /service_role/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
+for (const p of files.filter((x) => /\.(html|js|css|json|txt|md)$/.test(x))) {
+  if (rel(p) === 'support.js') continue; // runtime de terceiros
+  const text = readFileSync(p, 'utf8');
+  for (const re of secretPatterns) {
+    if (re.test(text)) problems.push('possível segredo (' + re + ') em ' + rel(p));
+  }
+  for (const m of text.matchAll(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g)) {
+    if (jwtRole(m[0]) === 'service_role') problems.push('JWT service_role em ' + rel(p));
+  }
+}
+
+if (problems.length) fail('\n  - ' + problems.join('\n  - '));
+
+console.log('✔ Build concluído: ' + files.length + ' ficheiros em dist/ (' + relative(root, out) + ')');

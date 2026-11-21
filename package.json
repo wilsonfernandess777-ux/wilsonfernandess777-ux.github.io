@@ -1,0 +1,14 @@
+{
+  "name": "mova",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MOVA — marketplace e delivery do Huambo, Angola. Tudo perto. Tudo chega.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
