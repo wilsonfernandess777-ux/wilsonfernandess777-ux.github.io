@@ -145,7 +145,7 @@
     var d = state.demo;
     return '<section class="notice' + (d ? ' is-demo' : '') + '" aria-label="Estado dos dados"><div class="notice-body"><span class="notice-ico">' + ic(d ? 'info' : 'db', 22) + '</span><div>' +
       '<div class="notice-title">' + (d ? 'Modo de demonstração' : 'Valores ainda não ligados') + '</div>' +
-      '<div class="notice-text">' + (d ? 'Valores fictícios, só para avaliar o desenho. Não são resultados reais da MOVA.' : 'A base de dados já está ligada, mas os módulos ainda não leem estes valores. Aparecem a zero até lá.') + '</div></div></div>' +
+      '<div class="notice-text">' + (d ? 'Valores fictícios, só para avaliar o desenho. Não são resultados reais da MOVA.' : 'Os indicadores ainda não consultam a base de dados. Os zeros apresentados são provisórios e não confirmam a existência ou ausência de registos.') + '</div></div></div>' +
       '<div class="switch-row"><span id="sw-l">Ver dados de demonstração</span><button class="switch" id="demo-sw" type="button" role="switch" aria-checked="' + (d ? 'true' : 'false') + '" aria-labelledby="sw-l"></button></div></section>';
   }
   function kpisHtml(D) {
