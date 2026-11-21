@@ -8,20 +8,17 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@1,800&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
 </style>
 </helmet>
-<div role="img" aria-label="MOVA" style="display:inline-flex;align-items:center;gap:{{gap}}px;height:{{h}}px">
-  <svg viewBox="0 0 64 64" width="{{h}}" height="{{h}}" aria-hidden="true" style="display:block;flex:none">
-    <path d="M22 22v-5a10 10 0 0 1 20 0v5" fill="none" stroke="#FF8A00" stroke-width="5.5" stroke-linecap="round"/>
-    <path d="M9.5 21h45l3.600 29.500c.5 4-2.500 7.500-6.500 7.500H12.400c-4 0-7-3.500-6.500-7.500L9.500 21Z" fill="#5415D9" stroke="{{edge}}" stroke-width="1.5"/>
-    <path d="M18.500 47.500 20.500 31.500 32 43 43.500 31.500 45.500 47.500" fill="none" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>
+<!-- Logótipo oficial da MOVA (imagem com fundo transparente). "markOnly" mostra só o ícone da bolsa. -->
+<div role="img" aria-label="MOVA" style="display:inline-flex;align-items:center;height:{{h}}px">
   <sc-if value="{{showWord}}" hint-placeholder-val="{{ true }}">
-    <span style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-weight:800;font-style:italic;font-size:{{fs}}px;letter-spacing:-0.045em;line-height:1;color:{{word}}">Mova</span>
+    <img src="/brand/mova-logo.webp" alt="" width="{{wFull}}" height="{{h}}" decoding="async" style="display:block;height:{{h}}px;width:{{wFull}}px;max-width:none">
+  </sc-if>
+  <sc-if value="{{markOnly}}" hint-placeholder-val="{{ false }}">
+    <img src="/brand/mova-mark.webp" alt="" width="{{wMark}}" height="{{h}}" decoding="async" style="display:block;height:{{h}}px;width:{{wMark}}px;max-width:none">
   </sc-if>
 </div>
 </x-dc>
@@ -29,14 +26,13 @@ body{margin:0}
 class Component extends DCLogic {
   renderVals() {
     const h = this.props.height ?? 48;
-    const light = this.props.variant === 'light';
+    const mark = !!this.props.markOnly;
     return {
       h: h,
-      gap: Math.round(h * 0.16),
-      fs: Math.round(h * 0.86),
-      showWord: !this.props.markOnly,
-      word: light ? '#FFFFFF' : '#180D32',
-      edge: light ? 'rgba(255,255,255,0.28)' : 'rgba(84,21,217,0)'
+      wFull: Math.round(h * 720 / 295),   // proporção do logótipo completo (720 x 295)
+      wMark: Math.round(h * 497 / 360),   // proporção do ícone (497 x 360)
+      showWord: !mark,
+      markOnly: mark
     };
   }
 }

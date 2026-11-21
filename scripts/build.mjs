@@ -83,8 +83,17 @@ const files = walk(out);
 const rel = (p) => relative(out, p).split('\\').join('/');
 const problems = [];
 
-for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/admin.css']) {
+for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/admin.css',
+  'brand/mova-logo.webp', 'brand/mova-mark.webp', 'brand/favicon-64.png', 'favicon.ico', 'apple-touch-icon.png']) {
   if (!existsSync(join(out, f))) problems.push('ficheiro em falta: ' + f);
+}
+
+// Imagens do logótipo e ícones referenciados nas páginas têm de existir.
+for (const p of files.filter((x) => /\.html$/.test(x))) {
+  const text = readFileSync(p, 'utf8');
+  for (const m of text.matchAll(/(?:src|href)="(\/(?:brand\/[A-Za-z0-9._-]+|favicon\.ico|apple-touch-icon\.png))"/g)) {
+    if (!existsSync(join(out, m[1].slice(1)))) problems.push(rel(p) + ' referencia ' + m[1] + ', que não existe');
+  }
 }
 
 // Componentes e ecrãs referenciados têm de existir.

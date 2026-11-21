@@ -19,10 +19,11 @@ Este repositório guarda o código-fonte da MOVA: a app do cliente, o painel adm
 site/                    O que é publicado
   Main.dc.html …         Ecrãs do cliente (Início, Restaurante, Produto, Carrinho, Categorias, Pedidos, Perfil)
   Logo / Icon / Photo / Nav / ProductCard .dc.html   Componentes dos ecrãs
+  brand/                 Logótipo oficial (mova-logo.webp, mova-mark.webp) e ícone do separador. favicon.ico e apple-touch-icon.png ficam na raiz
   mova-data.js           Conteúdo de exemplo dos ecrãs do cliente (ainda não vem da base de dados)
   support.js             Runtime dos ecrãs (React + motor de desenho)
   admin/                 Painel administrativo (entrada protegida em /admin)
-design/                  Quadros de design (Identidade, Estados) e canvas.json. Não são publicados
+design/                  Quadros de design (Identidade, Estados), canvas.json e brand/ (logótipo original em PNG, para gerar novas versões). Não são publicados
 supabase/migrations/     Migrações SQL versionadas (a única forma de mudar a base de dados)
 supabase/functions/      Edge Functions (admin-setup: criação única do administrador). Não são publicadas no Netlify
 scripts/build.mjs        Build: gera dist/ e verifica o site
