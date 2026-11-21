@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOVA — Categorias</title>
+<script src="./support.js"></script>
+<script src="./mova-data.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EFEBF8;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.sc-host[data-sc-name="Photo"]{display:block;width:100%;height:100%}
+button,input{font-family:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
+input::placeholder{color:#756F82;opacity:1}
+.mv-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 20px 12px}
+.mv-chips::-webkit-scrollbar{display:none}
+.mv-lift{transition:transform .2s ease,box-shadow .2s ease}
+.mv-lift:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(24,13,50,.12)}
+@keyframes mvin{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:translateY(0)}}
+</style>
+</helmet>
+<div style="width:100%;max-width:480px;margin:0 auto;min-height:100vh;background:#F7F6FA;display:flex;flex-direction:column;position:relative">
+
+  <sc-if value="{{isGrid}}" hint-placeholder-val="{{ true }}">
+    <header style="padding:22px 20px 6px">
+      <h1 style="margin:0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-0.035em">Categorias</h1>
+      <p style="margin:8px 0 0;font-size:14px;line-height:1.5;font-weight:500;color:#6B6578">Tudo perto. Escolhe por onde começar.</p>
+      <label style="margin-top:18px;display:flex;align-items:center;gap:12px;height:52px;padding:0 18px;box-sizing:border-box;background:#FFFFFF;border-radius:18px;box-shadow:0 6px 20px rgba(24,13,50,0.07)">
+        <dc-import name="Icon" glyph="search" size="20" color="#5415D9" hint-size="20px,20px"></dc-import>
+        <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pesquisar categorias</span>
+        <input type="search" placeholder="O que procuras hoje?" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:15px;font-weight:500;color:#211A2D">
+      </label>
+    </header>
+    <main style="flex:1;padding:18px 20px 28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-content:start">
+      <sc-for list="{{tiles}}" as="c" hint-placeholder-count="6">
+        <button type="button" onClick="{{c.open}}" class="mv-lift" style="position:relative;min-height:132px;border:0;padding:16px;box-sizing:border-box;border-radius:24px;background:#FFFFFF;box-shadow:0 6px 24px rgba(24,13,50,0.07);cursor:pointer;text-align:left;display:flex;flex-direction:column;justify-content:space-between;color:#211A2D">
+          <span style="width:52px;height:52px;border-radius:17px;background:#EFE8FD;display:flex;align-items:center;justify-content:center">
+            <dc-import name="Icon" glyph="{{c.glyph}}" size="26" color="#5415D9" hint-size="26px,26px"></dc-import>
+          </span>
+          <span>
+            <span style="display:block;font-size:15.5px;line-height:1.2;font-weight:800;letter-spacing:-0.02em">{{c.label}}</span>
+            <span style="display:block;margin-top:3px;font-size:12px;font-weight:500;color:#6B6578">{{c.countText}}</span>
+          </span>
+        </button>
+      </sc-for>
+    </main>
+  </sc-if>
+
+  <sc-if value="{{isList}}" hint-placeholder-val="{{ false }}">
+    <header style="display:flex;align-items:center;gap:14px;padding:18px 20px 12px">
+      <button type="button" onClick="{{backToGrid}}" aria-label="Voltar às categorias" style="width:44px;height:44px;border:0;padding:0;cursor:pointer;border-radius:15px;background:#FFFFFF;box-shadow:0 4px 14px rgba(24,13,50,0.08);display:flex;align-items:center;justify-content:center">
+        <dc-import name="Icon" glyph="back" size="22" color="#180D32" hint-size="22px,22px"></dc-import>
+      </button>
+      <div>
+        <h1 style="margin:0;font-size:22px;line-height:1.15;font-weight:800;letter-spacing:-0.03em">{{selLabel}}</h1>
+        <div style="margin-top:3px;font-size:12.5px;font-weight:500;color:#6B6578">{{selCount}} · {{city}}</div>
+      </div>
+    </header>
+    <nav aria-label="Filtrar categoria">
+      <div class="mv-chips">
+        <sc-for list="{{chips}}" as="c" hint-placeholder-count="5">
+          <button type="button" onClick="{{c.open}}" aria-pressed="{{c.on}}" style="flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:0;cursor:pointer;font-size:13.5px;font-weight:700;background:{{c.bg}};color:{{c.fg}};box-shadow:{{c.shadow}};transition:all .25s ease">{{c.label}}</button>
+        </sc-for>
+      </div>
+    </nav>
+
+    <sc-if value="{{hasStores}}" hint-placeholder-val="{{ true }}">
+      <main style="flex:1;padding:6px 20px 28px;display:flex;flex-direction:column;gap:14px;animation:mvin .3s ease">
+        <sc-for list="{{stores}}" as="s" hint-placeholder-count="3">
+          <a class="mv-lift" href="Restaurante.dc.html" style="display:block;background:#FFFFFF;border-radius:26px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+            <div style="position:relative;height:132px;border-radius:26px 26px 0 0">
+              <div style="position:absolute;inset:0;border-radius:26px 26px 0 0;overflow:hidden">
+                <dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="" hint-size="100%,132px"></dc-import>
+              </div>
+              <span style="position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:4px;background:#FFFFFF;border-radius:999px;padding:5px 10px 5px 8px;font-size:12px;line-height:1;font-weight:800;color:#180D32">
+                <dc-import name="Icon" glyph="star" size="13" color="#FF8A00" hint-size="13px,13px"></dc-import>{{s.ratingText}}
+              </span>
+              <sc-if value="{{s.free}}" hint-placeholder-val="{{ false }}">
+                <span style="position:absolute;top:12px;right:12px;background:#FF8A00;color:#180D32;border-radius:999px;padding:5px 10px;font-size:11px;line-height:1;font-weight:800">Entrega grátis</span>
+              </sc-if>
+              <span style="position:absolute;left:16px;bottom:-22px;width:48px;height:48px;border-radius:16px;background:#FFFFFF;box-shadow:0 8px 20px rgba(24,13,50,0.16);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;letter-spacing:-0.03em;color:#5415D9">{{s.initials}}</span>
+            </div>
+            <div style="padding:32px 16px 16px;display:flex;justify-content:space-between;gap:12px;align-items:flex-end">
+              <div style="min-width:0">
+                <div style="font-size:16px;line-height:1.25;font-weight:800;letter-spacing:-0.02em">{{s.name}}</div>
+                <div style="margin-top:3px;font-size:12.5px;font-weight:500;color:#6B6578">{{s.kind}} · {{s.distance}}</div>
+              </div>
+              <div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:12px;font-weight:600">
+                <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="clock" size="14" color="#85808E" hint-size="14px,14px"></dc-import>{{s.eta}}</span>
+                <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="bike" size="14" color="#85808E" hint-size="14px,14px"></dc-import>{{s.feeText}}</span>
+              </div>
+            </div>
+          </a>
+        </sc-for>
+      </main>
+    </sc-if>
+
+    <sc-if value="{{noStores}}" hint-placeholder-val="{{ false }}">
+      <main style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 36px 48px;animation:mvin .3s ease">
+        <div aria-hidden="true" style="position:relative;width:128px;height:128px;display:flex;align-items:center;justify-content:center">
+          <span style="position:absolute;inset:0;border-radius:50%;background:#EFE8FD"></span>
+          <span style="position:absolute;inset:20px;border-radius:50%;background:#FFFFFF;box-shadow:0 12px 28px rgba(84,21,217,0.16)"></span>
+          <span style="position:relative;display:flex"><dc-import name="Icon" glyph="{{selGlyph}}" size="44" color="#5415D9" hint-size="44px,44px"></dc-import></span>
+          <span style="position:absolute;right:12px;top:12px;width:16px;height:16px;border-radius:50%;background:#FF8A00"></span>
+        </div>
+        <h2 style="margin:24px 0 0;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-0.03em">Ainda sem lojas em {{selLabel}}</h2>
+        <p style="margin:10px 0 0;font-size:14px;line-height:1.55;font-weight:500;color:#6B6578">Estamos a juntar as melhores lojas do {{city}}. Volta em breve ou explora outra categoria.</p>
+        <button type="button" onClick="{{backToGrid}}" style="margin-top:24px;min-height:52px;padding:0 26px;border:0;border-radius:999px;background:#5415D9;color:#FFFFFF;font-size:14.5px;font-weight:800;cursor:pointer;box-shadow:0 12px 26px rgba(84,21,217,0.34)">Ver categorias</button>
+      </main>
+    </sc-if>
+  </sc-if>
+
+  <div style="position:sticky;bottom:0;z-index:20">
+    <dc-import name="Nav" active="categories" count="{{count}}" hint-size="100%,92px"></dc-import>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"initial":{"editor":"text","default":""},"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: this.props.initial || '' };
+  }
+  renderVals() {
+    const M = window.MOVA;
+    const s = this.state;
+    const n = (id) => M.stores.filter((x) => x.cat === id).length;
+    const word = (k) => k === 0 ? 'Em breve' : (k === 1 ? '1 loja' : k + ' lojas');
+    const open = (id) => () => this.setState({ sel: id });
+    const cat = M.category(s.sel || 'restaurantes');
+    const list = s.sel ? M.stores.filter((x) => x.cat === s.sel) : [];
+    return {
+      isGrid: !s.sel,
+      isList: !!s.sel,
+      city: M.city,
+      count: M.cartCount(),
+      tiles: M.categories.map((c) => ({ label: c.label, glyph: c.glyph, countText: word(n(c.id)), open: open(c.id) })),
+      chips: M.categories.map((c) => ({
+        label: c.label, on: c.id === s.sel, open: open(c.id),
+        bg: c.id === s.sel ? '#5415D9' : '#FFFFFF',
+        fg: c.id === s.sel ? '#FFFFFF' : '#211A2D',
+        shadow: c.id === s.sel ? '0 8px 18px rgba(84,21,217,0.28)' : '0 2px 10px rgba(24,13,50,0.06)'
+      })),
+      backToGrid: () => this.setState({ sel: '' }),
+      selLabel: cat.label,
+      selGlyph: cat.glyph,
+      selCount: list.length === 0 ? 'Em breve' : (list.length === 1 ? '1 loja' : list.length + ' lojas'),
+      hasStores: list.length > 0,
+      noStores: list.length === 0,
+      stores: list.map((x) => Object.assign({}, x, { ratingText: M.num(x.rating), feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0 }))
+    };
+  }
+}
+</script>
+</body>
+</html>

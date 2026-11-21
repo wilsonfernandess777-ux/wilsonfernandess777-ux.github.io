@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<title>Ícone MOVA</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<svg viewBox="0 0 24 24" width="{{size}}" height="{{size}}" fill="none" stroke="{{color}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;flex:none">
+  <sc-if value="{{g.home}}"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></sc-if>
+  <sc-if value="{{g.grid}}"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></sc-if>
+  <sc-if value="{{g.bag}}"><path d="M5.5 8h13l-1 12h-11l-1-12Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></sc-if>
+  <sc-if value="{{g.receipt}}"><path d="M6 3.5h12V21l-3-2-3 2-3-2-3 2V3.5Z"/><path d="M9.5 8.5h5M9.5 12.5h5"/></sc-if>
+  <sc-if value="{{g.user}}"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.9-3.9 4-5.5 7.5-5.5s6.6 1.6 7.5 5.5"/></sc-if>
+  <sc-if value="{{g.search}}"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></sc-if>
+  <sc-if value="{{g.bell}}"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></sc-if>
+  <sc-if value="{{g.pin}}"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></sc-if>
+  <sc-if value="{{g.chevd}}"><path d="m6 9 6 6 6-6"/></sc-if>
+  <sc-if value="{{g.chevr}}"><path d="m9 6 6 6-6 6"/></sc-if>
+  <sc-if value="{{g.back}}"><path d="M19 12H5M11 5l-7 7 7 7"/></sc-if>
+  <sc-if value="{{g.next}}"><path d="M5 12h14M13 5l7 7-7 7"/></sc-if>
+  <sc-if value="{{g.star}}"><path d="m12 3.6 2.6 5.3 5.8.9-4.2 4.1 1 5.8L12 16.9l-5.2 2.8 1-5.8-4.2-4.1 5.8-.9L12 3.6Z" fill="{{color}}"/></sc-if>
+  <sc-if value="{{g.clock}}"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></sc-if>
+  <sc-if value="{{g.bike}}"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h5l-2.5-7H8"/><path d="m14 17 3-8h2"/></sc-if>
+  <sc-if value="{{g.plus}}"><path d="M12 5v14M5 12h14"/></sc-if>
+  <sc-if value="{{g.minus}}"><path d="M5 12h14"/></sc-if>
+  <sc-if value="{{g.check}}"><path d="m5 12.5 4.5 4.5L19 7.5"/></sc-if>
+  <sc-if value="{{g.x}}"><path d="m6 6 12 12M18 6 6 18"/></sc-if>
+  <sc-if value="{{g.trash}}"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4.5h6V7"/></sc-if>
+  <sc-if value="{{g.shield}}"><path d="M12 3 5 6v5.5c0 4.2 2.8 7.6 7 9.5 4.2-1.9 7-5.3 7-9.5V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.5 10"/></sc-if>
+  <sc-if value="{{g.tag}}"><path d="M3.5 12.2V4.5h7.7l9 9a1.8 1.8 0 0 1 0 2.5L15 21.2a1.8 1.8 0 0 1-2.5 0l-9-9Z"/><circle cx="8" cy="9" r="1.3"/></sc-if>
+  <sc-if value="{{g.note}}"><path d="M5 4h10l4 4v12H5V4Z"/><path d="M8.5 12h7M8.5 16h5"/></sc-if>
+  <sc-if value="{{g.help}}"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8"/><path d="M12 17h.01"/></sc-if>
+  <sc-if value="{{g.logout}}"><path d="M10 4H5v16h5"/><path d="m15 8 4 4-4 4M19 12H9"/></sc-if>
+  <sc-if value="{{g.heart}}"><path d="M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.5a4.2 4.2 0 0 1 7.5 2.2C19.5 15.4 12 20 12 20Z"/></sc-if>
+  <sc-if value="{{g.utensils}}"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10"/><path d="M17 21V3c-2.5 1.5-3.5 4.5-3.5 7.5 0 1.5 1.2 2.5 3.5 2.5"/></sc-if>
+  <sc-if value="{{g.burger}}"><path d="M4 10.5a8 6 0 0 1 16 0H4Z"/><path d="M3.5 14c1.5 1.5 2.5-1.500 4 0s2.500-1.500 4 0 2.500-1.500 4 0 2.500-1.500 4.500 0"/><path d="M5 17c0 2 1.500 3 3.500 3h7c2 0 3.500-1 3.500-3H5Z"/></sc-if>
+  <sc-if value="{{g.fries}}"><path d="M6 10h12l-1.500 11h-9L6 10Z"/><path d="M8 10V4.5M11 10V3M14 10V4M17 10V5.5"/></sc-if>
+  <sc-if value="{{g.pizza}}"><path d="M12 21 4 6.5a15 15 0 0 1 16 0L12 21Z"/><circle cx="10" cy="9.5" r=".9"/><circle cx="14.5" cy="11" r=".9"/><circle cx="12" cy="15" r=".9"/></sc-if>
+  <sc-if value="{{g.bowl}}"><path d="M3.5 11h17a8.5 8.5 0 0 1-17 0Z"/><path d="M9 4c-1 1.200 1 2 0 3.500M13 4c-1 1.200 1 2 0 3.500"/></sc-if>
+  <sc-if value="{{g.bread}}"><path d="M5 10.5C3.500 8 6 5 12 5s8.500 3 7 5.500V19H5v-8.500Z"/><path d="M9 11.500h.01M12 9.500h.01M15 11.500h.01" stroke-width="2.4"/></sc-if>
+  <sc-if value="{{g.cup}}"><path d="M6 6h12l-1.500 14h-9L6 6Z"/><path d="M6.500 11h11"/><path d="m13 6 1.500-3.500"/></sc-if>
+  <sc-if value="{{g.bottle}}"><path d="M10 3h4v3l1.500 3v11a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V9L10 6V3Z"/><path d="M8.500 13.500h7"/></sc-if>
+  <sc-if value="{{g.basket}}"><path d="M3.500 10h17L19 19.500H5L3.500 10Z"/><path d="m8 10 3-6M16 10l-3-6"/></sc-if>
+  <sc-if value="{{g.cross}}"><path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5V4Z"/></sc-if>
+  <sc-if value="{{g.pill}}"><g transform="rotate(-45 12 12)"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></g></sc-if>
+  <sc-if value="{{g.phone}}"><rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/></sc-if>
+  <sc-if value="{{g.headphones}}"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="13.500" width="4" height="6" rx="1.500"/><rect x="16.500" y="13.500" width="4" height="6" rx="1.500"/></sc-if>
+  <sc-if value="{{g.shirt}}"><path d="m8 3.500-5 3 2 4 2.500-1V20h9V9.500l2.500 1 2-4-5-3a4 4 0 0 1-8 0Z"/></sc-if>
+  <sc-if value="{{g.sparkle}}"><path d="M11 4c.7 4.800 2.200 6.300 7 7-4.800.7-6.300 2.200-7 7-.7-4.800-2.200-6.300-7-7 4.800-.7 6.300-2.200 7-7Z"/><path d="M19 3v3M17.500 4.500h3"/></sc-if>
+  <sc-if value="{{g.sofa}}"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 12.500a2 2 0 0 1 4 0V15h10v-2.500a2 2 0 0 1 4 0V18H3v-5.500Z"/><path d="M6 18v2M18 18v2"/></sc-if>
+  <sc-if value="{{g.dots}}"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.2"/></sc-if>
+  <sc-if value="{{g.offline}}"><path d="M3 9a14 14 0 0 1 18 0M6 12.500a9 9 0 0 1 12 0M9 16a4.500 4.500 0 0 1 6 0M12 19.500h.01"/><path d="m3 3 18 18"/></sc-if>
+  <sc-if value="{{g.alert}}"><path d="M12 4 2.500 20h19L12 4Z"/><path d="M12 10v4M12 17.200h.01"/></sc-if>
+  <sc-if value="{{g.box}}"><path d="m3.500 7.500 8.500-4 8.500 4v9L12 20.500l-8.500-4v-9Z"/><path d="m3.500 7.500 8.500 4 8.500-4M12 11.500v9"/></sc-if>
+</svg>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"glyph":{"editor":"text","default":"home"},"size":{"editor":"int","default":24,"min":12,"max":96},"color":{"editor":"color","default":"#5415D9"},"$preview":{"width":48,"height":48}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const g = {};
+    g[this.props.glyph || 'home'] = true;
+    return {
+      g: g,
+      size: this.props.size ?? 24,
+      color: this.props.color ?? '#5415D9'
+    };
+  }
+}
+</script>
+</body>
+</html>

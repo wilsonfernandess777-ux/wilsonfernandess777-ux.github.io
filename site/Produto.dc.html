@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOVA — Produto</title>
+<script src="./support.js"></script>
+<script src="./mova-data.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EFEBF8;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.sc-host[data-sc-name="Photo"]{display:block;width:100%;height:100%}
+button,textarea{font-family:inherit}
+a:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
+textarea::placeholder{color:#756F82;opacity:1}
+@keyframes mvbar{0%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:translateY(0)}}
+@keyframes mvpop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes mvshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+</style>
+</helmet>
+<div style="width:100%;max-width:480px;margin:0 auto;min-height:100vh;background:#F7F6FA;position:relative">
+
+  <header style="position:relative;height:320px;background:#180D32">
+    <div style="position:absolute;inset:0">
+      <dc-import name="Photo" tone="{{p.tone}}" glyph="{{p.glyph}}" img="{{p.img}}" hint-size="100%,320px"></dc-import>
+    </div>
+    <div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(24,13,50,0.55) 0%,rgba(24,13,50,0) 40%)"></div>
+    <div style="position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between">
+      <a href="Restaurante.dc.html" aria-label="Fechar" style="width:44px;height:44px;border-radius:15px;background:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.20);display:flex;align-items:center;justify-content:center">
+        <dc-import name="Icon" glyph="x" size="22" color="#180D32" hint-size="22px,22px"></dc-import>
+      </a>
+      <button type="button" onClick="{{toggleFav}}" aria-pressed="{{fav}}" aria-label="Guardar nos favoritos" style="width:44px;height:44px;border-radius:15px;border:0;padding:0;cursor:pointer;background:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.20);display:flex;align-items:center;justify-content:center">
+        <dc-import name="Icon" glyph="heart" size="22" color="{{favColor}}" hint-size="22px,22px"></dc-import>
+      </button>
+    </div>
+  </header>
+
+  <main style="position:relative;margin-top:-32px;background:#F7F6FA;border-radius:32px 32px 0 0;padding:26px 20px {{bottomPad}}px">
+    <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#5415D9">
+      <span style="width:24px;height:24px;border-radius:8px;background:#EFE8FD;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;letter-spacing:-0.02em">{{s.initials}}</span>{{s.name}}
+    </div>
+    <h1 style="margin:10px 0 0;font-size:26px;line-height:1.12;font-weight:800;letter-spacing:-0.035em">{{p.name}}</h1>
+    <p style="margin:10px 0 0;font-size:14px;line-height:1.55;font-weight:500;color:#6B6578">{{p.desc}}</p>
+    <div style="margin-top:16px;display:flex;align-items:baseline;gap:10px">
+      <span style="font-size:24px;font-weight:800;letter-spacing:-0.03em;color:#180D32">{{basePrice}}</span>
+      <sc-if value="{{oldPrice}}" hint-placeholder-val="{{ false }}">
+        <span style="font-size:14px;font-weight:500;color:#6B6578;text-decoration:line-through">{{oldPrice}}</span>
+        <span style="background:#FF8A00;color:#180D32;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px">{{discount}}</span>
+      </sc-if>
+    </div>
+
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+      <section aria-labelledby="{{g.hid}}" style="margin-top:24px;background:#FFFFFF;border-radius:24px;padding:18px 16px 8px;box-shadow:0 6px 24px rgba(24,13,50,0.06);animation:{{g.anim}}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+          <h2 id="{{g.hid}}" style="margin:0;font-size:16px;line-height:1.2;font-weight:800;letter-spacing:-0.02em">{{g.title}}</h2>
+          <span style="flex:none;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:{{g.tagBg}};color:{{g.tagFg}}">{{g.tag}}</span>
+        </div>
+        <sc-if value="{{g.error}}" hint-placeholder-val="{{ false }}">
+          <div role="alert" style="margin-top:8px;font-size:12.5px;font-weight:700;color:#B3261E">Escolhe uma opção para continuar.</div>
+        </sc-if>
+        <div style="margin-top:6px">
+          <sc-for list="{{g.items}}" as="o" hint-placeholder-count="3">
+            <button type="button" role="{{g.role}}" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="width:100%;min-height:56px;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;gap:14px;text-align:left;border-top:1px solid #F1EEF6;color:#211A2D">
+              <span aria-hidden="true" style="flex:none;width:24px;height:24px;box-sizing:border-box;border-radius:{{g.shape}};border:2px solid {{o.border}};background:{{o.fill}};display:flex;align-items:center;justify-content:center;transition:all .2s ease">
+                <sc-if value="{{o.on}}" hint-placeholder-val="{{ false }}"><dc-import name="Icon" glyph="check" size="14" color="#FFFFFF" hint-size="14px,14px"></dc-import></sc-if>
+              </span>
+              <span style="flex:1;font-size:14.5px;font-weight:600">{{o.label}}</span>
+              <span style="font-size:13.5px;font-weight:700;color:#6B6578">{{o.priceText}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+
+    <section style="margin-top:24px">
+      <label for="obs" style="display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:800;letter-spacing:-0.02em">
+        Observações
+        <span style="font-size:12px;font-weight:600;color:#6B6578">{{noteCount}}/140</span>
+      </label>
+      <textarea id="obs" rows="3" maxlength="140" onInput="{{onNote}}" placeholder="Ex.: sem cebola, molho à parte…" style="margin-top:10px;width:100%;box-sizing:border-box;resize:none;border:1.5px solid #E6E1EF;border-radius:18px;background:#FFFFFF;padding:14px 16px;font-size:14px;line-height:1.5;font-weight:500;color:#211A2D;outline:0"></textarea>
+    </section>
+  </main>
+
+  <div style="position:sticky;bottom:0;z-index:20;padding:12px 16px 18px;background:linear-gradient(180deg,rgba(247,246,250,0) 0%,#F7F6FA 30%)">
+    <sc-if value="{{notDone}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;align-items:center;gap:12px;padding:8px;border-radius:24px;background:#FFFFFF;box-shadow:0 14px 36px rgba(24,13,50,0.18)">
+        <div style="flex:none;display:flex;align-items:center;gap:2px;background:#F7F6FA;border-radius:18px;padding:4px">
+          <button type="button" onClick="{{dec}}" aria-label="Diminuir quantidade" style="width:44px;height:44px;border:0;border-radius:14px;background:{{minusBg}};cursor:pointer;display:flex;align-items:center;justify-content:center">
+            <dc-import name="Icon" glyph="minus" size="18" color="#180D32" hint-size="18px,18px"></dc-import>
+          </button>
+          <span aria-live="polite" style="min-width:30px;text-align:center;font-size:16px;font-weight:800">{{qty}}</span>
+          <button type="button" onClick="{{inc}}" aria-label="Aumentar quantidade" style="width:44px;height:44px;border:0;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(24,13,50,0.08)">
+            <dc-import name="Icon" glyph="plus" size="18" color="#5415D9" hint-size="18px,18px"></dc-import>
+          </button>
+        </div>
+        <button type="button" onClick="{{addToCart}}" style="flex:1;min-width:0;min-height:56px;border:0;border-radius:18px;background:#FF8A00;color:#180D32;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 18px;font-size:14.5px;font-weight:800;box-shadow:0 10px 22px rgba(255,138,0,0.34)">
+          <span>Adicionar</span>
+          <span style="letter-spacing:-0.02em">{{total}}</span>
+        </button>
+      </div>
+    </sc-if>
+    <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="padding:16px;border-radius:26px;background:#180D32;color:#FFFFFF;box-shadow:0 16px 40px rgba(24,13,50,0.40);animation:mvbar .35s ease">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span style="width:40px;height:40px;flex:none;border-radius:50%;background:#FF8A00;display:flex;align-items:center;justify-content:center;animation:mvpop .45s cubic-bezier(.2,.9,.3,1.4)"><dc-import name="Icon" glyph="check" size="22" color="#180D32" hint-size="22px,22px"></dc-import></span>
+          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:15px;font-weight:800">Adicionado ao carrinho</span>
+            <span style="font-size:12.5px;font-weight:500;color:rgba(255,255,255,0.74)">{{qty}} × {{p.name}} · {{total}}</span>
+          </span>
+        </div>
+        <div style="margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+          <a href="Restaurante.dc.html" style="min-height:48px;border-radius:16px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:700">Continuar</a>
+          <a href="Carrinho.dc.html" style="min-height:48px;border-radius:16px;background:#FF8A00;color:#180D32;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:800">Ver carrinho</a>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"productId":{"editor":"text","default":"b1"},"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { qty: 1, picks: {}, noteLen: 0, fav: false, done: false, errors: {}, shake: 0 };
+  }
+  renderVals() {
+    const M = window.MOVA;
+    const s = this.state;
+    const p = M.product(this.props.productId || 'b1');
+    const st = M.store(p.store);
+    const groupsDef = M.options[p.id] || [];
+    let extra = 0;
+    const groups = groupsDef.map((g) => {
+      const sel = s.picks[g.id] || [];
+      const items = g.items.map((o) => {
+        const on = sel.indexOf(o.id) >= 0;
+        if (on) { extra += o.price; }
+        return {
+          label: o.label,
+          priceText: o.price ? '+ ' + M.kz(o.price) : '',
+          on: on,
+          border: on ? '#5415D9' : '#C9C4D3',
+          fill: on ? '#5415D9' : '#FFFFFF',
+          pick: () => this.setState((x) => {
+            const cur = x.picks[g.id] || [];
+            let next;
+            if (g.multi) { next = cur.indexOf(o.id) >= 0 ? cur.filter((i) => i !== o.id) : cur.concat(o.id); }
+            else { next = [o.id]; }
+            return { picks: Object.assign({}, x.picks, { [g.id]: next }), errors: Object.assign({}, x.errors, { [g.id]: false }) };
+          })
+        };
+      });
+      const err = !!s.errors[g.id];
+      return {
+        hid: 'h-' + g.id, title: g.title,
+        tag: g.required ? 'Obrigatório' : 'Opcional',
+        tagBg: g.required ? '#FFF1DD' : '#F1EEF6',
+        tagFg: g.required ? '#8A4B00' : '#6B6578',
+        role: g.multi ? 'checkbox' : 'radio',
+        shape: g.multi ? '8px' : '50%',
+        error: err,
+        anim: err ? 'mvshake .35s ease' : 'none',
+        items: items
+      };
+    });
+    const unit = p.price + extra;
+    return {
+      p: p, s: st,
+      basePrice: M.kz(p.price),
+      oldPrice: p.old ? M.kz(p.old) : '',
+      discount: p.old ? '-' + M.discount(p) + '%' : '',
+      groups: groups,
+      qty: s.qty,
+      total: M.kz(unit * s.qty),
+      minusBg: s.qty > 1 ? '#FFFFFF' : 'transparent',
+      noteCount: s.noteLen,
+      onNote: (e) => this.setState({ noteLen: e.target.value.length }),
+      inc: () => this.setState((x) => ({ qty: Math.min(x.qty + 1, 20) })),
+      dec: () => this.setState((x) => ({ qty: Math.max(x.qty - 1, 1) })),
+      fav: s.fav,
+      favColor: s.fav ? '#FF8A00' : '#180D32',
+      toggleFav: () => this.setState((x) => ({ fav: !x.fav })),
+      addToCart: () => {
+        const missing = {};
+        let bad = false;
+        groupsDef.forEach((g) => {
+          if (g.required && !(s.picks[g.id] && s.picks[g.id].length)) { missing[g.id] = true; bad = true; }
+        });
+        if (bad) { this.setState({ errors: missing }); return; }
+        this.setState({ done: true });
+      },
+      done: s.done,
+      notDone: !s.done,
+      bottomPad: 32
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<title>Espaço de fotografia</title>
+<script src="./support.js"></script>
+<script src="./mova-data.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+html,body{margin:0;height:100%}
+#dc-root{height:100%}
+.sc-host[data-sc-name="Photo"]{display:block;width:100%;height:100%}
+</style>
+</helmet>
+<div style="position:relative;width:100%;height:100%;overflow:hidden;background:{{bg}}">
+  <sc-if value="{{img}}" hint-placeholder-val="{{ false }}">
+    <img src="{{img}}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">
+  </sc-if>
+  <sc-if value="{{noImg}}" hint-placeholder-val="{{ true }}">
+    <div aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(circle at 78% 14%,rgba(255,255,255,.30),rgba(255,255,255,0) 58%)"></div>
+    <div aria-hidden="true" style="position:absolute;left:{{x}}%;top:54%;height:74%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.30),rgba(255,255,255,.07) 62%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.30),0 22px 36px -14px rgba(0,0,0,.38)"></div>
+    <div aria-hidden="true" style="position:absolute;left:{{x}}%;top:54%;height:32%;aspect-ratio:1/1;transform:translate(-50%,-50%)">
+      <dc-import name="Icon" glyph="{{glyph}}" size="100%" color="#FFFFFF" hint-size="100%,100%"></dc-import>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tone":{"editor":"text","default":"grill"},"glyph":{"editor":"text","default":"burger"},"img":{"editor":"text","default":""},"x":{"editor":"int","default":50,"min":10,"max":90},"$preview":{"width":200,"height":160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const M = window.MOVA || { tones: {} };
+    const img = this.props.img || '';
+    return {
+      bg: M.tones[this.props.tone || 'grill'] || M.tones.grill || '#5415D9',
+      img: img,
+      noImg: !img,
+      glyph: this.props.glyph || 'burger',
+      x: this.props.x ?? 50
+    };
+  }
+}
+</script>
+</body>
+</html>

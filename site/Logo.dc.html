@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<title>Logótipo MOVA</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@1,800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div role="img" aria-label="MOVA" style="display:inline-flex;align-items:center;gap:{{gap}}px;height:{{h}}px">
+  <svg viewBox="0 0 64 64" width="{{h}}" height="{{h}}" aria-hidden="true" style="display:block;flex:none">
+    <path d="M22 22v-5a10 10 0 0 1 20 0v5" fill="none" stroke="#FF8A00" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M9.5 21h45l3.600 29.500c.5 4-2.500 7.500-6.500 7.500H12.400c-4 0-7-3.500-6.500-7.500L9.500 21Z" fill="#5415D9" stroke="{{edge}}" stroke-width="1.5"/>
+    <path d="M18.500 47.500 20.500 31.500 32 43 43.500 31.500 45.500 47.500" fill="none" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <sc-if value="{{showWord}}" hint-placeholder-val="{{ true }}">
+    <span style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-weight:800;font-style:italic;font-size:{{fs}}px;letter-spacing:-0.045em;line-height:1;color:{{word}}">Mova</span>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["light","dark"],"default":"dark"},"height":{"editor":"int","default":48,"min":16,"max":160},"markOnly":{"editor":"boolean","default":false},"$preview":{"width":280,"height":84}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const h = this.props.height ?? 48;
+    const light = this.props.variant === 'light';
+    return {
+      h: h,
+      gap: Math.round(h * 0.16),
+      fs: Math.round(h * 0.86),
+      showWord: !this.props.markOnly,
+      word: light ? '#FFFFFF' : '#180D32',
+      edge: light ? 'rgba(255,255,255,0.28)' : 'rgba(84,21,217,0)'
+    };
+  }
+}
+</script>
+</body>
+</html>

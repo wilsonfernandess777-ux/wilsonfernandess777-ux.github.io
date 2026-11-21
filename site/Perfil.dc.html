@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOVA — Perfil</title>
+<script src="./support.js"></script>
+<script src="./mova-data.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EFEBF8;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
+.mv-row{transition:background .2s ease}
+.mv-row:hover{background:#FAF8FE}
+</style>
+</helmet>
+<div style="width:100%;max-width:480px;margin:0 auto;min-height:100vh;background:#F7F6FA;display:flex;flex-direction:column;position:relative">
+
+  <header style="position:relative;overflow:hidden;background:#180D32;border-radius:0 0 32px 32px;padding:26px 20px 64px;color:#FFFFFF">
+    <div aria-hidden="true" style="position:absolute;right:-70px;top:-90px;width:240px;height:240px;border-radius:50%;background:#5415D9;opacity:.38"></div>
+    <h1 style="position:relative;margin:0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-0.035em">Perfil</h1>
+    <div style="position:relative;margin-top:22px;display:flex;align-items:center;gap:16px">
+      <span aria-hidden="true" style="width:68px;height:68px;flex:none;border-radius:24px;background:#FFFFFF;color:#5415D9;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;letter-spacing:-0.03em;box-shadow:0 10px 24px rgba(0,0,0,0.26)">{{initials}}</span>
+      <div style="min-width:0">
+        <div style="font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-0.025em">{{u.name}}</div>
+        <div style="margin-top:5px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:rgba(255,255,255,0.78)">
+          <dc-import name="Icon" glyph="pin" size="15" color="#FF8A00" hint-size="15px,15px"></dc-import>{{u.address}}
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main style="flex:1;padding:0 20px 28px">
+    <section aria-label="Conta" style="position:relative;margin-top:-34px;background:#FFFFFF;border-radius:26px;box-shadow:0 14px 38px rgba(24,13,50,0.12);overflow:hidden">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+        <a class="mv-row" href="{{r.href}}" style="display:flex;align-items:center;gap:14px;min-height:68px;padding:0 18px;border-top:{{r.divider}}">
+          <span style="width:44px;height:44px;flex:none;border-radius:15px;background:#EFE8FD;display:flex;align-items:center;justify-content:center">
+            <dc-import name="Icon" glyph="{{r.glyph}}" size="22" color="#5415D9" hint-size="22px,22px"></dc-import>
+          </span>
+          <span style="flex:1;min-width:0">
+            <span style="display:block;font-size:15px;font-weight:700;letter-spacing:-0.01em">{{r.label}}</span>
+            <span style="display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:#6B6578">{{r.note}}</span>
+          </span>
+          <dc-import name="Icon" glyph="chevr" size="20" color="#85808E" hint-size="20px,20px"></dc-import>
+        </a>
+      </sc-for>
+    </section>
+
+    <section aria-label="Sobre a MOVA" style="margin-top:20px;display:flex;align-items:center;gap:14px;padding:18px;border-radius:26px;background:#5415D9;color:#FFFFFF;box-shadow:0 14px 32px rgba(84,21,217,0.30)">
+      <dc-import name="Logo" variant="light" markOnly="true" height="46" hint-size="46px,46px"></dc-import>
+      <div style="min-width:0">
+        <div style="font-size:15px;font-weight:800;letter-spacing:-0.02em">{{slogan}}</div>
+        <div style="margin-top:3px;font-size:12.5px;font-weight:500;color:rgba(255,255,255,0.82)">A MOVA começa no {{city}}.</div>
+      </div>
+    </section>
+  </main>
+
+  <div style="position:sticky;bottom:0;z-index:20">
+    <dc-import name="Nav" active="profile" count="{{count}}" hint-size="100%,92px"></dc-import>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const M = window.MOVA;
+    const rows = [
+      { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html' },
+      { glyph: 'pin', label: 'Morada de entrega', note: M.user.address, href: '#' },
+      { glyph: 'heart', label: 'Favoritos', note: 'Lojas e produtos guardados', href: '#' },
+      { glyph: 'help', label: 'Ajuda', note: 'Perguntas e contacto', href: '#' }
+    ];
+    return {
+      u: M.user,
+      initials: M.user.name.split(' ').map((w) => w.charAt(0)).slice(0, 2).join(''),
+      rows: rows.map((r, i) => Object.assign({}, r, { divider: i === 0 ? 'none' : '1px solid #F1EEF6' })),
+      slogan: M.brand.slogan,
+      city: M.city,
+      count: M.cartCount()
+    };
+  }
+}
+</script>
+</body>
+</html>
