@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<title>MOVA — Estados e feedback</title>
+<script src="./support.js"></script>
+<script src="./mova-data.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
+@keyframes mvshimmer{0%{background-position:-240px 0}100%{background-position:240px 0}}
+.mv-sk{background:linear-gradient(90deg,#ECE8F4 0%,#F7F5FB 50%,#ECE8F4 100%);background-size:480px 100%;animation:mvshimmer 1.4s linear infinite}
+</style>
+</helmet>
+<div style="width:1440px;height:720px;box-sizing:border-box;background:#F7F6FA;padding:56px 80px;display:flex;flex-direction:column;gap:28px">
+  <div>
+    <h1 style="margin:0;font-size:28px;font-weight:800;letter-spacing:-0.035em">Estados e feedback</h1>
+    <p style="margin:8px 0 0;font-size:14px;font-weight:500;color:#6B6578">Cada momento de espera, sucesso, erro ou vazio tem desenho próprio. Mensagens curtas, tom calmo, sempre com um próximo passo.</p>
+  </div>
+
+  <div style="flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px">
+
+    <section aria-labelledby="e1" style="background:#EFEBF8;border-radius:28px;padding:22px;display:flex;flex-direction:column;gap:16px">
+      <h2 id="e1" style="margin:0;font-size:13px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#4A4457">Carregamento</h2>
+      <div aria-hidden="true" style="background:#FFFFFF;border-radius:24px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+        <div class="mv-sk" style="height:120px;border-radius:24px 24px 0 0"></div>
+        <div style="padding:30px 16px 16px;display:flex;flex-direction:column;gap:10px">
+          <div class="mv-sk" style="height:16px;width:60%;border-radius:8px"></div>
+          <div class="mv-sk" style="height:12px;width:40%;border-radius:6px"></div>
+          <div style="display:flex;gap:12px;margin-top:6px"><div class="mv-sk" style="height:12px;width:70px;border-radius:6px"></div><div class="mv-sk" style="height:12px;width:56px;border-radius:6px"></div></div>
+        </div>
+      </div>
+      <div aria-hidden="true" style="display:flex;gap:14px;align-items:center;background:#FFFFFF;border-radius:22px;padding:12px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+        <div class="mv-sk" style="width:76px;height:76px;border-radius:18px;flex:none"></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:10px"><div class="mv-sk" style="height:14px;width:70%;border-radius:7px"></div><div class="mv-sk" style="height:12px;width:45%;border-radius:6px"></div><div class="mv-sk" style="height:12px;width:55%;border-radius:6px"></div></div>
+      </div>
+      <p style="margin:0;font-size:12.5px;line-height:1.5;font-weight:500;color:#6B6578">Esqueletos com a forma exata do conteúdo, para o ecrã não saltar quando os dados chegam.</p>
+    </section>
+
+    <section aria-labelledby="e2" style="background:#EFEBF8;border-radius:28px;padding:22px;display:flex;flex-direction:column;gap:16px">
+      <h2 id="e2" style="margin:0;font-size:13px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#4A4457">Sucesso</h2>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:20px;background:#180D32;color:#FFFFFF;box-shadow:0 16px 36px rgba(24,13,50,0.28)">
+        <span style="width:32px;height:32px;flex:none;border-radius:50%;background:#FF8A00;display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="check" size="18" color="#180D32" hint-size="18px,18px"></dc-import></span>
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:800">Adicionado ao carrinho</span><span style="font-size:12px;color:rgba(255,255,255,0.74)">Hambúrguer Clássico</span></span>
+        <span style="font-size:13px;font-weight:800;color:#FF8A00">Ver carrinho</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;padding:10px;border-radius:20px;background:#FFFFFF;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+        <span style="width:48px;height:48px;flex:none;border-radius:16px;background:#5415D9;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(84,21,217,0.28)"><dc-import name="Icon" glyph="check" size="24" color="#FFFFFF" hint-size="24px,24px"></dc-import></span>
+        <span style="font-size:13.5px;font-weight:700">Botão de adicionar confirma com visto laranja e um pequeno salto.</span>
+      </div>
+      <div style="background:#FFFFFF;border-radius:24px;padding:20px;box-shadow:0 6px 24px rgba(24,13,50,0.07);text-align:center">
+        <span style="width:56px;height:56px;margin:0 auto;border-radius:50%;background:#E3F5EA;display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="check" size="28" color="#1A6B3F" hint-size="28px,28px"></dc-import></span>
+        <div style="margin-top:12px;font-size:16px;font-weight:800;letter-spacing:-0.02em">Pedido recebido</div>
+        <div style="margin-top:4px;font-size:12.5px;line-height:1.5;color:#6B6578">A loja já está a preparar o teu pedido.</div>
+      </div>
+    </section>
+
+    <section aria-labelledby="e3" style="background:#EFEBF8;border-radius:28px;padding:22px;display:flex;flex-direction:column;gap:16px">
+      <h2 id="e3" style="margin:0;font-size:13px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#4A4457">Erro</h2>
+      <div style="background:#FFFFFF;border-radius:24px;padding:20px;box-shadow:0 6px 24px rgba(24,13,50,0.07);text-align:center">
+        <span style="width:56px;height:56px;margin:0 auto;border-radius:50%;background:#EFE8FD;display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="offline" size="28" color="#5415D9" hint-size="28px,28px"></dc-import></span>
+        <div style="margin-top:12px;font-size:16px;font-weight:800;letter-spacing:-0.02em">Sem ligação à internet</div>
+        <div style="margin-top:4px;font-size:12.5px;line-height:1.5;color:#6B6578">Verifica a rede e tenta outra vez. O teu carrinho continua guardado.</div>
+        <span style="margin-top:16px;display:inline-flex;align-items:center;min-height:44px;padding:0 22px;border-radius:999px;background:#5415D9;color:#FFFFFF;font-size:13.5px;font-weight:800">Tentar novamente</span>
+      </div>
+      <div style="background:#FFFFFF;border-radius:24px;padding:16px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:15px;font-weight:800">Ponto da carne</span><span style="font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:#FFF1DD;color:#8A4B00">Obrigatório</span></div>
+        <div style="margin-top:8px;font-size:12.5px;font-weight:700;color:#B3261E">Escolhe uma opção para continuar.</div>
+      </div>
+      <p style="margin:0;font-size:12.5px;line-height:1.5;font-weight:500;color:#6B6578">Erros dizem o que aconteceu e o que fazer. O vermelho aparece só em texto de erro, nunca em fundos grandes.</p>
+    </section>
+
+    <section aria-labelledby="e4" style="background:#EFEBF8;border-radius:28px;padding:22px;display:flex;flex-direction:column;gap:16px">
+      <h2 id="e4" style="margin:0;font-size:13px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#4A4457">Vazio</h2>
+      <div style="background:#FFFFFF;border-radius:24px;padding:22px 20px;box-shadow:0 6px 24px rgba(24,13,50,0.07);text-align:center">
+        <div aria-hidden="true" style="position:relative;width:88px;height:88px;margin:0 auto;display:flex;align-items:center;justify-content:center">
+          <span style="position:absolute;inset:0;border-radius:50%;background:#EFE8FD"></span>
+          <span style="position:absolute;inset:14px;border-radius:50%;background:#FFFFFF;box-shadow:0 8px 20px rgba(84,21,217,0.16)"></span>
+          <span style="position:relative;display:flex"><dc-import name="Icon" glyph="bag" size="30" color="#5415D9" hint-size="30px,30px"></dc-import></span>
+          <span style="position:absolute;right:8px;top:8px;width:12px;height:12px;border-radius:50%;background:#FF8A00"></span>
+        </div>
+        <div style="margin-top:14px;font-size:16px;font-weight:800;letter-spacing:-0.02em">O teu carrinho está vazio</div>
+        <div style="margin-top:4px;font-size:12.5px;line-height:1.5;color:#6B6578">Escolhe os teus favoritos e junta lojas num só pedido.</div>
+      </div>
+      <div style="background:#FFFFFF;border-radius:24px;padding:22px 20px;box-shadow:0 6px 24px rgba(24,13,50,0.07);text-align:center">
+        <span style="width:56px;height:56px;margin:0 auto;border-radius:50%;background:#EFE8FD;display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="search" size="26" color="#5415D9" hint-size="26px,26px"></dc-import></span>
+        <div style="margin-top:12px;font-size:16px;font-weight:800;letter-spacing:-0.02em">Sem resultados</div>
+        <div style="margin-top:4px;font-size:12.5px;line-height:1.5;color:#6B6578">Tenta outra palavra ou explora as categorias.</div>
+      </div>
+    </section>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

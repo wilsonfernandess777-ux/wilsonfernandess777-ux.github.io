@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<title>MOVA — Identidade visual</title>
+<script src="./support.js"></script>
+<script src="./mova-data.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
+</style>
+</helmet>
+<div style="width:1440px;height:1960px;box-sizing:border-box;background:#F7F6FA;display:flex;flex-direction:column">
+
+  <header style="position:relative;overflow:hidden;height:300px;flex:none;background:#180D32;display:flex;align-items:center;justify-content:space-between;padding:0 80px">
+    <div aria-hidden="true" style="position:absolute;right:-120px;top:-160px;width:520px;height:520px;border-radius:50%;background:#5415D9;opacity:.38"></div>
+    <div style="position:relative">
+      <dc-import name="Logo" variant="light" height="96" hint-size="320px,96px"></dc-import>
+      <div style="margin-top:22px;font-size:26px;font-weight:700;letter-spacing:-0.02em;color:#FFFFFF">Tudo perto. <span style="color:#FF8A00">Tudo chega.</span></div>
+    </div>
+    <div style="position:relative;max-width:420px;text-align:right;font-size:15px;line-height:1.6;font-weight:500;color:rgba(255,255,255,0.78)">Identidade visual e sistema de design da MOVA. Marketplace e delivery do Huambo, pensado primeiro para o telemóvel.</div>
+  </header>
+
+  <main style="flex:1;padding:56px 80px 64px;display:flex;flex-direction:column;gap:56px">
+
+    <section aria-labelledby="h-cor">
+      <h2 id="h-cor" style="margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-0.03em">Cor</h2>
+      <p style="margin:0 0 22px;font-size:14px;font-weight:500;color:#6B6578">O roxo é a identidade. O laranja aparece só onde há ação, preço promocional ou indicador.</p>
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:16px">
+        <sc-for list="{{colors}}" as="c" hint-placeholder-count="7">
+          <div style="background:#FFFFFF;border-radius:22px;overflow:hidden;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+            <div style="height:96px;background:{{c.hex}};box-shadow:{{c.edge}}"></div>
+            <div style="padding:14px 14px 16px">
+              <div style="font-size:14px;font-weight:800;letter-spacing:-0.01em">{{c.name}}</div>
+              <div style="margin-top:3px;font-size:12.5px;font-weight:600;color:#5415D9">{{c.hex}}</div>
+              <div style="margin-top:6px;font-size:12px;line-height:1.4;font-weight:500;color:#6B6578">{{c.role}}</div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <p style="margin:16px 0 0;font-size:12.5px;line-height:1.5;font-weight:500;color:#6B6578">Nota de contraste: #85808E serve para ícones inativos e texto grande. Para texto pequeno sobre branco usa-se #6B6578, que cumpre 4,5:1. O laranja nunca leva texto branco; leva #180D32.</p>
+    </section>
+
+    <section aria-labelledby="h-tipo" style="display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;align-items:start">
+      <div>
+        <h2 id="h-tipo" style="margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-0.03em">Tipografia</h2>
+        <p style="margin:0 0 22px;font-size:14px;font-weight:500;color:#6B6578">Plus Jakarta Sans. Geométrica, moderna e legível em ecrãs pequenos. Títulos em 800 com tracking negativo.</p>
+        <div style="font-size:112px;line-height:1;font-weight:800;letter-spacing:-0.05em;color:#5415D9">Aa</div>
+        <div style="margin-top:14px;font-size:14px;line-height:1.6;font-weight:500;color:#6B6578;max-width:360px">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 Kz . , % ç ã é ó</div>
+      </div>
+      <div style="background:#FFFFFF;border-radius:26px;padding:8px 28px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+        <sc-for list="{{type}}" as="t" hint-placeholder-count="5">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 0;border-top:{{t.divider}}">
+            <span style="font-size:{{t.size}}px;line-height:1.15;font-weight:{{t.weight}};letter-spacing:{{t.track}};color:#211A2D">{{t.sample}}</span>
+            <span style="flex:none;text-align:right;font-size:12px;line-height:1.5;font-weight:600;color:#6B6578">{{t.name}}<br>{{t.spec}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-comp">
+      <h2 id="h-comp" style="margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-0.03em">Componentes</h2>
+      <p style="margin:0 0 22px;font-size:14px;font-weight:500;color:#6B6578">Cantos generosos, sombras suaves com tom roxo e alvos de toque de pelo menos 44 px.</p>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px">
+        <div style="background:#FFFFFF;border-radius:26px;padding:26px;box-shadow:0 6px 24px rgba(24,13,50,0.07);display:flex;flex-direction:column;gap:16px">
+          <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#6B6578">Botões</div>
+          <span style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:19px;background:#FF8A00;color:#180D32;font-size:15px;font-weight:800;box-shadow:0 12px 24px rgba(255,138,0,0.32)">Finalizar compra <dc-import name="Icon" glyph="next" size="18" color="#180D32" hint-size="18px,18px"></dc-import></span>
+          <span style="display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:19px;background:#5415D9;color:#FFFFFF;font-size:15px;font-weight:800;box-shadow:0 12px 24px rgba(84,21,217,0.32)">Explorar lojas</span>
+          <span style="display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:19px;background:#EFE8FD;color:#5415D9;font-size:15px;font-weight:800">Continuar a comprar</span>
+        </div>
+        <div style="background:#FFFFFF;border-radius:26px;padding:26px;box-shadow:0 6px 24px rgba(24,13,50,0.07);display:flex;flex-direction:column;gap:18px">
+          <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#6B6578">Etiquetas e preço</div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+            <span style="padding:6px 12px;border-radius:999px;background:#FF8A00;color:#180D32;font-size:12px;font-weight:800">-17%</span>
+            <span style="padding:6px 12px;border-radius:999px;background:#E3F5EA;color:#1A6B3F;font-size:12px;font-weight:700">Entrega grátis</span>
+            <span style="padding:6px 12px;border-radius:999px;background:#EFE8FD;color:#5415D9;font-size:12px;font-weight:700">Verificada</span>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:26px;font-weight:800;letter-spacing:-0.03em;color:#180D32">Kz 7.500</span><span style="font-size:14px;font-weight:500;color:#6B6578;text-decoration:line-through">Kz 9.000</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span style="min-height:44px;padding:0 18px;border-radius:999px;background:#5415D9;color:#FFFFFF;font-size:13.5px;font-weight:700;display:flex;align-items:center;box-shadow:0 8px 18px rgba(84,21,217,0.28)">Combos</span>
+            <span style="min-height:44px;padding:0 18px;border-radius:999px;background:#FFFFFF;color:#211A2D;font-size:13.5px;font-weight:700;display:flex;align-items:center;box-shadow:0 2px 10px rgba(24,13,50,0.10)">Bebidas</span>
+          </div>
+        </div>
+        <div style="background:#FFFFFF;border-radius:26px;padding:26px;box-shadow:0 6px 24px rgba(24,13,50,0.07);display:flex;flex-direction:column;gap:18px">
+          <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#6B6578">Forma e sombra</div>
+          <div style="display:flex;gap:14px;align-items:flex-end">
+            <sc-for list="{{radii}}" as="r" hint-placeholder-count="4">
+              <div style="flex:1;display:flex;flex-direction:column;gap:8px;align-items:center">
+                <div style="width:100%;aspect-ratio:1/1;background:#EFE8FD;border:2px solid #5415D9;border-radius:{{r.px}}px;box-sizing:border-box"></div>
+                <span style="font-size:12px;font-weight:700;color:#6B6578">{{r.px}} px</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;gap:14px">
+            <div style="flex:1;height:56px;border-radius:18px;background:#FFFFFF;box-shadow:0 6px 24px rgba(24,13,50,0.07);outline:1px solid #F1EEF6;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#6B6578">Repouso</div>
+            <div style="flex:1;height:56px;border-radius:18px;background:#FFFFFF;box-shadow:0 14px 34px rgba(24,13,50,0.12);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#6B6578">Elevado</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-ico">
+      <h2 id="h-ico" style="margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-0.03em">Iconografia</h2>
+      <p style="margin:0 0 22px;font-size:14px;font-weight:500;color:#6B6578">Traço de 1,8 px, pontas redondas, grelha de 24 px. Um único conjunto em todo o produto.</p>
+      <div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px">
+        <sc-for list="{{icons}}" as="i" hint-placeholder-count="12">
+          <div style="aspect-ratio:1/1;background:#FFFFFF;border-radius:20px;box-shadow:0 4px 16px rgba(24,13,50,0.06);display:flex;align-items:center;justify-content:center">
+            <dc-import name="Icon" glyph="{{i.g}}" size="28" color="#5415D9" hint-size="28px,28px"></dc-import>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      colors: [
+        { name: 'Roxo MOVA', hex: '#5415D9', role: 'Identidade, ações primárias, estado ativo', edge: 'none' },
+        { name: 'Roxo profundo', hex: '#180D32', role: 'Fundos escuros, cabeçalhos, texto sobre laranja', edge: 'none' },
+        { name: 'Laranja', hex: '#FF8A00', role: 'Botão principal, promoções, indicadores', edge: 'none' },
+        { name: 'Branco', hex: '#FFFFFF', role: 'Cartões e superfícies', edge: 'inset 0 -1px 0 #ECE8F4' },
+        { name: 'Fundo suave', hex: '#F7F6FA', role: 'Fundo das páginas', edge: 'inset 0 -1px 0 #ECE8F4' },
+        { name: 'Texto principal', hex: '#211A2D', role: 'Títulos e corpo', edge: 'none' },
+        { name: 'Texto secundário', hex: '#85808E', role: 'Ícones inativos, apoio', edge: 'none' }
+      ],
+      type: [
+        { name: 'Título de ecrã', spec: '28 / 800 / -3,5%', size: 28, weight: 800, track: '-0.035em', sample: 'Categorias', divider: 'none' },
+        { name: 'Título de secção', spec: '19 / 800 / -2,5%', size: 19, weight: 800, track: '-0.025em', sample: 'Restaurantes populares', divider: '1px solid #F1EEF6' },
+        { name: 'Preço', spec: '17 / 800 / -2%', size: 17, weight: 800, track: '-0.02em', sample: 'Kz 5.000', divider: '1px solid #F1EEF6' },
+        { name: 'Corpo', spec: '14 / 500', size: 14, weight: 500, track: '0', sample: 'Carne grelhada, queijo, alface, tomate e molho da casa.', divider: '1px solid #F1EEF6' },
+        { name: 'Legenda', spec: '12 / 500', size: 12, weight: 500, track: '0', sample: 'Entrega em 25 a 35 min · 1,2 km', divider: '1px solid #F1EEF6' }
+      ],
+      radii: [{ px: 12 }, { px: 18 }, { px: 24 }, { px: 32 }],
+      icons: ['home','grid','bag','receipt','user','search','bell','pin','star','clock','bike','heart','utensils','burger','pizza','bowl','bread','cup','basket','cross','phone','shirt','sparkle','sofa'].map((g) => ({ g: g }))
+    };
+  }
+}
+</script>
+</body>
+</html>
