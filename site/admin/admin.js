@@ -1,0 +1,323 @@
+/* MOVA Administração: layout, dashboard e entrada protegida.
+   - Entrada: Supabase Auth (e-mail + palavra-passe) com a chave PÚBLICA de /config.js. O painel só abre se a
+     conta estiver na tabela "admins". Essa tabela só se escreve no servidor, por isso ninguém se torna
+     administrador por conta própria. Este ecrã de entrada é só experiência de utilização: a proteção real dos
+     dados está nas políticas RLS da base de dados.
+   - Os valores do dashboard continuam a zero: ainda não são lidos da base de dados (módulos por desenvolver).
+     DataSource é o único ponto a trocar quando esses módulos existirem.
+   - Os dados de demonstração só aparecem com o interruptor ligado e vêm sempre identificados. */
+(function () {
+  'use strict';
+
+  /* ---------------------------------------------------------------- Autenticação */
+  var CFG = window.MOVA_CONFIG || {};
+  var SESSION_KEY = 'mova.admin.session';
+
+  var Auth = {
+    ready: !!(CFG.supabaseUrl && CFG.supabaseKey),
+    call: function (method, path, body, token) {
+      var headers = { apikey: CFG.supabaseKey, 'Content-Type': 'application/json' };
+      if (token) { headers.Authorization = 'Bearer ' + token; }
+      return fetch(CFG.supabaseUrl + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
+        .then(function (r) {
+          return r.text().then(function (t) {
+            var data = null;
+            try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
+            return { ok: r.ok, status: r.status, data: data };
+          });
+        });
+    },
+    load: function () {
+      try { var raw = window.localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+    },
+    save: function (s) { try { window.localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) { /* sem armazenamento: a sessão dura só esta página */ } },
+    clear: function () { try { window.localStorage.removeItem(SESSION_KEY); } catch (e) { /* nada a limpar */ } },
+    fromToken: function (d) {
+      return { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: d.expires_at || (Math.floor(Date.now() / 1000) + (d.expires_in || 3600)), user: { id: d.user && d.user.id, email: d.user && d.user.email } };
+    },
+    signIn: function (email, password) {
+      return Auth.call('POST', '/auth/v1/token?grant_type=password', { email: email, password: password }).then(function (r) {
+        if (r.ok && r.data && r.data.access_token) { var s = Auth.fromToken(r.data); Auth.save(s); return { session: s }; }
+        if (r.status === 400 || r.status === 401) { return { error: 'E-mail ou palavra-passe incorretos.' }; }
+        if (r.status === 429) { return { error: 'Demasiadas tentativas. Espera um pouco e tenta de novo.' }; }
+        return { error: 'Não foi possível entrar agora. Tenta de novo dentro de instantes.' };
+      }, function () { return { error: 'Sem ligação ao servidor. Verifica a internet e tenta de novo.' }; });
+    },
+    current: function () {
+      var s = Auth.load();
+      if (!s || !s.access_token) { return Promise.resolve(null); }
+      if (s.expires_at - 30 > Math.floor(Date.now() / 1000)) { return Promise.resolve(s); }
+      return Auth.call('POST', '/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh_token }).then(function (r) {
+        if (r.ok && r.data && r.data.access_token) { var n = Auth.fromToken(r.data); Auth.save(n); return n; }
+        Auth.clear(); return null;
+      }, function () { return null; });
+    },
+    isAdmin: function (s) {
+      return Auth.call('GET', '/rest/v1/admins?select=user_id&limit=1', null, s.access_token).then(function (r) {
+        return !!(r.ok && r.data && r.data.length === 1 && r.data[0].user_id === s.user.id);
+      }, function () { return false; });
+    },
+    signOut: function () {
+      var s = Auth.load();
+      Auth.clear();
+      if (s && s.access_token) { Auth.call('POST', '/auth/v1/logout', null, s.access_token).then(function () {}, function () {}); }
+    }
+  };
+
+  var NAV = [
+    { id: 'visao-geral', label: 'Visão geral', icon: 'dash', text: '' },
+    { id: 'lojas', label: 'Lojas', icon: 'store', text: 'Gestão de lojas e restaurantes.' },
+    { id: 'categorias', label: 'Categorias', icon: 'grid', text: 'Gestão das categorias do marketplace.' },
+    { id: 'produtos-e-menus', label: 'Produtos e menus', icon: 'box', text: 'Gestão de produtos e menus das lojas.' },
+    { id: 'encomendas', label: 'Encomendas', icon: 'receipt', text: 'Acompanhamento das encomendas.' },
+    { id: 'pagamentos', label: 'Pagamentos', icon: 'wallet', text: 'Controlo de pagamentos.' },
+    { id: 'clientes', label: 'Clientes', icon: 'users', text: 'Consulta de clientes.' },
+    { id: 'entregadores', label: 'Entregadores', icon: 'bike', text: 'Gestão de entregadores.' },
+    { id: 'promocoes', label: 'Promoções', icon: 'percent', text: 'Gestão de promoções e banners.' },
+    { id: 'relatorios', label: 'Relatórios', icon: 'chart', text: 'Estatísticas e relatórios.' },
+    { id: 'configuracoes', label: 'Configurações', icon: 'sliders', text: 'Configurações da plataforma.' }
+  ];
+
+  var REAL = { orders: 0, pending: 0, stores: 0, customers: 0, revenue: 0, couriers: 0, recent: [], activity: [], week: [0, 0, 0, 0, 0, 0, 0], avgTime: '' };
+  var DEMO = {
+    orders: 128, pending: 9, stores: 14, customers: 342, revenue: 1184500, couriers: 11, avgTime: '34 min',
+    week: [12, 18, 15, 22, 19, 27, 15],
+    recent: [
+      { id: 'MV-2048', cust: 'Ana Paula', store: 'Burger House', val: 9500, st: 'pend', date: 'Hoje, 14:30' },
+      { id: 'MV-2047', cust: 'Carlos Mendes', store: 'Pizza Lovers', val: 8500, st: 'prep', date: 'Hoje, 14:12' },
+      { id: 'MV-2046', cust: 'Joana Kiala', store: 'Sabor de Casa', val: 7500, st: 'way', date: 'Hoje, 13:48' },
+      { id: 'MV-2045', cust: 'Pedro Sambo', store: 'Supermercado Ideal', val: 12300, st: 'done', date: 'Hoje, 12:05' },
+      { id: 'MV-2044', cust: 'Luísa Chivela', store: 'Farmácia Saúde+', val: 2800, st: 'done', date: 'Ontem, 19:40' },
+      { id: 'MV-2043', cust: 'Manuel Tchipita', store: 'Padaria Central', val: 3100, st: 'cancel', date: 'Ontem, 18:22' }
+    ],
+    activity: [
+      { icon: 'store', t: 'Loja "Burger House" adicionada', m: 'Hoje, 11:20' },
+      { icon: 'grid', t: 'Categoria "Padarias" atualizada', m: 'Hoje, 10:05' },
+      { icon: 'percent', t: 'Promoção "Combo Clássico" criada', m: 'Ontem, 17:40' },
+      { icon: 'bike', t: 'Entregador cadastrado', m: 'Ontem, 15:12' },
+      { icon: 'box', t: 'Produto "Hambúrguer Especial" atualizado', m: 'Ontem, 09:30' }
+    ]
+  };
+  var STATUS = { pend: 'Pendente', prep: 'Em preparação', way: 'A caminho', done: 'Entregue', cancel: 'Cancelada' };
+
+  var DataSource = { overview: function (demo) { return demo ? DEMO : REAL; } };
+
+  var state = { route: 'visao-geral', demo: false };
+  var $ = function (id) { return document.getElementById(id); };
+  var page = $('page'), side = $('side'), scrim = $('scrim'), menuBtn = $('menu-btn'), bell = $('bell'), bellPop = $('bell-pop');
+  var toastTimer = null;
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ic(name, size, cls) {
+    return '<svg class="ic' + (cls ? ' ' + cls : '') + '" width="' + size + '" height="' + size + '" aria-hidden="true"><use href="#i-' + name + '" xlink:href="#i-' + name + '"/></svg>';
+  }
+  function kz(n) { return 'Kz ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function int(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function findNav(id) { for (var i = 0; i < NAV.length; i++) { if (NAV[i].id === id) { return NAV[i]; } } return null; }
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 3800);
+  }
+
+  /* Menu lateral */
+  function renderNav() {
+    var out = '';
+    for (var i = 0; i < NAV.length; i++) {
+      var n = NAV[i];
+      out += '<a href="#' + n.id + '"' + (n.id === state.route ? ' aria-current="page"' : '') + '>' + ic(n.icon, 22) + '<span>' + esc(n.label) + '</span></a>';
+    }
+    $('nav').innerHTML = out;
+  }
+  function setDrawer(open) {
+    side.className = 'side' + (open ? ' is-open' : '');
+    scrim.hidden = !open;
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { var a = side.querySelector('a[aria-current]') || side.querySelector('a'); if (a) { a.focus(); } }
+    else if (window.innerWidth < 1024 && document.activeElement && side.contains(document.activeElement)) { menuBtn.focus(); }
+  }
+  function drawerOpen() { return side.className.indexOf('is-open') > -1; }
+
+  /* Blocos do dashboard */
+  function noticeHtml() {
+    var d = state.demo;
+    return '<section class="notice' + (d ? ' is-demo' : '') + '" aria-label="Estado dos dados"><div class="notice-body"><span class="notice-ico">' + ic(d ? 'info' : 'db', 22) + '</span><div>' +
+      '<div class="notice-title">' + (d ? 'Modo de demonstração' : 'Valores ainda não ligados') + '</div>' +
+      '<div class="notice-text">' + (d ? 'Valores fictícios, só para avaliar o desenho. Não são resultados reais da MOVA.' : 'A base de dados já está ligada, mas os módulos ainda não leem estes valores. Aparecem a zero até lá.') + '</div></div></div>' +
+      '<div class="switch-row"><span id="sw-l">Ver dados de demonstração</span><button class="switch" id="demo-sw" type="button" role="switch" aria-checked="' + (d ? 'true' : 'false') + '" aria-labelledby="sw-l"></button></div></section>';
+  }
+  function kpisHtml(D) {
+    var defs = [
+      { icon: 'receipt', label: 'Total de encomendas', v: int(D.orders), r: 'Nenhuma encomenda registada', d: 'Todas as encomendas registadas' },
+      { icon: 'clock', label: 'Encomendas pendentes', v: int(D.pending), r: 'Nada a aguardar', d: 'A aguardar confirmação', alert: true },
+      { icon: 'store', label: 'Lojas cadastradas', v: int(D.stores), r: 'Nenhuma loja cadastrada', d: 'Lojas e restaurantes' },
+      { icon: 'users', label: 'Clientes', v: int(D.customers), r: 'Nenhum cliente registado', d: 'Contas de clientes' },
+      { icon: 'wallet', label: 'Receita registada', v: kz(D.revenue), r: 'Sem receita registada', d: 'Valor total registado' },
+      { icon: 'bike', label: 'Entregadores', v: int(D.couriers), r: 'Nenhum entregador cadastrado', d: 'Entregadores cadastrados' }
+    ];
+    var out = '<section class="kpis" aria-label="Indicadores">';
+    for (var i = 0; i < defs.length; i++) {
+      var k = defs[i];
+      out += '<article class="card kpi' + (k.alert && D.pending > 0 ? ' is-alert' : '') + '"><span class="kpi-ico">' + ic(k.icon, 26) + '</span>' +
+        '<div class="kpi-label">' + k.label + '</div><div class="kpi-value">' + k.v + '</div><div class="kpi-desc">' + (state.demo ? k.d : k.r) + '</div>' +
+        (state.demo ? '<span class="tag tag-demo">Demo</span>' : '') + '</article>';
+    }
+    return out + '</section>';
+  }
+  function emptyHtml(icon, title, text) {
+    return '<div class="empty"><span class="empty-ico">' + ic(icon, 34) + '</span><h3>' + title + '</h3><p>' + text + '</p></div>';
+  }
+  function ordersHtml(D) {
+    var body;
+    if (!D.recent.length) {
+      body = emptyHtml('inbox', 'Ainda não há encomendas', 'Quando os clientes fizerem pedidos, as encomendas mais recentes aparecem aqui.');
+    } else {
+      body = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Encomenda</th><th>Cliente</th><th>Estabelecimento</th><th>Valor</th><th>Estado</th><th>Data</th></tr></thead><tbody>';
+      for (var i = 0; i < D.recent.length; i++) {
+        var o = D.recent[i];
+        body += '<tr><td class="c-id">' + esc(o.id) + '</td><td class="c-cust">' + esc(o.cust) + '</td><td class="c-store">' + esc(o.store) + '</td><td class="c-val">' + kz(o.val) + '</td>' +
+          '<td class="c-status"><span class="chip st-' + o.st + '">' + STATUS[o.st] + '</span></td><td class="c-date">' + esc(o.date) + '</td></tr>';
+      }
+      body += '</tbody></table></div>';
+    }
+    return '<section class="card" aria-labelledby="h-orders"><div class="card-head"><div><h2 class="card-title" id="h-orders">Encomendas recentes</h2></div>' + (state.demo ? '<span class="tag tag-demo">Demonstração</span>' : '') + '</div>' + body + '</section>';
+  }
+  function activityHtml(D) {
+    var body;
+    if (!D.activity.length) {
+      body = emptyHtml('pulse', 'Sem atividade registada', 'As alterações feitas pela administração ficam registadas aqui.');
+    } else {
+      body = '<ul class="feed">';
+      for (var i = 0; i < D.activity.length; i++) {
+        var a = D.activity[i];
+        body += '<li><span class="feed-ico">' + ic(a.icon, 20) + '</span><div><div class="feed-t">' + esc(a.t) + '</div><div class="feed-m">Administrador · ' + esc(a.m) + '</div></div></li>';
+      }
+      body += '</ul>';
+    }
+    return '<section class="card" aria-labelledby="h-act"><div class="card-head"><h2 class="card-title" id="h-act">Atividade recente</h2>' + (state.demo ? '<span class="tag tag-demo">Demonstração</span>' : '') + '</div>' + body + '</section>';
+  }
+  function chartSvg(week) {
+    var days = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], max = 1, i, W = 560, base = 150, plot = 104, slot = W / 7, bw = 34;
+    for (i = 0; i < week.length; i++) { if (week[i] > max) { max = week[i]; } }
+    var s = '<svg class="chart" viewBox="0 0 560 190" role="img" aria-label="Encomendas por dia nos últimos 7 dias"><line class="grid" x1="0" x2="560" y1="' + base + '" y2="' + base + '"/><line class="grid" x1="0" x2="560" y1="' + (base - plot / 2) + '" y2="' + (base - plot / 2) + '"/>';
+    for (i = 0; i < 7; i++) {
+      var d = new Date(); d.setDate(d.getDate() - (6 - i));
+      var h = week[i] > 0 ? Math.max(6, Math.round(week[i] / max * plot)) : 5, x = Math.round(slot * i + (slot - bw) / 2), last = i === 6;
+      s += '<rect class="' + (week[i] === 0 ? 'bar-zero' : (last ? 'bar-now' : 'bar')) + '" x="' + x + '" y="' + (base - h) + '" width="' + bw + '" height="' + h + '" rx="9"/>';
+      if (week[i] > 0) { s += '<text class="val" x="' + (x + bw / 2) + '" y="' + (base - h - 8) + '" text-anchor="middle">' + week[i] + '</text>'; }
+      s += '<text class="lbl" x="' + (x + bw / 2) + '" y="176" text-anchor="middle">' + (last ? 'hoje' : days[d.getDay()]) + '</text>';
+    }
+    return s + '</svg>';
+  }
+  function summaryHtml(D) {
+    var has = D.orders > 0, today = D.week[6];
+    var stats = [
+      { l: 'Encomendas hoje', v: has ? int(today) : '0' },
+      { l: 'Valor médio', v: has ? kz(D.revenue / D.orders) : '—' },
+      { l: 'Tempo médio de entrega', v: D.avgTime || '—' }
+    ], sh = '';
+    for (var i = 0; i < stats.length; i++) { sh += '<div class="stat"><div class="stat-l">' + stats[i].l + '</div><div class="stat-v">' + stats[i].v + '</div></div>'; }
+    return '<section class="card" aria-labelledby="h-sum"><div class="card-head"><div><h2 class="card-title" id="h-sum">Resumo da operação</h2></div>' +
+      '<span class="city">' + ic('pin', 16) + 'Huambo, Angola</span></div><div class="stats3">' + sh + '</div>' +
+      '<div class="chart-wrap"><div class="chart-title">Encomendas nos últimos 7 dias</div>' + chartSvg(D.week) +
+      (has ? '' : '<p class="chart-note">Sem encomendas neste período. O gráfico preenche-se quando houver pedidos.</p>') + '</div></section>';
+  }
+  function quickHtml() {
+    var q = [
+      { to: 'lojas', icon: 'store', t: 'Adicionar loja' },
+      { to: 'produtos-e-menus', icon: 'box', t: 'Adicionar produto' },
+      { to: 'encomendas', icon: 'receipt', t: 'Ver encomendas' },
+      { to: 'entregadores', icon: 'bike', t: 'Cadastrar entregador' }
+    ], out = '';
+    for (var i = 0; i < q.length; i++) {
+      out += '<a class="qa" href="#' + q[i].to + '"><span class="qa-ico">' + ic(q[i].icon, 22) + '</span><span><div class="qa-t">' + q[i].t + '</div><div class="qa-s">Em breve</div></span></a>';
+    }
+    return '<section class="card" aria-labelledby="h-q"><div class="card-head"><div><h2 class="card-title" id="h-q">Ações rápidas</h2><p class="card-sub">Os módulos chegam nas próximas etapas.</p></div></div><div class="quick">' + out + '</div></section>';
+  }
+  function overviewHtml() {
+    var D = DataSource.overview(state.demo);
+    return noticeHtml() + kpisHtml(D) + ordersHtml(D) + '<div class="row">' + activityHtml(D) + summaryHtml(D) + '</div>' + quickHtml();
+  }
+  function moduleHtml(n) {
+    return '<section class="card module" aria-labelledby="h-mod"><span class="empty-ico">' + ic(n.icon, 40) + '</span><span class="tag tag-demo">Próxima etapa</span><h2 id="h-mod">' + esc(n.label) + '</h2><p>' + esc(n.text) + ' Este módulo ainda não está disponível e será desenvolvido numa próxima etapa.</p><a class="btn" href="#visao-geral">' + ic('arrow', 18) + 'Voltar à visão geral</a></section>';
+  }
+
+  /* Render e rotas */
+  function render() {
+    var n = findNav(state.route) || NAV[0];
+    $('page-title').textContent = n.label;
+    renderNav();
+    page.innerHTML = n.id === 'visao-geral' ? overviewHtml() : moduleHtml(n);
+    var sw = $('demo-sw');
+    if (sw) { sw.onclick = function () { state.demo = !state.demo; render(); var again = $('demo-sw'); if (again) { again.focus(); } }; }
+  }
+  function onRoute(userNav) {
+    var id = (location.hash || '').replace('#', '');
+    state.route = findNav(id) ? id : 'visao-geral';
+    render();
+    if (drawerOpen()) { setDrawer(false); }
+    if (userNav) { window.scrollTo(0, 0); }
+  }
+
+  /* Eventos */
+  window.addEventListener('hashchange', function () { onRoute(true); });
+  menuBtn.onclick = function () { setDrawer(!drawerOpen()); };
+  $('side-close').onclick = function () { setDrawer(false); };
+  scrim.onclick = function () { setDrawer(false); };
+  $('logout').onclick = function () { Auth.signOut(); state.demo = false; if (drawerOpen()) { setDrawer(false); } showGate(); };
+  $('search').onsubmit = function (e) { e.preventDefault(); toast('A pesquisa global será ligada aos módulos numa próxima etapa.'); };
+  function setBell(open) { bellPop.hidden = !open; bell.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  bell.onclick = function (e) { e.stopPropagation(); setBell(bellPop.hidden); };
+  document.addEventListener('click', function (e) { if (!bellPop.hidden && !bellPop.contains(e.target)) { setBell(false); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      if (!bellPop.hidden) { setBell(false); bell.focus(); }
+      else if (drawerOpen()) { setDrawer(false); }
+    }
+  });
+  window.addEventListener('resize', function () { if (window.innerWidth >= 1024 && drawerOpen()) { setDrawer(false); } });
+
+  /* Entrada: mostra o login ou o painel */
+  var gate = $('gate'), appEl = $('app'), loginForm = $('login-form'), gateLoading = $('gate-loading'), gateError = $('gate-error'), gateFatal = $('gate-fatal'), started = false;
+
+  function showGate(msg) {
+    appEl.hidden = true; gate.hidden = false;
+    gateLoading.hidden = true; loginForm.hidden = false;
+    $('lg-pass').value = '';
+    gateError.textContent = msg || ''; gateError.hidden = !msg;
+    $('lg-submit').disabled = false; $('lg-submit').textContent = 'Entrar';
+    window.setTimeout(function () { $('lg-email').focus(); }, 0);
+  }
+  function showApp(session) {
+    gate.hidden = true; appEl.hidden = false;
+    $('me-email').textContent = session.user.email || 'Administração MOVA';
+    if (!started) { started = true; onRoute(false); }
+  }
+  function fatal(msg) {
+    appEl.hidden = true; gate.hidden = false; gateLoading.hidden = true; loginForm.hidden = true;
+    gateFatal.textContent = msg; gateFatal.hidden = false;
+  }
+  function enter(session) {
+    return Auth.isAdmin(session).then(function (ok) {
+      if (ok) { showApp(session); return; }
+      Auth.signOut();
+      showGate('Esta conta não tem permissão de administração.');
+    });
+  }
+
+  loginForm.onsubmit = function (e) {
+    e.preventDefault();
+    var email = $('lg-email').value.trim(), pass = $('lg-pass').value, btn = $('lg-submit');
+    if (!email || !pass) { gateError.textContent = 'Escreve o e-mail e a palavra-passe.'; gateError.hidden = false; return; }
+    btn.disabled = true; btn.textContent = 'A entrar…'; gateError.hidden = true;
+    Auth.signIn(email, pass).then(function (r) { return r.error ? showGate(r.error) : enter(r.session); });
+  };
+
+  if (!Auth.ready) {
+    fatal('A ligação ao servidor não está configurada. Contacta a equipa técnica.');
+  } else {
+    Auth.current().then(function (s) { return s ? enter(s) : showGate(); });
+  }
+})();
