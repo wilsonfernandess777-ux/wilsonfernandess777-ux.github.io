@@ -34,11 +34,12 @@ netlify.toml             Build, pasta publicada, redirecionamentos e cabeçalhos
 Precisas de Node 18 ou superior. Não há dependências para instalar.
 
 ```bash
-export SUPABASE_URL="https://<projeto>.supabase.co"
-export SUPABASE_PUBLISHABLE_KEY="sb_publishable_..."   # chave PÚBLICA do painel do Supabase
 npm run build
 npm run preview        # http://localhost:8080   (admin em /admin/)
 ```
+
+O URL e a chave pública do Supabase vêm do ficheiro `supabase.public.json`. Se quiseres usar outro projeto
+(por exemplo, para testes), define as variáveis `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, que têm prioridade.
 
 O build **recusa** chaves secretas (`sb_secret_…` ou JWT `service_role`) e falha se faltarem ficheiros
 ou ligações entre ecrãs. Se falhar, o Netlify não publica e mantém a última versão boa.
@@ -47,8 +48,9 @@ ou ligações entre ecrãs. Se falhar, o Netlify não publica e mantém a últim
 
 - Branch de produção: `main`. Cada push dispara o build e a publicação.
 - Comando de build: `node scripts/build.mjs`. Pasta publicada: `dist`.
-- Variáveis de ambiente (Netlify → Site configuration → Environment variables):
-  `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`. São valores públicos.
+- Configuração do Supabase: `supabase.public.json` (só valores públicos: URL do projeto e chave publicável).
+  Opcionalmente, as variáveis `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` no Netlify (Site configuration →
+  Environment variables) têm prioridade sobre o ficheiro. **Nunca** uma chave secreta ou `service_role`.
 - A app do cliente é feita de páginas estáticas, por isso não há regra de SPA `/* → /index.html`.
   `/` mostra o ecrã Início e `/admin` redireciona para `/admin/`.
 

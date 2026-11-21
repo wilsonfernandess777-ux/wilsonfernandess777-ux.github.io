@@ -22,11 +22,23 @@ const fail = (msg) => {
 };
 
 // ---------------------------------------------------------------- 1. configuração pública
-const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-const key = (process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+// Ordem: variáveis de ambiente (têm prioridade) e, se faltarem, o ficheiro supabase.public.json.
+// Esse ficheiro só tem valores PÚBLICOS (URL do projeto e chave publicável), feitos para viajar no
+// código do site; a segurança dos dados está nas políticas RLS, não no segredo destes valores.
+let filePublic = {};
+const publicFile = join(root, 'supabase.public.json');
+if (existsSync(publicFile)) {
+  try {
+    filePublic = JSON.parse(readFileSync(publicFile, 'utf8'));
+  } catch {
+    fail('supabase.public.json não é um JSON válido.');
+  }
+}
+const url = (process.env.SUPABASE_URL || filePublic.supabaseUrl || '').trim().replace(/\/+$/, '');
+const key = (process.env.SUPABASE_PUBLISHABLE_KEY || filePublic.supabasePublishableKey || '').trim();
 
 if (!url || !key) {
-  fail('faltam as variáveis SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY (ver .env.example e README.md).');
+  fail('faltam o URL e a chave pública do Supabase (variáveis SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY, ou o ficheiro supabase.public.json; ver README.md).');
 }
 if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) {
   fail('SUPABASE_URL tem de ter o formato https://<projeto>.supabase.co');
