@@ -9,9 +9,9 @@ export function jwtRole(token) {
   }
 }
 
-export function readPublicConfig(env) {
-  const url = (env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const key = (env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+export function readPublicConfig(env, filePublic = {}) {
+  const url = (env.SUPABASE_URL || filePublic.supabaseUrl || '').trim().replace(/\/+$/, '');
+  const key = (env.SUPABASE_PUBLISHABLE_KEY || filePublic.supabasePublishableKey || '').trim();
   const missing = [!url && 'SUPABASE_URL', !key && 'SUPABASE_PUBLISHABLE_KEY'].filter(Boolean);
 
   if (/^https:\/\/[a-z0-9-]+\.supabase\.com$/.test(url)) {

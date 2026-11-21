@@ -2,7 +2,8 @@
 // Sem dependências: só Node 18+.
 //
 // O que faz:
-//   1. Lê a configuração pública do ambiente; se estiver incompleta, publica sem ligação ao banco.
+//   1. Lê a configuração pública do ambiente ou de supabase.public.json; se estiver incompleta,
+//      publica sem ligação ao banco.
 //   2. Recusa chaves secretas (sb_secret_… ou JWT com role "service_role").
 //   3. Copia site/ para dist/ e gera dist/config.js com o URL e a chave pública.
 //   4. Verifica a integridade do site (ficheiros e ligações). Se algo falhar, o build falha
@@ -23,14 +24,26 @@ const fail = (msg) => {
 };
 
 // ---------------------------------------------------------------- 1. configuração pública
+// Ordem: variáveis de ambiente (têm prioridade) e, se faltarem, o ficheiro supabase.public.json.
+// Esse ficheiro só tem valores PÚBLICOS (URL do projeto e chave publicável), feitos para viajar no
+// código do site; a segurança dos dados está nas políticas RLS, não no segredo destes valores.
+let filePublic = {};
+const publicFile = join(root, 'supabase.public.json');
+if (existsSync(publicFile)) {
+  try {
+    filePublic = JSON.parse(readFileSync(publicFile, 'utf8'));
+  } catch {
+    fail('supabase.public.json não é um JSON válido.');
+  }
+}
 let setup;
 try {
-  setup = readPublicConfig(process.env);
+  setup = readPublicConfig(process.env, filePublic);
 } catch (error) {
   fail(error.message);
 }
 if (setup.missing.length) {
-  console.warn('⚠ Faltam as variáveis ' + setup.missing.join(' e ') + '. O site estático será publicado sem ligação ao Supabase; o painel administrativo permanece indisponível.');
+  console.warn('⚠ Falta a configuração ' + setup.missing.join(' e ') + ' nas variáveis de ambiente ou em supabase.public.json. O site estático será publicado sem ligação ao Supabase; o painel administrativo permanece indisponível.');
 }
 
 // ---------------------------------------------------------------- 3. copiar e gerar config.js

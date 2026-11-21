@@ -8,8 +8,8 @@
 
 [build.environment]
   NODE_VERSION = "20"
-  # SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY são definidas no painel do Netlify
-  # (Site configuration → Environment variables). São valores públicos; nunca usar chaves secretas.
+  # O URL e a chave PÚBLICA do Supabase vêm de supabase.public.json. Se existirem as variáveis
+  # SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY no painel do Netlify, têm prioridade. Nunca chaves secretas.
 
 # A app do cliente é composta por páginas estáticas (não é uma SPA de rota única),
 # por isso não há regra "/* → /index.html". A página inicial é o ecrã Início.

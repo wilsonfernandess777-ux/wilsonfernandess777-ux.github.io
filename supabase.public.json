@@ -1,0 +1,5 @@
+{
+  "_nota": "Valores PÚBLICOS do projeto Supabase 'Mova Startup'. A chave publicável foi feita para ir no código do site. Nunca coloques aqui a chave secreta nem service_role: o build recusa-as. As variáveis SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY, se existirem no ambiente, têm prioridade.",
+  "supabaseUrl": "https://klshoatsvvjaytiagved.supabase.co",
+  "supabasePublishableKey": "sb_publishable_fPSRiF0Q0613TF0beWJIHA_C3Knx0Dt"
+}
