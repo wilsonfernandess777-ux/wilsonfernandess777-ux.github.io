@@ -245,6 +245,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .gate-input { width: 100%; height: 50px; padding: 0 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); color: var(--fg); font-size: 16px; font-weight: 500; }
 .gate-input:focus { outline: 2px solid var(--focus); outline-offset: 1px; background: var(--surface); }
 .gate-error { margin-top: 14px; padding: 11px 14px; border-radius: 14px; background: var(--bad-tint); color: var(--bad-ink); font-size: 13px; font-weight: 600; }
+.gate-hint { margin-top: 14px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .gate-btn { justify-content: center; width: 100%; margin-top: 18px; border: 0; cursor: pointer; }
 .gate-btn[disabled] { opacity: 0.7; cursor: progress; }
 .gate-loading { padding: 18px 0 6px; color: var(--muted); font-size: 14px; font-weight: 600; }

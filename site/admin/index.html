@@ -56,10 +56,27 @@
 
     <div class="gate-loading" id="gate-loading">A verificar a sessão…</div>
 
+    <!-- Primeiro acesso: só aparece enquanto ainda não existe administrador. A conta cria-se uma única vez. -->
+    <form class="gate-form" id="setup-form" novalidate hidden>
+      <h1 class="gate-title">Criar conta de administrador</h1>
+      <p class="gate-sub">Primeiro acesso. Esta conta só pode ser criada <strong>uma única vez</strong>.</p>
+      <label class="gate-label" for="su-email">Gmail</label>
+      <input class="gate-input" id="su-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nome@gmail.com" required>
+      <label class="gate-label" for="su-phone">Número de telemóvel</label>
+      <input class="gate-input" id="su-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="923 000 000" required>
+      <label class="gate-label" for="su-pass">Palavra-passe</label>
+      <input class="gate-input" id="su-pass" name="new-password" type="password" autocomplete="new-password" minlength="8" required>
+      <label class="gate-label" for="su-pass2">Repetir palavra-passe</label>
+      <input class="gate-input" id="su-pass2" name="new-password-confirm" type="password" autocomplete="new-password" minlength="8" required>
+      <p class="gate-hint">Não há confirmação por e-mail ou SMS e <strong>não há recuperação de palavra-passe</strong>. Guarda-a num sítio seguro.</p>
+      <p class="gate-error" id="setup-error" role="alert" hidden></p>
+      <button class="btn gate-btn" id="su-submit" type="submit">Criar conta e entrar</button>
+    </form>
+
     <form class="gate-form" id="login-form" novalidate hidden>
       <h1 class="gate-title">Entrar na administração</h1>
-      <p class="gate-sub">Acesso reservado à equipa MOVA.</p>
-      <label class="gate-label" for="lg-email">E-mail</label>
+      <p class="gate-sub">Entra com o teu Gmail e a tua palavra-passe.</p>
+      <label class="gate-label" for="lg-email">Gmail</label>
       <input class="gate-input" id="lg-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
       <label class="gate-label" for="lg-pass">Palavra-passe</label>
       <input class="gate-input" id="lg-pass" name="password" type="password" autocomplete="current-password" required>

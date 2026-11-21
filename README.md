@@ -24,6 +24,7 @@ site/                    O que é publicado
   admin/                 Painel administrativo (entrada protegida em /admin)
 design/                  Quadros de design (Identidade, Estados) e canvas.json. Não são publicados
 supabase/migrations/     Migrações SQL versionadas (a única forma de mudar a base de dados)
+supabase/functions/      Edge Functions (admin-setup: criação única do administrador). Não são publicadas no Netlify
 scripts/build.mjs        Build: gera dist/ e verifica o site
 scripts/preview.mjs      Servidor local para ver dist/
 netlify.toml             Build, pasta publicada, redirecionamentos e cabeçalhos de segurança
@@ -62,7 +63,7 @@ Projeto **"Mova Startup"**. Regras:
 - Todas as tabelas têm RLS ligado. Visitantes só leem o catálogo ativo. Cada cliente só vê os seus dados. Administradores gerem tudo.
 - **Chaves secretas nunca entram no código nem no Netlify.** O site usa só a chave pública.
 
-Tabelas: `admins`, `customers`, `categories`, `stores`, `menu_sections`, `products`, `product_option_groups`,
+Tabelas: `admins`, `admin_setup`, `customers`, `categories`, `stores`, `menu_sections`, `products`, `product_option_groups`,
 `product_options`, `promotions`, `couriers`, `orders`, `order_items`, `payments`, `notifications`.
 Armazenamento: `catalog` (imagens públicas, só a administração escreve) e `payment-proofs` (privado, cada cliente só na sua pasta).
 
@@ -70,19 +71,28 @@ Ainda **não existe** criação de encomendas nem envio de comprovativos pelos c
 no servidor quando o checkout for desenvolvido, para o cliente nunca escolher preços nem estado. Não há pagamentos
 automáticos: a administração confirma ou rejeita manualmente.
 
-### Criar o primeiro administrador
+### Administrador (conta única, criada uma só vez)
 
-Ninguém se torna administrador pela aplicação. A tabela `admins` só se escreve no servidor.
+Em `/admin`, enquanto ainda não existe administrador, aparece **"Criar conta de administrador"**: Gmail, número de
+telemóvel e palavra-passe. A entrada passa a ser por Gmail + palavra-passe. Regras:
 
-1. No Supabase → Authentication → Users → **Add user**: e-mail e palavra-passe (marca "Auto Confirm User").
-2. No SQL Editor, regista essa conta como administradora:
+- **Uma única conta, criada uma única vez.** Depois de criada, a página mostra só o login e a criação fica fechada
+  para sempre (também se a conta for apagada mais tarde: o trinco `admin_setup` mantém-na fechada).
+- **Sem confirmação** por e-mail ou SMS e **sem recuperação de palavra-passe**. O número de telemóvel fica guardado
+  apenas como dado (`admins.phone`); não é usado para entrar.
+- Só aceita endereços `@gmail.com`. A palavra-passe tem pelo menos 8 caracteres e nunca fica no código, no GitHub nem no Netlify.
+- A criação é feita pela Edge Function `supabase/functions/admin-setup`, que usa a chave de serviço injetada pelo próprio
+  Supabase. A regra "só uma vez" é aplicada na base de dados (`setup_is_open()` e `claim_first_admin()`, só chamáveis
+  pela chave de serviço, com bloqueio contra pedidos simultâneos).
+- Ninguém se torna administrador por outro caminho: a tabela `admins` só se escreve no servidor.
 
-```sql
-insert into public.admins (user_id)
-select id from auth.users where email = 'o-teu-email@exemplo.com';
-```
+**Se a palavra-passe se perder** não há recuperação na aplicação. A palavra-passe só se redefine no painel do Supabase
+(Authentication → Users → a conta → *Send password recovery* / alterar palavra-passe). Para voltar a abrir a criação do
+zero seria preciso, por decisão expressa, apagar a conta em Authentication e as linhas de `public.admins` e
+`public.admin_setup`.
 
-A palavra-passe fica só no Supabase. Nunca a escrevas em ficheiros do repositório.
+**Atenção ao primeiro acesso:** quem abrir `/admin` primeiro, antes de a conta existir, pode criá-la. Cria a conta logo
+depois de o site ficar no ar.
 
 ## Estado atual
 

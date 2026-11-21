@@ -1,8 +1,11 @@
 /* MOVA Administração: layout, dashboard e entrada protegida.
-   - Entrada: Supabase Auth (e-mail + palavra-passe) com a chave PÚBLICA de /config.js. O painel só abre se a
+   - Entrada: Supabase Auth (Gmail + palavra-passe) com a chave PÚBLICA de /config.js. O painel só abre se a
      conta estiver na tabela "admins". Essa tabela só se escreve no servidor, por isso ninguém se torna
      administrador por conta própria. Este ecrã de entrada é só experiência de utilização: a proteção real dos
      dados está nas políticas RLS da base de dados.
+   - Primeiro acesso: enquanto não existir administrador, a entrada mostra "Criar conta de administrador"
+     (Gmail, telemóvel e palavra-passe). A conta é criada pela Edge Function "admin-setup", uma única vez; depois
+     a porta fecha para sempre (regra aplicada na base de dados). Sem confirmação e sem recuperação de palavra-passe.
    - Os valores do dashboard continuam a zero: ainda não são lidos da base de dados (módulos por desenvolver).
      DataSource é o único ponto a trocar quando esses módulos existirem.
    - Os dados de demonstração só aparecem com o interruptor ligado e vêm sempre identificados. */
@@ -38,7 +41,7 @@
     signIn: function (email, password) {
       return Auth.call('POST', '/auth/v1/token?grant_type=password', { email: email, password: password }).then(function (r) {
         if (r.ok && r.data && r.data.access_token) { var s = Auth.fromToken(r.data); Auth.save(s); return { session: s }; }
-        if (r.status === 400 || r.status === 401) { return { error: 'E-mail ou palavra-passe incorretos.' }; }
+        if (r.status === 400 || r.status === 401) { return { error: 'Gmail ou palavra-passe incorretos.' }; }
         if (r.status === 429) { return { error: 'Demasiadas tentativas. Espera um pouco e tenta de novo.' }; }
         return { error: 'Não foi possível entrar agora. Tenta de novo dentro de instantes.' };
       }, function () { return { error: 'Sem ligação ao servidor. Verifica a internet e tenta de novo.' }; });
@@ -61,6 +64,47 @@
       var s = Auth.load();
       Auth.clear();
       if (s && s.access_token) { Auth.call('POST', '/auth/v1/logout', null, s.access_token).then(function () {}, function () {}); }
+    }
+  };
+
+  /* Primeiro acesso: Edge Function "admin-setup" (pública; quem manda é a base de dados, que só aceita uma vez). */
+  var Setup = {
+    call: function (body) {
+      return fetch(CFG.supabaseUrl + '/functions/v1/admin-setup', {
+        method: 'POST',
+        headers: { apikey: CFG.supabaseKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          var data = null;
+          try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
+          return { ok: r.ok, status: r.status, data: data };
+        });
+      });
+    },
+    /* true = ainda sem administrador; false = já criado; null = não foi possível saber (mostra-se o login). */
+    isOpen: function () {
+      /* Limite de 6 s: se o servidor não responder, mostra-se o login em vez de ficar à espera. */
+      var limit = new Promise(function (resolve) { window.setTimeout(function () { resolve(null); }, 6000); });
+      var ask = Setup.call({ action: 'status' }).then(function (r) {
+        return r.ok && r.data && typeof r.data.open === 'boolean' ? r.data.open : null;
+      }, function () { return null; });
+      return Promise.race([ask, limit]);
+    },
+    create: function (email, phone, password) {
+      return Setup.call({ action: 'create', email: email, phone: phone, password: password }).then(function (r) {
+        if (r.ok && r.data && r.data.ok === true) { return { ok: true }; }
+        return { error: (r.data && r.data.error) || 'create_failed' };
+      }, function () { return { error: 'network' }; });
+    },
+    messages: {
+      setup_closed: 'A conta de administrador já foi criada. Entra com o teu Gmail e a tua palavra-passe.',
+      invalid_email: 'Escreve um endereço Gmail válido (nome@gmail.com).',
+      invalid_phone: 'Escreve um número de telemóvel válido (por exemplo 923 000 000).',
+      invalid_password: 'A palavra-passe tem de ter pelo menos 8 caracteres.',
+      email_exists: 'Este Gmail já está registado. Se já criaste a conta, entra com ele.',
+      network: 'Sem ligação ao servidor. Verifica a internet e tenta de novo.',
+      fallback: 'Não foi possível criar a conta agora. Tenta de novo dentro de instantes.'
     }
   };
 
@@ -280,15 +324,28 @@
   window.addEventListener('resize', function () { if (window.innerWidth >= 1024 && drawerOpen()) { setDrawer(false); } });
 
   /* Entrada: mostra o login ou o painel */
-  var gate = $('gate'), appEl = $('app'), loginForm = $('login-form'), gateLoading = $('gate-loading'), gateError = $('gate-error'), gateFatal = $('gate-fatal'), started = false;
+  var gate = $('gate'), appEl = $('app'), loginForm = $('login-form'), setupForm = $('setup-form'), gateLoading = $('gate-loading'), gateError = $('gate-error'), setupError = $('setup-error'), gateFatal = $('gate-fatal'), started = false;
 
   function showGate(msg) {
     appEl.hidden = true; gate.hidden = false;
-    gateLoading.hidden = true; loginForm.hidden = false;
+    gateLoading.hidden = true; setupForm.hidden = true; loginForm.hidden = false;
     $('lg-pass').value = '';
     gateError.textContent = msg || ''; gateError.hidden = !msg;
     $('lg-submit').disabled = false; $('lg-submit').textContent = 'Entrar';
     window.setTimeout(function () { $('lg-email').focus(); }, 0);
+  }
+  function showSetup(msg) {
+    appEl.hidden = true; gate.hidden = false;
+    gateLoading.hidden = true; loginForm.hidden = true; setupForm.hidden = false;
+    $('su-pass').value = ''; $('su-pass2').value = '';
+    setupError.textContent = msg || ''; setupError.hidden = !msg;
+    $('su-submit').disabled = false; $('su-submit').textContent = 'Criar conta e entrar';
+    window.setTimeout(function () { $('su-email').focus(); }, 0);
+  }
+  /* Sem sessão: se ainda não há administrador mostra a criação da conta; caso contrário, o login. */
+  function showEntry() {
+    gateLoading.hidden = false; loginForm.hidden = true; setupForm.hidden = true;
+    return Setup.isOpen().then(function (open) { return open === true ? showSetup() : showGate(); });
   }
   function showApp(session) {
     gate.hidden = true; appEl.hidden = false;
@@ -296,7 +353,7 @@
     if (!started) { started = true; onRoute(false); }
   }
   function fatal(msg) {
-    appEl.hidden = true; gate.hidden = false; gateLoading.hidden = true; loginForm.hidden = true;
+    appEl.hidden = true; gate.hidden = false; gateLoading.hidden = true; loginForm.hidden = true; setupForm.hidden = true;
     gateFatal.textContent = msg; gateFatal.hidden = false;
   }
   function enter(session) {
@@ -310,14 +367,36 @@
   loginForm.onsubmit = function (e) {
     e.preventDefault();
     var email = $('lg-email').value.trim(), pass = $('lg-pass').value, btn = $('lg-submit');
-    if (!email || !pass) { gateError.textContent = 'Escreve o e-mail e a palavra-passe.'; gateError.hidden = false; return; }
+    if (!email || !pass) { gateError.textContent = 'Escreve o Gmail e a palavra-passe.'; gateError.hidden = false; return; }
     btn.disabled = true; btn.textContent = 'A entrar…'; gateError.hidden = true;
     Auth.signIn(email, pass).then(function (r) { return r.error ? showGate(r.error) : enter(r.session); });
+  };
+
+  setupForm.onsubmit = function (e) {
+    e.preventDefault();
+    var email = $('su-email').value.trim().toLowerCase(), phone = $('su-phone').value.trim(), pass = $('su-pass').value, pass2 = $('su-pass2').value, btn = $('su-submit');
+    function bad(msg) { setupError.textContent = msg; setupError.hidden = false; }
+    if (!/^[a-z0-9._%+-]+@gmail\.com$/.test(email)) { return bad(Setup.messages.invalid_email); }
+    if (phone.replace(/\D/g, '').length < 9) { return bad(Setup.messages.invalid_phone); }
+    if (pass.length < 8) { return bad(Setup.messages.invalid_password); }
+    if (pass !== pass2) { return bad('As duas palavras-passe não são iguais.'); }
+    btn.disabled = true; btn.textContent = 'A criar a conta…'; setupError.hidden = true;
+    Setup.create(email, phone, pass).then(function (r) {
+      if (r.error) {
+        var msg = Setup.messages[r.error] || Setup.messages.fallback;
+        if (r.error === 'setup_closed') { return showGate(msg); }
+        return showSetup(msg);
+      }
+      /* Conta criada: entra logo, sem confirmação. */
+      return Auth.signIn(email, pass).then(function (s) {
+        return s.error ? showGate('Conta criada. Entra com o teu Gmail e a tua palavra-passe.') : enter(s.session);
+      });
+    });
   };
 
   if (!Auth.ready) {
     fatal('A ligação ao servidor não está configurada. Contacta a equipa técnica.');
   } else {
-    Auth.current().then(function (s) { return s ? enter(s) : showGate(); });
+    Auth.current().then(function (s) { return s ? enter(s) : showEntry(); });
   }
 })();
