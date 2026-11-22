@@ -83,9 +83,16 @@ const files = walk(out);
 const rel = (p) => relative(out, p).split('\\').join('/');
 const problems = [];
 
-for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/admin.css',
-  'brand/mova-logo.webp', 'brand/mova-mark.webp', 'brand/favicon-64.png', 'favicon.ico', 'apple-touch-icon.png']) {
+for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/modules.js', 'admin/admin.css',
+  'brand/mova-logo.webp', 'brand/mova-mark.webp', 'brand/favicon-64.png', 'favicon.ico', 'apple-touch-icon.png',
+  'entrar.html', 'entrar.js', 'customer-guard.js']) {
   if (!existsSync(join(out, f))) problems.push('ficheiro em falta: ' + f);
+}
+
+// Todos os ecrãs do cliente têm de ter a guarda de sessão (levam ao /entrar quem não tem conta iniciada).
+for (const s of ['Main', 'Restaurante', 'Produto', 'Carrinho', 'Categorias', 'Pedidos', 'Perfil']) {
+  const p = join(out, s + '.dc.html');
+  if (existsSync(p) && !readFileSync(p, 'utf8').includes('/customer-guard.js')) problems.push(s + '.dc.html não tem a guarda de sessão (/customer-guard.js)');
 }
 
 // Imagens do logótipo e ícones referenciados nas páginas têm de existir.

@@ -22,10 +22,13 @@ site/                    O que é publicado
   brand/                 Logótipo oficial (mova-logo.webp, mova-mark.webp) e ícone do separador. favicon.ico e apple-touch-icon.png ficam na raiz
   mova-data.js           Conteúdo de exemplo dos ecrãs do cliente (ainda não vem da base de dados)
   support.js             Runtime dos ecrãs (React + motor de desenho)
-  admin/                 Painel administrativo (entrada protegida em /admin)
+  entrar.html / entrar.js   Entrar e Criar conta dos clientes (primeiro ecrã da app)
+  customer-guard.js      Leva ao /entrar quem não tem conta iniciada; terminar sessão
+  admin/                 Painel administrativo (entrada protegida em /admin): admin.js (entrada, dashboard, ponte para a base),
+                         modules.js (Categorias, Lojas, Produtos e menus, Encomendas, Entregadores)
 design/                  Quadros de design (Identidade, Estados), canvas.json e brand/ (logótipo original em PNG, para gerar novas versões). Não são publicados
 supabase/migrations/     Migrações SQL versionadas (a única forma de mudar a base de dados)
-supabase/functions/      Edge Functions (admin-setup: criação única do administrador). Não são publicadas no Netlify
+supabase/functions/      Edge Functions (admin-setup: criação única do administrador; customer-signup: criar conta de cliente). Não são publicadas no Netlify
 scripts/build.mjs        Build: gera dist/ e verifica o site
 scripts/preview.mjs      Servidor local para ver dist/
 netlify.toml             Build, pasta publicada, redirecionamentos e cabeçalhos de segurança
@@ -72,6 +75,15 @@ Ainda **não existe** criação de encomendas nem envio de comprovativos pelos c
 no servidor quando o checkout for desenvolvido, para o cliente nunca escolher preços nem estado. Não há pagamentos
 automáticos: a administração confirma ou rejeita manualmente.
 
+### Clientes (Gmail + número + palavra-passe)
+
+A app do cliente abre em `/entrar`. **Criar conta** pede Gmail (`@gmail.com`), número de telemóvel e palavra-passe;
+**Entrar** usa Gmail + palavra-passe (o número fica guardado como dado, não serve para entrar). O navegador guarda
+as credenciais (campos com `autocomplete` correto) e a sessão (`localStorage`, chave `mova.customer.session`).
+Sem confirmação por e-mail/SMS e sem recuperação de palavra-passe. A conta é criada pela Edge Function
+`customer-signup` (chave de serviço injetada pelo Supabase). Limites conhecidos: não se verifica que o cliente é dono
+do Gmail e não há captcha nem limite de criações; a base já impede Gmail e número repetidos (índices únicos).
+
 ### Administrador (conta única, criada uma só vez)
 
 Em `/admin`, enquanto ainda não existe administrador, aparece **"Criar conta de administrador"**: Gmail, número de
@@ -95,11 +107,26 @@ zero seria preciso, por decisão expressa, apagar a conta em Authentication e as
 **Atenção ao primeiro acesso:** quem abrir `/admin` primeiro, antes de a conta existir, pode criá-la. Cria a conta logo
 depois de o site ficar no ar.
 
+### Módulos do painel (já ligados à base de dados)
+
+Em `/admin`: **Categorias**, **Lojas**, **Produtos e menus** (com secções), **Encomendas** e **Entregadores**,
+mais os números reais do dashboard (`admin_overview()` e as últimas encomendas).
+
+- **Nada se apaga.** As listas só ativam/desativam (ou marcam esgotado). Não existe nenhum botão nem pedido de apagar.
+- Cada pedido leva a sessão do administrador e a chave pública; quem decide é o RLS, não o ecrã.
+- Imagens (logótipo, capa, produto, categoria): reduzidas no navegador e enviadas para o bucket público `catalog`
+  (máx. 5 MB, JPG/PNG/WebP; o painel converte para WebP). Imagens antigas ficam guardadas.
+- Encomendas: pendente → em preparação → a caminho (exige entregador) → entregue; cancelar pede confirmação.
+  Os pagamentos aparecem só em leitura (a gestão de pagamentos é uma etapa própria).
+- Atalhos do dashboard: `#lojas/novo`, `#produtos-e-menus/novo`, `#entregadores/novo`, `#encomendas`.
+
 ## Estado atual
 
-Feito: identidade visual e ecrãs do cliente; painel administrativo (layout, dashboard e entrada protegida);
-esquema, segurança e armazenamento no Supabase; build e publicação automática.
+Feito: identidade visual e ecrãs do cliente; entrar/criar conta dos clientes; painel administrativo (entrada protegida,
+dashboard com dados reais, Categorias, Lojas, Produtos e menus, Encomendas, Entregadores); esquema, segurança e
+armazenamento no Supabase; build e publicação automática.
 
-Por desenvolver (próximas etapas, uma de cada vez): ligar os ecrãs do cliente à base de dados, módulos do painel
-(lojas, categorias, produtos, encomendas, pagamentos, clientes, entregadores, promoções), registo e entrada de clientes, checkout.
-Os valores do dashboard aparecem a zero e os dados de demonstração vêm sempre identificados.
+Por desenvolver (próximas etapas, uma de cada vez): ligar os ecrãs do cliente à base de dados (ainda usam dados de
+exemplo), checkout e criação de encomendas pelos clientes, módulos Pagamentos, Clientes, Promoções, Relatórios e
+Configurações. Se a leitura do dashboard falhar, os números aparecem a zero com um aviso; os dados de demonstração
+só aparecem com o interruptor ligado e vêm sempre identificados.

@@ -6,8 +6,10 @@
    - Primeiro acesso: enquanto não existir administrador, a entrada mostra "Criar conta de administrador"
      (Gmail, telemóvel e palavra-passe). A conta é criada pela Edge Function "admin-setup", uma única vez; depois
      a porta fecha para sempre (regra aplicada na base de dados). Sem confirmação e sem recuperação de palavra-passe.
-   - Os valores do dashboard continuam a zero: ainda não são lidos da base de dados (módulos por desenvolver).
-     DataSource é o único ponto a trocar quando esses módulos existirem.
+   - Os valores do dashboard são lidos da base de dados (função admin_overview + últimas encomendas).
+     Se a leitura falhar, aparecem a zero com um aviso, nunca inventados.
+   - Os módulos (Categorias, Lojas, Produtos, Encomendas, Entregadores) estão em admin/modules.js e usam a ponte
+     window.MovaAdmin (pedidos autenticados, envio de imagens, avisos). Cada pedido passa pelo RLS.
    - Os dados de demonstração só aparecem com o interruptor ligado e vêm sempre identificados. */
 (function () {
   'use strict';
@@ -122,9 +124,9 @@
     { id: 'configuracoes', label: 'Configurações', icon: 'sliders', text: 'Configurações da plataforma.' }
   ];
 
-  var REAL = { orders: 0, pending: 0, stores: 0, customers: 0, revenue: 0, couriers: 0, recent: [], activity: [], week: [0, 0, 0, 0, 0, 0, 0], avgTime: '' };
+  var REAL = { orders: 0, pending: 0, stores: 0, customers: 0, revenue: 0, paid: 0, couriers: 0, recent: [], activity: [], week: [0, 0, 0, 0, 0, 0, 0], avgTime: '' };
   var DEMO = {
-    orders: 128, pending: 9, stores: 14, customers: 342, revenue: 1184500, couriers: 11, avgTime: '34 min',
+    orders: 128, pending: 9, stores: 14, customers: 342, revenue: 1184500, paid: 128, couriers: 11, avgTime: '34 min',
     week: [12, 18, 15, 22, 19, 27, 15],
     recent: [
       { id: 'MV-2048', cust: 'Ana Paula', store: 'Burger House', val: 9500, st: 'pend', date: 'Hoje, 14:30' },
@@ -146,10 +148,11 @@
 
   var DataSource = { overview: function (demo) { return demo ? DEMO : REAL; } };
 
-  var state = { route: 'visao-geral', demo: false };
+  var state = { route: 'visao-geral', sub: '', demo: false };
   var $ = function (id) { return document.getElementById(id); };
   var page = $('page'), side = $('side'), scrim = $('scrim'), menuBtn = $('menu-btn'), bell = $('bell'), bellPop = $('bell-pop');
   var toastTimer = null;
+  var started = false;
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ic(name, size, cls) {
@@ -164,6 +167,96 @@
     t.textContent = msg; t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.hidden = true; }, 3800);
+  }
+
+  /* ---------------------------------------------------------------- Pedidos ao Supabase com a sessão do administrador
+     Tudo passa pelo RLS: só uma conta que está em "admins" consegue ler/escrever o que os módulos usam. */
+  function friendlyError(status, d) {
+    var code = d && d.code, msg = String((d && (d.message || d.error)) || '');
+    if (code === '23505') { return /slug/.test(msg) ? 'Já existe um registo com este nome.' : 'Já existe um registo igual.'; }
+    if (code === '23514') { return 'Algum valor não é válido (por exemplo, o preço antigo tem de ser maior que o preço).'; }
+    if (code === '23503') { return 'Este registo está ligado a outros e não pode ser alterado assim.'; }
+    if (code === '42501' || status === 403) { return 'Sem permissão para esta ação.'; }
+    if (status === 401) { return 'A sessão terminou. Entra de novo.'; }
+    if (status === 404 || code === 'PGRST202') { return 'Falta uma atualização na base de dados. Avisa a equipa técnica.'; }
+    return 'Não foi possível concluir agora. Tenta de novo dentro de instantes.';
+  }
+  /* api('GET', '/rest/v1/stores?select=*', { body, prefer, headers }) → { ok, status, data, count, error } */
+  function api(method, path, opts) {
+    opts = opts || {};
+    return Auth.current().then(function (s) {
+      if (!s) { showGate('A tua sessão terminou. Entra de novo.'); return { ok: false, status: 401, data: null, error: 'A sessão terminou. Entra de novo.' }; }
+      var headers = { apikey: CFG.supabaseKey, Authorization: 'Bearer ' + s.access_token };
+      if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; }
+      if (opts.prefer) { headers.Prefer = opts.prefer; }
+      return fetch(CFG.supabaseUrl + path, { method: method, headers: headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined }).then(function (r) {
+        var range = r.headers.get('content-range'), m = range && /\/(\d+)$/.exec(range);
+        return r.text().then(function (t) {
+          var d = null;
+          try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
+          var res = { ok: r.ok, status: r.status, data: d, count: m ? parseInt(m[1], 10) : null };
+          if (!r.ok) { res.error = friendlyError(r.status, d); if (r.status === 401) { Auth.clear(); showGate('A tua sessão terminou. Entra de novo.'); } }
+          return res;
+        });
+      }, function () { return { ok: false, status: 0, data: null, error: 'Sem ligação ao servidor. Verifica a internet e tenta de novo.' }; });
+    });
+  }
+  /* Imagens do catálogo (bucket público "catalog"; só administradores escrevem). */
+  function uploadImage(path, blob) {
+    return Auth.current().then(function (s) {
+      if (!s) { return { ok: false, error: 'A sessão terminou. Entra de novo.' }; }
+      return fetch(CFG.supabaseUrl + '/storage/v1/object/catalog/' + path, {
+        method: 'POST',
+        headers: { apikey: CFG.supabaseKey, Authorization: 'Bearer ' + s.access_token, 'Content-Type': blob.type || 'image/webp', 'x-upsert': 'false' },
+        body: blob
+      }).then(function (r) {
+        return r.ok ? { ok: true } : { ok: false, error: r.status === 413 ? 'A imagem é demasiado grande (máximo 5 MB).' : 'Não foi possível enviar a imagem. Tenta de novo.' };
+      }, function () { return { ok: false, error: 'Sem ligação ao servidor. Verifica a internet e tenta de novo.' }; });
+    });
+  }
+  function publicUrl(path) { return path ? CFG.supabaseUrl + '/storage/v1/object/public/catalog/' + path : ''; }
+
+  /* Ponte para os módulos (admin/modules.js). Um módulo regista-se e recebe o elemento da página. */
+  var MODULES = {};
+  window.MovaAdmin = {
+    esc: esc, ic: ic, kz: kz, int: int, toast: toast, api: api, uploadImage: uploadImage, publicUrl: publicUrl,
+    register: function (id, mod) { MODULES[id] = mod; if (started && state.route === id) { render(); } },
+    clearSub: function () { state.sub = ''; try { window.history.replaceState(null, '', '#' + state.route); } catch (e) { /* sem histórico */ } },
+    go: function (hash) { window.location.hash = hash; }
+  };
+
+  /* Números reais do dashboard (função admin_overview + últimas encomendas). */
+  var overview = { status: 'idle', error: '' };
+  var DB_STATUS = { pending: 'pend', preparing: 'prep', on_the_way: 'way', delivered: 'done', cancelled: 'cancel' };
+  function whenText(iso) {
+    var d = new Date(iso), now = new Date(), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    var dayDiff = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    if (dayDiff === 0) { return 'Hoje, ' + hm; }
+    if (dayDiff === 1) { return 'Ontem, ' + hm; }
+    return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear() + ', ' + hm;
+  }
+  function loadOverview() {
+    if (overview.status === 'loading') { return; }
+    overview.status = 'loading';
+    Promise.all([
+      api('POST', '/rest/v1/rpc/admin_overview', { body: {} }),
+      api('GET', '/rest/v1/orders?select=code,total,status,created_at,customers(full_name,email),stores(name)&order=created_at.desc&limit=6')
+    ]).then(function (res) {
+      var o = res[0], rec = res[1];
+      if (!o.ok || !o.data) {
+        overview.status = 'error'; overview.error = o.error || 'Não foi possível ler os valores da base de dados.';
+      } else {
+        REAL.orders = o.data.orders || 0; REAL.pending = o.data.pending || 0; REAL.stores = o.data.stores || 0;
+        REAL.customers = o.data.customers || 0; REAL.couriers = o.data.couriers || 0; REAL.revenue = Number(o.data.revenue) || 0; REAL.paid = o.data.paid || 0;
+        REAL.week = (o.data.week && o.data.week.length === 7) ? o.data.week : [0, 0, 0, 0, 0, 0, 0];
+        REAL.recent = (rec.ok && rec.data ? rec.data : []).map(function (r) {
+          var c = r.customers || {};
+          return { id: r.code, cust: c.full_name || c.email || 'Cliente', store: (r.stores && r.stores.name) || '—', val: Number(r.total) || 0, st: DB_STATUS[r.status] || 'pend', date: whenText(r.created_at) };
+        });
+        overview.status = 'ok'; overview.error = '';
+      }
+      if (state.route === 'visao-geral' && !state.demo) { render(); }
+    });
   }
 
   /* Menu lateral */
@@ -186,26 +279,35 @@
 
   /* Blocos do dashboard */
   function noticeHtml() {
-    var d = state.demo;
-    return '<section class="notice' + (d ? ' is-demo' : '') + '" aria-label="Estado dos dados"><div class="notice-body"><span class="notice-ico">' + ic(d ? 'info' : 'db', 22) + '</span><div>' +
-      '<div class="notice-title">' + (d ? 'Modo de demonstração' : 'Valores ainda não ligados') + '</div>' +
-      '<div class="notice-text">' + (d ? 'Valores fictícios, só para avaliar o desenho. Não são resultados reais da MOVA.' : 'A base de dados já está ligada, mas os módulos ainda não leem estes valores. Aparecem a zero até lá.') + '</div></div></div>' +
+    var d = state.demo, title, text, icon = d ? 'info' : 'db';
+    if (d) {
+      title = 'Modo de demonstração'; text = 'Valores fictícios, só para avaliar o desenho. Não são resultados reais da MOVA.';
+    } else if (overview.status === 'ok') {
+      title = 'Dados reais'; text = 'Valores lidos agora da base de dados da MOVA.';
+    } else if (overview.status === 'error') {
+      title = 'Não foi possível ler os valores'; text = overview.error + ' Os números abaixo estão a zero.'; icon = 'info';
+    } else {
+      title = 'A ler os valores…'; text = 'A buscar os números reais à base de dados.';
+    }
+    return '<section class="notice' + (d || overview.status === 'error' ? ' is-demo' : '') + '" aria-label="Estado dos dados"><div class="notice-body"><span class="notice-ico">' + ic(icon, 22) + '</span><div>' +
+      '<div class="notice-title">' + title + '</div>' +
+      '<div class="notice-text">' + esc(text) + '</div></div></div>' +
       '<div class="switch-row"><span id="sw-l">Ver dados de demonstração</span><button class="switch" id="demo-sw" type="button" role="switch" aria-checked="' + (d ? 'true' : 'false') + '" aria-labelledby="sw-l"></button></div></section>';
   }
   function kpisHtml(D) {
     var defs = [
-      { icon: 'receipt', label: 'Total de encomendas', v: int(D.orders), r: 'Nenhuma encomenda registada', d: 'Todas as encomendas registadas' },
-      { icon: 'clock', label: 'Encomendas pendentes', v: int(D.pending), r: 'Nada a aguardar', d: 'A aguardar confirmação', alert: true },
-      { icon: 'store', label: 'Lojas cadastradas', v: int(D.stores), r: 'Nenhuma loja cadastrada', d: 'Lojas e restaurantes' },
-      { icon: 'users', label: 'Clientes', v: int(D.customers), r: 'Nenhum cliente registado', d: 'Contas de clientes' },
-      { icon: 'wallet', label: 'Receita registada', v: kz(D.revenue), r: 'Sem receita registada', d: 'Valor total registado' },
-      { icon: 'bike', label: 'Entregadores', v: int(D.couriers), r: 'Nenhum entregador cadastrado', d: 'Entregadores cadastrados' }
+      { icon: 'receipt', label: 'Total de encomendas', n: D.orders, v: int(D.orders), r: 'Nenhuma encomenda registada', d: 'Todas as encomendas registadas' },
+      { icon: 'clock', label: 'Encomendas pendentes', n: D.pending, v: int(D.pending), r: 'Nada a aguardar', d: 'A aguardar confirmação', alert: true },
+      { icon: 'store', label: 'Lojas cadastradas', n: D.stores, v: int(D.stores), r: 'Nenhuma loja cadastrada', d: 'Lojas e restaurantes' },
+      { icon: 'users', label: 'Clientes', n: D.customers, v: int(D.customers), r: 'Nenhum cliente registado', d: 'Contas de clientes' },
+      { icon: 'wallet', label: 'Receita registada', n: D.revenue, v: kz(D.revenue), r: 'Sem pagamentos confirmados', d: 'Pagamentos confirmados' },
+      { icon: 'bike', label: 'Entregadores', n: D.couriers, v: int(D.couriers), r: 'Nenhum entregador cadastrado', d: 'Entregadores cadastrados' }
     ];
     var out = '<section class="kpis" aria-label="Indicadores">';
     for (var i = 0; i < defs.length; i++) {
       var k = defs[i];
       out += '<article class="card kpi' + (k.alert && D.pending > 0 ? ' is-alert' : '') + '"><span class="kpi-ico">' + ic(k.icon, 26) + '</span>' +
-        '<div class="kpi-label">' + k.label + '</div><div class="kpi-value">' + k.v + '</div><div class="kpi-desc">' + (state.demo ? k.d : k.r) + '</div>' +
+        '<div class="kpi-label">' + k.label + '</div><div class="kpi-value">' + k.v + '</div><div class="kpi-desc">' + (state.demo || k.n > 0 ? k.d : k.r) + '</div>' +
         (state.demo ? '<span class="tag tag-demo">Demo</span>' : '') + '</article>';
     }
     return out + '</section>';
@@ -259,7 +361,7 @@
     var has = D.orders > 0, today = D.week[6];
     var stats = [
       { l: 'Encomendas hoje', v: has ? int(today) : '0' },
-      { l: 'Valor médio', v: has ? kz(D.revenue / D.orders) : '—' },
+      { l: 'Valor médio por pagamento', v: D.paid > 0 ? kz(D.revenue / D.paid) : '—' },
       { l: 'Tempo médio de entrega', v: D.avgTime || '—' }
     ], sh = '';
     for (var i = 0; i < stats.length; i++) { sh += '<div class="stat"><div class="stat-l">' + stats[i].l + '</div><div class="stat-v">' + stats[i].v + '</div></div>'; }
@@ -270,15 +372,15 @@
   }
   function quickHtml() {
     var q = [
-      { to: 'lojas', icon: 'store', t: 'Adicionar loja' },
-      { to: 'produtos-e-menus', icon: 'box', t: 'Adicionar produto' },
-      { to: 'encomendas', icon: 'receipt', t: 'Ver encomendas' },
-      { to: 'entregadores', icon: 'bike', t: 'Cadastrar entregador' }
+      { to: 'lojas/novo', icon: 'store', t: 'Adicionar loja', s: 'Novo registo' },
+      { to: 'produtos-e-menus/novo', icon: 'box', t: 'Adicionar produto', s: 'Novo registo' },
+      { to: 'encomendas', icon: 'receipt', t: 'Ver encomendas', s: 'Abrir a lista' },
+      { to: 'entregadores/novo', icon: 'bike', t: 'Cadastrar entregador', s: 'Novo registo' }
     ], out = '';
     for (var i = 0; i < q.length; i++) {
-      out += '<a class="qa" href="#' + q[i].to + '"><span class="qa-ico">' + ic(q[i].icon, 22) + '</span><span><div class="qa-t">' + q[i].t + '</div><div class="qa-s">Em breve</div></span></a>';
+      out += '<a class="qa" href="#' + q[i].to + '"><span class="qa-ico">' + ic(q[i].icon, 22) + '</span><span><div class="qa-t">' + q[i].t + '</div><div class="qa-s">' + q[i].s + '</div></span></a>';
     }
-    return '<section class="card" aria-labelledby="h-q"><div class="card-head"><div><h2 class="card-title" id="h-q">Ações rápidas</h2><p class="card-sub">Os módulos chegam nas próximas etapas.</p></div></div><div class="quick">' + out + '</div></section>';
+    return '<section class="card" aria-labelledby="h-q"><div class="card-head"><div><h2 class="card-title" id="h-q">Ações rápidas</h2><p class="card-sub">Atalhos para o que a administração faz mais vezes.</p></div></div><div class="quick">' + out + '</div></section>';
   }
   function overviewHtml() {
     var D = DataSource.overview(state.demo);
@@ -290,17 +392,31 @@
 
   /* Render e rotas */
   function render() {
-    var n = findNav(state.route) || NAV[0];
+    var n = findNav(state.route) || NAV[0], mod = MODULES[n.id];
     $('page-title').textContent = n.label;
     renderNav();
-    page.innerHTML = n.id === 'visao-geral' ? overviewHtml() : moduleHtml(n);
+    if (n.id === 'visao-geral') {
+      page.innerHTML = overviewHtml();
+    } else if (mod) {
+      /* Cada vez que a rota muda o módulo recebe um elemento novo; se o utilizador sair, o antigo fica solto (isConnected = false). */
+      page.innerHTML = '';
+      var el = document.createElement('div');
+      el.className = 'mod';
+      page.appendChild(el);
+      mod.mount(el, state.sub);
+    } else {
+      page.innerHTML = moduleHtml(n);
+    }
     var sw = $('demo-sw');
     if (sw) { sw.onclick = function () { state.demo = !state.demo; render(); var again = $('demo-sw'); if (again) { again.focus(); } }; }
   }
+  /* #lojas → módulo; #lojas/novo ou #lojas/<id> → módulo com sub-rota. */
   function onRoute(userNav) {
-    var id = (location.hash || '').replace('#', '');
-    state.route = findNav(id) ? id : 'visao-geral';
+    var parts = (location.hash || '').replace('#', '').split('/');
+    state.route = findNav(parts[0]) ? parts[0] : 'visao-geral';
+    state.sub = state.route === 'visao-geral' ? '' : (parts[1] || '');
     render();
+    if (state.route === 'visao-geral' && !state.demo) { loadOverview(); }
     if (drawerOpen()) { setDrawer(false); }
     if (userNav) { window.scrollTo(0, 0); }
   }
@@ -324,7 +440,7 @@
   window.addEventListener('resize', function () { if (window.innerWidth >= 1024 && drawerOpen()) { setDrawer(false); } });
 
   /* Entrada: mostra o login ou o painel */
-  var gate = $('gate'), appEl = $('app'), loginForm = $('login-form'), setupForm = $('setup-form'), gateLoading = $('gate-loading'), gateError = $('gate-error'), setupError = $('setup-error'), gateFatal = $('gate-fatal'), started = false;
+  var gate = $('gate'), appEl = $('app'), loginForm = $('login-form'), setupForm = $('setup-form'), gateLoading = $('gate-loading'), gateError = $('gate-error'), setupError = $('setup-error'), gateFatal = $('gate-fatal');
 
   function showGate(msg) {
     appEl.hidden = true; gate.hidden = false;

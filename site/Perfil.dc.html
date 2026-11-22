@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MOVA — Perfil</title>
+<script src="/config.js"></script>
+<script src="/customer-guard.js"></script>
 <script src="./support.js"></script>
 <script src="./mova-data.js"></script>
 </head>
@@ -29,9 +31,9 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
     <div style="position:relative;margin-top:22px;display:flex;align-items:center;gap:16px">
       <span aria-hidden="true" style="width:68px;height:68px;flex:none;border-radius:24px;background:#FFFFFF;color:#5415D9;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;letter-spacing:-0.03em;box-shadow:0 10px 24px rgba(0,0,0,0.26)">{{initials}}</span>
       <div style="min-width:0">
-        <div style="font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-0.025em">{{u.name}}</div>
+        <div style="font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em;overflow-wrap:anywhere">{{u.name}}</div>
         <div style="margin-top:5px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:rgba(255,255,255,0.78)">
-          <dc-import name="Icon" glyph="pin" size="15" color="#FF8A00" hint-size="15px,15px"></dc-import>{{u.address}}
+          <dc-import name="Icon" glyph="phone" size="15" color="#FF8A00" hint-size="15px,15px"></dc-import>{{u.phone}}
         </div>
       </div>
     </div>
@@ -39,8 +41,8 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
 
   <main style="flex:1;padding:0 20px 28px">
     <section aria-label="Conta" style="position:relative;margin-top:-34px;background:#FFFFFF;border-radius:26px;box-shadow:0 14px 38px rgba(24,13,50,0.12);overflow:hidden">
-      <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
-        <a class="mv-row" href="{{r.href}}" style="display:flex;align-items:center;gap:14px;min-height:68px;padding:0 18px;border-top:{{r.divider}}">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+        <a class="mv-row" href="{{r.href}}" onClick="{{r.act}}" style="display:flex;align-items:center;gap:14px;min-height:68px;padding:0 18px;border-top:{{r.divider}}">
           <span style="width:44px;height:44px;flex:none;border-radius:15px;background:#EFE8FD;display:flex;align-items:center;justify-content:center">
             <dc-import name="Icon" glyph="{{r.glyph}}" size="22" color="#5415D9" hint-size="22px,22px"></dc-import>
           </span>
@@ -72,15 +74,22 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
 class Component extends DCLogic {
   renderVals() {
     const M = window.MOVA;
+    // Conta real do cliente (guardada neste navegador ao entrar). Nada de dados de exemplo aqui.
+    const S = (window.MovaCustomer && window.MovaCustomer.session()) || {};
+    const user = S.user || {};
+    const email = user.email || 'A tua conta';
+    const logout = (e) => { if (e && e.preventDefault) e.preventDefault(); if (window.MovaCustomer) window.MovaCustomer.signOut(); };
+    const none = () => {};
     const rows = [
-      { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html' },
-      { glyph: 'pin', label: 'Morada de entrega', note: M.user.address, href: '#' },
-      { glyph: 'heart', label: 'Favoritos', note: 'Lojas e produtos guardados', href: '#' },
-      { glyph: 'help', label: 'Ajuda', note: 'Perguntas e contacto', href: '#' }
+      { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html', act: none },
+      { glyph: 'pin', label: 'Morada de entrega', note: 'Ainda não definida', href: '#', act: none },
+      { glyph: 'heart', label: 'Favoritos', note: 'Lojas e produtos guardados', href: '#', act: none },
+      { glyph: 'help', label: 'Ajuda', note: 'Perguntas e contacto', href: '#', act: none },
+      { glyph: 'logout', label: 'Terminar sessão', note: 'Sair desta conta neste dispositivo', href: '#', act: logout }
     ];
     return {
-      u: M.user,
-      initials: M.user.name.split(' ').map((w) => w.charAt(0)).slice(0, 2).join(''),
+      u: { name: email, phone: user.phone || 'Número não disponível' },
+      initials: (email.split('@')[0].replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || 'M').toUpperCase(),
       rows: rows.map((r, i) => Object.assign({}, r, { divider: i === 0 ? 'none' : '1px solid #F1EEF6' })),
       slogan: M.brand.slogan,
       city: M.city,

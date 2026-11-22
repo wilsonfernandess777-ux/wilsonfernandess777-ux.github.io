@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOVA — Entrar</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#180D32">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/brand/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#EFEBF8;font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
+  button,input{font-family:inherit}
+  h1,p{margin:0}
+  [hidden]{display:none !important}
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
+
+  .shell{width:100%;max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;background:#F7F6FA;display:flex;flex-direction:column}
+  .hero{position:relative;overflow:hidden;background:#180D32;border-radius:0 0 32px 32px;padding:calc(30px + env(safe-area-inset-top,0px)) 24px 78px;color:#FFFFFF}
+  .orb{position:absolute;right:-70px;top:-90px;width:240px;height:240px;border-radius:50%;background:#5415D9;opacity:.38}
+  .logo{position:relative;display:block;width:146px;height:60px}
+  .slogan{position:relative;margin-top:12px;font-size:15px;font-weight:700;letter-spacing:-0.01em;color:rgba(255,255,255,0.86)}
+
+  .panel{position:relative;margin:-46px 16px 0;background:#FFFFFF;border-radius:26px;box-shadow:0 14px 38px rgba(24,13,50,0.12);padding:18px 20px 24px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:#F1EEF6}
+  .tabs button{min-height:44px;border:0;border-radius:12px;background:transparent;color:#6B6578;font-size:14px;font-weight:800;cursor:pointer}
+  .tabs button[aria-selected="true"]{background:#5415D9;color:#FFFFFF;box-shadow:0 6px 14px rgba(84,21,217,0.28)}
+
+  h1{margin-top:22px;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-0.03em}
+  .sub{margin-top:4px;font-size:13.5px;color:#6B6578}
+  label{display:block;margin:16px 0 6px;font-size:12.5px;font-weight:700}
+  input{width:100%;height:52px;padding:0 16px;border:1px solid #ECE8F4;border-radius:16px;background:#F1EEF6;color:#211A2D;font-size:16px;font-weight:500}
+  input:focus{outline:2px solid #5415D9;outline-offset:1px;background:#FFFFFF}
+  .pw{position:relative}
+  .pw input{padding-right:92px}
+  .eye{position:absolute;right:8px;top:8px;height:36px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#5415D9;font-size:13px;font-weight:800;cursor:pointer}
+  .hint{margin-top:14px;font-size:12.5px;line-height:1.5;color:#6B6578}
+  .err{margin-top:14px;padding:11px 14px;border-radius:14px;background:#FDE8E6;color:#B3261E;font-size:13px;font-weight:600}
+  .cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:999px;background:#FF8A00;color:#180D32;font-size:15px;font-weight:800;box-shadow:0 10px 22px rgba(255,138,0,0.3);cursor:pointer}
+  .cta[disabled]{opacity:.7;cursor:progress}
+  .alt{margin-top:16px;text-align:center;font-size:13.5px;color:#6B6578}
+  .link{border:0;background:none;padding:6px 4px;color:#5415D9;font-size:13.5px;font-weight:800;cursor:pointer}
+  .foot{padding:22px 16px calc(22px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12.5px;color:#85808E}
+  .fatal{margin:18px 0 0;padding:14px;border-radius:14px;background:#FDE8E6;color:#B3261E;font-size:13.5px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="hero">
+    <span class="orb" aria-hidden="true"></span>
+    <img class="logo" src="/brand/mova-logo.webp" alt="MOVA" width="146" height="60" decoding="async">
+    <p class="slogan">Tudo perto. Tudo chega.</p>
+  </header>
+
+  <main class="panel">
+    <div class="tabs" role="tablist" aria-label="Entrar ou criar conta">
+      <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login-form">Entrar</button>
+      <button type="button" role="tab" id="tab-signup" aria-selected="false" aria-controls="signup-form" tabindex="-1">Criar conta</button>
+    </div>
+
+    <form id="login-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
+      <h1>Entra na tua conta</h1>
+      <p class="sub">Usa o Gmail com que criaste a conta.</p>
+      <label for="lg-email">Gmail</label>
+      <input id="lg-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nome@gmail.com" required>
+      <label for="lg-pass">Palavra-passe</label>
+      <div class="pw">
+        <input id="lg-pass" name="password" type="password" autocomplete="current-password" required>
+        <button type="button" class="eye" data-for="lg-pass" aria-pressed="false" aria-label="Mostrar a palavra-passe">Mostrar</button>
+      </div>
+      <p class="err" id="lg-error" role="alert" hidden></p>
+      <button class="cta" id="lg-submit" type="submit">Entrar</button>
+      <p class="alt">Ainda não tens conta? <button type="button" class="link" data-go="signup">Criar conta</button></p>
+    </form>
+
+    <form id="signup-form" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
+      <h1>Cria a tua conta</h1>
+      <p class="sub">É rápido: Gmail, número de telemóvel e palavra-passe.</p>
+      <label for="su-email">Gmail</label>
+      <input id="su-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nome@gmail.com" required>
+      <label for="su-phone">Número de telemóvel</label>
+      <input id="su-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="923 000 000" required>
+      <label for="su-pass">Palavra-passe</label>
+      <div class="pw">
+        <input id="su-pass" name="new-password" type="password" autocomplete="new-password" minlength="8" required>
+        <button type="button" class="eye" data-for="su-pass" aria-pressed="false" aria-label="Mostrar a palavra-passe">Mostrar</button>
+      </div>
+      <p class="hint">Mínimo de 8 caracteres. Sem confirmação por e-mail ou SMS. Guarda bem a palavra-passe: por agora não há recuperação.</p>
+      <p class="err" id="su-error" role="alert" hidden></p>
+      <button class="cta" id="su-submit" type="submit">Criar conta e entrar</button>
+      <p class="alt">Já tens conta? <button type="button" class="link" data-go="login">Entrar</button></p>
+    </form>
+
+    <noscript><p class="fatal">Esta página precisa de JavaScript para funcionar.</p></noscript>
+    <p class="fatal" id="fatal" role="alert" hidden></p>
+  </main>
+
+  <p class="foot">A MOVA começa no Huambo.</p>
+</div>
+<script src="/config.js"></script>
+<script src="/entrar.js"></script>
+</body>
+</html>
