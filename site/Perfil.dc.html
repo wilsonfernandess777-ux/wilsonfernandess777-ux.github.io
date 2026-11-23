@@ -6,8 +6,7 @@
 <title>MOVA — Perfil</title>
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
-<script src="./support.js"></script>
-<script src="./mova-data.js"></script>
+<script src="/mova-data.js" data-needs="me"></script>
 </head>
 <body>
 <x-dc>
@@ -82,13 +81,13 @@ class Component extends DCLogic {
     const none = () => {};
     const rows = [
       { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html', act: none },
-      { glyph: 'pin', label: 'Morada de entrega', note: 'Ainda não definida', href: '#', act: none },
+      { glyph: 'pin', label: 'Morada de entrega', note: M.user.address || 'Guardamos a morada na tua primeira compra', href: '#', act: none },
       { glyph: 'heart', label: 'Favoritos', note: 'Lojas e produtos guardados', href: '#', act: none },
       { glyph: 'help', label: 'Ajuda', note: 'Perguntas e contacto', href: '#', act: none },
       { glyph: 'logout', label: 'Terminar sessão', note: 'Sair desta conta neste dispositivo', href: '#', act: logout }
     ];
     return {
-      u: { name: email, phone: user.phone || 'Número não disponível' },
+      u: { name: M.user.name || email, phone: user.phone || M.user.phone || 'Número não disponível' },
       initials: (email.split('@')[0].replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || 'M').toUpperCase(),
       rows: rows.map((r, i) => Object.assign({}, r, { divider: i === 0 ? 'none' : '1px solid #F1EEF6' })),
       slogan: M.brand.slogan,

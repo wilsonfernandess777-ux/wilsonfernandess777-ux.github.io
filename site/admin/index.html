@@ -17,6 +17,7 @@
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="9" rx="2"/><rect x="13.5" y="3.5" width="7" height="5" rx="2"/><rect x="13.5" y="11.5" width="7" height="9" rx="2"/><rect x="3.5" y="15.5" width="7" height="5" rx="2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></symbol>
   <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12.5V20h13v-7.5"/><path d="M10 20v-4.5h4V20"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><path d="m3.5 7.5 8.5-4 8.5 4v9L12 20.5l-8.5-4v-9Z"/><path d="m3.5 7.5 8.5 4 8.5-4M12 11.5v9"/></symbol>
@@ -141,13 +142,16 @@
           <div class="pop-wrap">
             <button class="icon-btn" id="bell" type="button" aria-label="Notificações" aria-haspopup="true" aria-expanded="false" aria-controls="bell-pop">
               <svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-bell" xlink:href="#i-bell"/></svg>
+              <span class="bell-dot" id="bell-dot" hidden></span>
             </button>
             <div class="pop" id="bell-pop" hidden>
               <div class="pop-title">Notificações</div>
-              <div class="pop-empty">
-                <span class="pop-ico"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-bell" xlink:href="#i-bell"/></svg></span>
-                <strong>Sem notificações</strong>
-                <span>Os avisos da operação vão aparecer aqui.</span>
+              <div id="bell-body">
+                <div class="pop-empty">
+                  <span class="pop-ico"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-bell" xlink:href="#i-bell"/></svg></span>
+                  <strong>Sem notificações</strong>
+                  <span>As encomendas novas e os comprovativos recebidos aparecem aqui.</span>
+                </div>
               </div>
             </div>
           </div>

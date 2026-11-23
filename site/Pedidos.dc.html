@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MOVA — Pedidos</title>
+<script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
-<script src="./support.js"></script>
-<script src="./mova-data.js"></script>
+<script src="/mova-data.js" data-needs="orders,notifs"></script>
 </head>
 <body>
 <x-dc>
@@ -35,60 +35,98 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
   </header>
 
   <sc-if value="{{showActive}}" hint-placeholder-val="{{ true }}">
-    <main style="flex:1;padding:18px 20px 28px;display:flex;flex-direction:column;gap:16px;animation:mvin .3s ease">
-      <section aria-label="Pedido em curso" style="position:relative;overflow:hidden;background:#180D32;color:#FFFFFF;border-radius:28px;padding:22px 20px 20px;box-shadow:0 16px 36px rgba(24,13,50,0.28)">
-        <div aria-hidden="true" style="position:absolute;right:-60px;top:-70px;width:200px;height:200px;border-radius:50%;background:#5415D9;opacity:.45"></div>
-        <div style="position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
-          <div>
-            <div style="font-size:12.5px;font-weight:600;color:rgba(255,255,255,0.72)">Chegada estimada</div>
-            <div style="margin-top:6px;font-size:30px;line-height:1;font-weight:800;letter-spacing:-0.04em">{{a.eta}}</div>
-          </div>
-          <span style="display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;font-weight:700"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#FF8A00;animation:mvpulse 1.8s infinite"></span>{{a.stage}}</span>
-        </div>
-        <div style="position:relative;margin-top:18px;display:flex;align-items:center;gap:12px">
-          <span style="width:44px;height:44px;flex:none;border-radius:15px;background:#FFFFFF;color:#5415D9;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;letter-spacing:-0.03em">{{a.initials}}</span>
-          <div style="min-width:0">
-            <div style="font-size:15px;font-weight:800;letter-spacing:-0.02em">{{a.storeName}}</div>
-            <div style="margin-top:2px;font-size:12px;font-weight:500;color:rgba(255,255,255,0.72)">Pedido {{a.id}}</div>
-          </div>
-        </div>
-      </section>
+    <main style="flex:1;padding:18px 20px 28px;display:flex;flex-direction:column;gap:22px;animation:mvin .3s ease">
 
-      <section aria-label="Progresso do pedido" style="background:#FFFFFF;border-radius:26px;padding:22px 20px 8px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
-        <ol style="list-style:none;margin:0;padding:0">
-          <sc-for list="{{steps}}" as="st" hint-placeholder-count="4">
-            <li style="position:relative;display:flex;gap:16px;padding-bottom:22px">
-              <sc-if value="{{st.line}}" hint-placeholder-val="{{ true }}">
-                <span aria-hidden="true" style="position:absolute;left:15px;top:32px;bottom:-2px;width:2px;background:{{st.lineBg}}"></span>
-              </sc-if>
-              <span aria-hidden="true" style="position:relative;flex:none;width:32px;height:32px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:{{st.dotBg}};border:{{st.dotBorder}};animation:{{st.anim}}">
-                <sc-if value="{{st.done}}" hint-placeholder-val="{{ false }}"><dc-import name="Icon" glyph="check" size="16" color="#FFFFFF" hint-size="16px,16px"></dc-import></sc-if>
-                <sc-if value="{{st.now}}" hint-placeholder-val="{{ false }}"><span style="width:10px;height:10px;border-radius:50%;background:#FF8A00"></span></sc-if>
-              </span>
-              <div style="padding-top:5px">
-                <div style="font-size:14.5px;line-height:1.2;font-weight:{{st.weight}};color:{{st.color}}">{{st.label}}</div>
-                <sc-if value="{{st.time}}" hint-placeholder-val="{{ false }}"><div style="margin-top:3px;font-size:12px;font-weight:500;color:#6B6578">{{st.time}}</div></sc-if>
+      <sc-if value="{{hasNews}}" hint-placeholder-val="{{ false }}">
+        <section aria-label="Novidades" style="background:#FFFFFF;border-radius:26px;padding:16px 18px 6px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+          <h2 style="margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:-0.02em">Novidades</h2>
+          <sc-for list="{{news}}" as="n" hint-placeholder-count="2">
+            <div style="padding:11px 0;border-top:1px solid #F1EEF6">
+              <div style="display:flex;align-items:center;gap:8px">
+                <sc-if value="{{n.unread}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="width:8px;height:8px;flex:none;border-radius:50%;background:#FF8A00"></span></sc-if>
+                <span style="font-size:14px;font-weight:800;letter-spacing:-0.01em">{{n.title}}</span>
               </div>
-            </li>
+              <div style="margin-top:3px;font-size:12.5px;line-height:1.4;font-weight:500;color:#6B6578">{{n.body}}</div>
+              <div style="margin-top:3px;font-size:11.5px;font-weight:500;color:#85808E">{{n.when}}</div>
+            </div>
           </sc-for>
-        </ol>
-      </section>
+        </section>
+      </sc-if>
 
-      <section aria-label="Resumo" style="background:#FFFFFF;border-radius:26px;padding:18px 20px;box-shadow:0 6px 24px rgba(24,13,50,0.07);display:flex;justify-content:space-between;align-items:center;gap:16px">
-        <div style="min-width:0">
-          <div style="font-size:12.5px;font-weight:600;color:#6B6578">Itens</div>
-          <div style="margin-top:4px;font-size:13.5px;line-height:1.4;font-weight:600">{{a.items}}</div>
+      <sc-for list="{{active}}" as="a" hint-placeholder-count="1">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <section aria-label="Pedido em curso" style="position:relative;overflow:hidden;background:#180D32;color:#FFFFFF;border-radius:28px;padding:22px 20px 20px;box-shadow:0 16px 36px rgba(24,13,50,0.28)">
+            <div aria-hidden="true" style="position:absolute;right:-60px;top:-70px;width:200px;height:200px;border-radius:50%;background:#5415D9;opacity:.45"></div>
+            <div style="position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+              <div>
+                <div style="font-size:12.5px;font-weight:600;color:rgba(255,255,255,0.72)">Chegada estimada</div>
+                <div style="margin-top:6px;font-size:{{a.etaSize}}px;line-height:1.05;font-weight:800;letter-spacing:-0.04em">{{a.eta}}</div>
+              </div>
+              <span style="display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;font-weight:700"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#FF8A00;animation:mvpulse 1.8s infinite"></span>{{a.stage}}</span>
+            </div>
+            <div style="position:relative;margin-top:18px;display:flex;align-items:center;gap:12px">
+              <span style="width:44px;height:44px;flex:none;border-radius:15px;background:#FFFFFF;color:#5415D9;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;letter-spacing:-0.03em">{{a.initials}}</span>
+              <div style="min-width:0">
+                <div style="font-size:15px;font-weight:800;letter-spacing:-0.02em">{{a.storeName}}</div>
+                <div style="margin-top:2px;font-size:12px;font-weight:500;color:rgba(255,255,255,0.72)">Pedido {{a.id}}</div>
+              </div>
+            </div>
+          </section>
+
+          <sc-if value="{{a.hasPay}}" hint-placeholder-val="{{ true }}">
+            <section aria-label="Pagamento" style="background:#FFFFFF;border-radius:26px;padding:16px 18px;box-shadow:0 6px 24px rgba(24,13,50,0.07);display:flex;flex-direction:column;gap:12px">
+              <div style="display:flex;align-items:flex-start;gap:12px">
+                <span aria-hidden="true" style="width:10px;height:10px;flex:none;margin-top:5px;border-radius:50%;background:{{a.payDot}}"></span>
+                <div style="min-width:0;flex:1">
+                  <div style="font-size:14px;line-height:1.3;font-weight:800;letter-spacing:-0.01em">{{a.payText}}</div>
+                  <div style="margin-top:2px;font-size:12px;font-weight:500;color:#6B6578">{{a.payMethod}}</div>
+                  <sc-if value="{{a.payNote}}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px;font-size:12.5px;line-height:1.4;font-weight:600;color:#B3261E">Motivo: {{a.payNote}}</div></sc-if>
+                </div>
+              </div>
+              <sc-if value="{{a.canSend}}" hint-placeholder-val="{{ false }}">
+                <a href="{{a.sendHref}}" style="display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:16px;background:#FF8A00;color:#180D32;font-size:14px;font-weight:800">{{a.sendLabel}}</a>
+              </sc-if>
+            </section>
+          </sc-if>
+
+          <section aria-label="Progresso do pedido" style="background:#FFFFFF;border-radius:26px;padding:22px 20px 8px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+            <ol style="list-style:none;margin:0;padding:0">
+              <sc-for list="{{a.steps}}" as="st" hint-placeholder-count="4">
+                <li style="position:relative;display:flex;gap:16px;padding-bottom:22px">
+                  <sc-if value="{{st.line}}" hint-placeholder-val="{{ true }}">
+                    <span aria-hidden="true" style="position:absolute;left:15px;top:32px;bottom:-2px;width:2px;background:{{st.lineBg}}"></span>
+                  </sc-if>
+                  <span aria-hidden="true" style="position:relative;flex:none;width:32px;height:32px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:{{st.dotBg}};border:{{st.dotBorder}};animation:{{st.anim}}">
+                    <sc-if value="{{st.done}}" hint-placeholder-val="{{ false }}"><dc-import name="Icon" glyph="check" size="16" color="#FFFFFF" hint-size="16px,16px"></dc-import></sc-if>
+                    <sc-if value="{{st.now}}" hint-placeholder-val="{{ false }}"><span style="width:10px;height:10px;border-radius:50%;background:#FF8A00"></span></sc-if>
+                  </span>
+                  <div style="padding-top:5px">
+                    <div style="font-size:14.5px;line-height:1.2;font-weight:{{st.weight}};color:{{st.color}}">{{st.label}}</div>
+                    <sc-if value="{{st.time}}" hint-placeholder-val="{{ false }}"><div style="margin-top:3px;font-size:12px;font-weight:500;color:#6B6578">{{st.time}}</div></sc-if>
+                  </div>
+                </li>
+              </sc-for>
+            </ol>
+          </section>
+
+          <section aria-label="Resumo" style="background:#FFFFFF;border-radius:26px;padding:18px 20px;box-shadow:0 6px 24px rgba(24,13,50,0.07);display:flex;justify-content:space-between;align-items:center;gap:16px">
+            <div style="min-width:0">
+              <div style="font-size:12.5px;font-weight:600;color:#6B6578">Itens</div>
+              <div style="margin-top:4px;font-size:13.5px;line-height:1.4;font-weight:600">{{a.items}}</div>
+            </div>
+            <div style="flex:none;text-align:right">
+              <div style="font-size:12.5px;font-weight:600;color:#6B6578">Total</div>
+              <div style="margin-top:4px;font-size:17px;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{a.total}}</div>
+            </div>
+          </section>
         </div>
-        <div style="flex:none;text-align:right">
-          <div style="font-size:12.5px;font-weight:600;color:#6B6578">Total</div>
-          <div style="margin-top:4px;font-size:17px;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{a.total}}</div>
-        </div>
-      </section>
+      </sc-for>
     </main>
   </sc-if>
 
   <sc-if value="{{showPast}}" hint-placeholder-val="{{ false }}">
     <main style="flex:1;padding:18px 20px 28px;display:flex;flex-direction:column;gap:12px;animation:mvin .3s ease">
+      <sc-if value="{{noPast}}" hint-placeholder-val="{{ false }}"><p style="margin:24px 0;text-align:center;font-size:14px;line-height:1.55;font-weight:500;color:#6B6578">Ainda não tens pedidos anteriores.</p></sc-if>
       <sc-for list="{{past}}" as="o" hint-placeholder-count="3">
         <article style="background:#FFFFFF;border-radius:24px;padding:16px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
           <div style="display:flex;align-items:center;gap:12px">
@@ -97,7 +135,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
               <div style="font-size:15px;font-weight:800;letter-spacing:-0.02em">{{o.storeName}}</div>
               <div style="margin-top:2px;font-size:12px;font-weight:500;color:#6B6578">{{o.date}} · {{o.id}}</div>
             </div>
-            <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:#E3F5EA;color:#1A6B3F"><dc-import name="Icon" glyph="check" size="13" color="#1A6B3F" hint-size="13px,13px"></dc-import>{{o.status}}</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:{{o.badgeBg}};color:{{o.badgeFg}}"><dc-import name="Icon" glyph="{{o.badgeGlyph}}" size="13" color="{{o.badgeFg}}" hint-size="13px,13px"></dc-import>{{o.status}}</span>
           </div>
           <div style="margin-top:12px;padding-top:12px;border-top:1px dashed #E2DCEE;display:flex;justify-content:space-between;align-items:baseline;gap:12px">
             <span style="font-size:13px;font-weight:500;color:#6B6578">{{o.items}}</span>
@@ -133,27 +171,40 @@ class Component extends DCLogic {
     super(props);
     this.state = { tab: 'active' };
   }
+  componentDidMount() {
+    // Ao ver os pedidos, as novidades ficam marcadas como lidas.
+    window.MOVA.markNotificationsRead();
+  }
   renderVals() {
     const M = window.MOVA;
     const s = this.state;
-    const hasActive = this.props.hasActive !== false;
-    const act = M.orders.active;
-    const st = M.store(act.store);
     const tabDef = [{ id: 'active', label: 'Em curso' }, { id: 'past', label: 'Anteriores' }];
-    const steps = act.steps.map((x, i) => {
-      const done = i < act.step;
-      const now = i === act.step;
+    const PAY_DOT = { confirmed: '#1F9D55', review: '#FF8A00', awaiting: '#FF8A00', rejected: '#B3261E', cash: '#5415D9', none: '#C9C4D3' };
+    const active = M.orders.active.map((act) => {
+      const steps = act.steps.map((x, i) => {
+        const done = i < act.step;
+        const now = i === act.step;
+        return {
+          label: x.label, time: x.time, done: done, now: now,
+          line: i < act.steps.length - 1,
+          lineBg: done ? '#5415D9' : '#E2DCEE',
+          dotBg: done ? '#5415D9' : '#FFFFFF',
+          dotBorder: done ? '2px solid #5415D9' : (now ? '2px solid #FF8A00' : '2px solid #D9D2E8'),
+          anim: now ? 'mvpulse 1.8s infinite' : 'none',
+          weight: now ? 800 : 600,
+          color: (done || now) ? '#211A2D' : '#6B6578'
+        };
+      });
+      const pay = act.payment;
       return {
-        label: x.label, time: x.time, done: done, now: now,
-        line: i < act.steps.length - 1,
-        lineBg: done ? '#5415D9' : '#E2DCEE',
-        dotBg: done ? '#5415D9' : '#FFFFFF',
-        dotBorder: done ? '2px solid #5415D9' : (now ? '2px solid #FF8A00' : '2px solid #D9D2E8'),
-        anim: now ? 'mvpulse 1.8s infinite' : 'none',
-        weight: now ? 800 : 600,
-        color: (done || now) ? '#211A2D' : '#6B6578'
+        eta: act.eta || 'A caminho em breve', etaSize: act.eta ? 30 : 20, stage: act.steps[act.step].label, initials: act.initials, storeName: act.storeName,
+        id: act.id, items: act.items, total: M.kz(act.total), steps: steps,
+        hasPay: pay.state !== 'none', payText: pay.text, payMethod: pay.method, payNote: pay.note, payDot: PAY_DOT[pay.state] || '#C9C4D3',
+        canSend: pay.canSend, sendHref: '/finalizar?compra=' + pay.checkout,
+        sendLabel: pay.state === 'rejected' ? 'Enviar novo comprovativo' : 'Enviar comprovativo'
       };
     });
+    const news = M.notifications.slice(0, 5);
     return {
       count: M.cartCount(),
       tabs: tabDef.map((t) => ({
@@ -163,14 +214,19 @@ class Component extends DCLogic {
         shadow: s.tab === t.id ? '0 4px 12px rgba(24,13,50,0.10)' : 'none',
         pick: () => this.setState({ tab: t.id })
       })),
-      showActive: s.tab === 'active' && hasActive,
-      showEmpty: s.tab === 'active' && !hasActive,
+      showActive: s.tab === 'active' && (active.length > 0 || news.length > 0),
+      showEmpty: s.tab === 'active' && active.length === 0 && news.length === 0,
       showPast: s.tab === 'past',
-      a: { eta: act.eta, stage: act.steps[act.step].label, initials: st.initials, storeName: st.name, id: act.id, items: act.items, total: M.kz(act.total) },
-      steps: steps,
+      hasNews: news.length > 0,
+      news: news,
+      active: active,
+      noPast: M.orders.past.length === 0,
       past: M.orders.past.map((o) => {
-        const ps = M.store(o.store);
-        return { initials: ps.initials, storeName: ps.name, date: o.date, id: o.id, status: o.status, items: o.items, totalText: M.kz(o.total) };
+        const bad = o.status === 'cancelled';
+        return {
+          initials: o.initials, storeName: o.storeName, date: o.date, id: o.id, status: o.label, items: o.items, totalText: M.kz(o.total),
+          badgeBg: bad ? '#FDE8E6' : '#E3F5EA', badgeFg: bad ? '#B3261E' : '#1A6B3F', badgeGlyph: bad ? 'x' : 'check'
+        };
       })
     };
   }

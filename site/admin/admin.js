@@ -112,6 +112,7 @@
 
   var NAV = [
     { id: 'visao-geral', label: 'Visão geral', icon: 'dash', text: '' },
+    { id: 'pagina-inicial', label: 'Página inicial', icon: 'home', text: 'O que aparece no ecrã principal da app.' },
     { id: 'lojas', label: 'Lojas', icon: 'store', text: 'Gestão de lojas e restaurantes.' },
     { id: 'categorias', label: 'Categorias', icon: 'grid', text: 'Gestão das categorias do marketplace.' },
     { id: 'produtos-e-menus', label: 'Produtos e menus', icon: 'box', text: 'Gestão de produtos e menus das lojas.' },
@@ -119,9 +120,9 @@
     { id: 'pagamentos', label: 'Pagamentos', icon: 'wallet', text: 'Controlo de pagamentos.' },
     { id: 'clientes', label: 'Clientes', icon: 'users', text: 'Consulta de clientes.' },
     { id: 'entregadores', label: 'Entregadores', icon: 'bike', text: 'Gestão de entregadores.' },
-    { id: 'promocoes', label: 'Promoções', icon: 'percent', text: 'Gestão de promoções e banners.' },
+    { id: 'promocoes', label: 'Promoções', icon: 'percent', text: 'Gestão de descontos e campanhas.' },
     { id: 'relatorios', label: 'Relatórios', icon: 'chart', text: 'Estatísticas e relatórios.' },
-    { id: 'configuracoes', label: 'Configurações', icon: 'sliders', text: 'Configurações da plataforma.' }
+    { id: 'configuracoes', label: 'Configurações', icon: 'sliders', text: 'Pagamentos, webhook e outras configurações.' }
   ];
 
   var REAL = { orders: 0, pending: 0, stores: 0, customers: 0, revenue: 0, paid: 0, couriers: 0, recent: [], activity: [], week: [0, 0, 0, 0, 0, 0, 0], avgTime: '' };
@@ -174,7 +175,16 @@
   function friendlyError(status, d) {
     var code = d && d.code, msg = String((d && (d.message || d.error)) || '');
     if (code === '23505') { return /slug/.test(msg) ? 'Já existe um registo com este nome.' : 'Já existe um registo igual.'; }
-    if (code === '23514') { return 'Algum valor não é válido (por exemplo, o preço antigo tem de ser maior que o preço).'; }
+    if (code === '23514') {
+      if (/payment_methods_active_needs_details/.test(msg)) { return 'Para ativar este método, preenche os dados para pagar (IBAN ou número).'; }
+      if (/app_settings_webhook/.test(msg)) { return 'O endereço do webhook não é válido: tem de começar por https:// e ser público.'; }
+      if (/promotions_period_check/.test(msg)) { return 'A data de fim tem de ser depois da data de início.'; }
+      if (/promotions_target_url/.test(msg)) { return 'O endereço do site tem de começar por https://.'; }
+      if (/promotions_one_target/.test(msg)) { return 'Escolhe só um destino para o banner.'; }
+      return 'Algum valor não é válido (por exemplo, o preço antigo tem de ser maior que o preço).';
+    }
+    /* Mensagens escritas por nós nas funções da base de dados (já em português). */
+    if (code === 'P0001' && msg) { return msg; }
     if (code === '23503') { return 'Este registo está ligado a outros e não pode ser alterado assim.'; }
     if (code === '42501' || status === 403) { return 'Sem permissão para esta ação.'; }
     if (status === 401) { return 'A sessão terminou. Entra de novo.'; }
@@ -216,10 +226,63 @@
   }
   function publicUrl(path) { return path ? CFG.supabaseUrl + '/storage/v1/object/public/catalog/' + path : ''; }
 
+  /* Ficheiros do bucket privado (comprovativos): endereço assinado, válido 5 minutos. */
+  function signedUrl(bucket, path) {
+    return api('POST', '/storage/v1/object/sign/' + bucket + '/' + encodeURI(path), { body: { expiresIn: 300 } }).then(function (r) {
+      var u = r.ok && r.data && r.data.signedURL;
+      if (!u) { return { ok: false, error: 'Não foi possível abrir o ficheiro. Tenta de novo.' }; }
+      return { ok: true, url: CFG.supabaseUrl + '/storage/v1' + (u.charAt(0) === '/' ? '' : '/') + u };
+    });
+  }
+
+  /* Sino: notificações do administrador (encomenda nova, comprovativo recebido…). Atualiza de minuto a minuto. */
+  var Bell = { items: [], timer: null, busy: false };
+  function bellUser() { var s = Auth.load(); return s && s.user && s.user.id; }
+  function bellRender() {
+    var unread = Bell.items.filter(function (n) { return !n.is_read; }).length, dot = $('bell-dot'), body = $('bell-body');
+    dot.hidden = unread === 0;
+    dot.textContent = unread > 9 ? '9+' : String(unread);
+    bell.setAttribute('aria-label', unread ? 'Notificações (' + unread + ' por ler)' : 'Notificações');
+    if (!Bell.items.length) {
+      body.innerHTML = '<div class="pop-empty"><span class="pop-ico">' + ic('bell', 22) + '</span><strong>Sem notificações</strong><span>As encomendas novas e os comprovativos recebidos aparecem aqui.</span></div>';
+      return;
+    }
+    body.innerHTML = '<ul class="pop-list">' + Bell.items.map(function (n) {
+      var inner = '<span class="pop-item-t">' + (n.is_read ? '' : '<i class="pop-unread" aria-label="Por ler"></i>') + esc(n.title) + '</span>' +
+        (n.body ? '<span class="pop-item-b">' + esc(n.body) + '</span>' : '') + '<span class="pop-item-w">' + esc(whenText(n.created_at)) + '</span>';
+      return '<li>' + (n.order_id ? '<a class="pop-item" href="#encomendas/' + esc(n.order_id) + '" data-n="' + esc(n.id) + '">' + inner + '</a>' : '<div class="pop-item" data-n="' + esc(n.id) + '">' + inner + '</div>') + '</li>';
+    }).join('') + '</ul>' + (unread ? '<button class="mini pop-all" type="button" id="bell-read">Marcar todas como lidas</button>' : '');
+  }
+  function bellLoad() {
+    var uid = bellUser();
+    if (!uid || Bell.busy) { return Promise.resolve(); }
+    Bell.busy = true;
+    return api('GET', '/rest/v1/notifications?select=id,title,body,is_read,created_at,order_id&user_id=eq.' + encodeURIComponent(uid) + '&order=created_at.desc&limit=15').then(function (r) {
+      Bell.busy = false;
+      if (r.ok && Array.isArray(r.data)) { Bell.items = r.data; bellRender(); }
+    });
+  }
+  function bellMark(filter) {
+    var uid = bellUser();
+    if (!uid) { return; }
+    api('PATCH', '/rest/v1/notifications?user_id=eq.' + encodeURIComponent(uid) + '&is_read=eq.false' + filter, { body: { is_read: true }, prefer: 'return=minimal' }).then(function () { bellLoad(); });
+  }
+  function bellStart() {
+    bellStop(); bellLoad();
+    Bell.timer = window.setInterval(function () { if (!document.hidden) { bellLoad(); } }, 60000);
+  }
+  function bellStop() {
+    if (Bell.timer) { window.clearInterval(Bell.timer); Bell.timer = null; }
+    Bell.items = []; Bell.busy = false;
+    if ($('bell-dot')) { bellRender(); }
+  }
+
   /* Ponte para os módulos (admin/modules.js). Um módulo regista-se e recebe o elemento da página. */
   var MODULES = {};
   window.MovaAdmin = {
     esc: esc, ic: ic, kz: kz, int: int, toast: toast, api: api, uploadImage: uploadImage, publicUrl: publicUrl,
+    session: function () { return Auth.load(); },
+    signedUrl: signedUrl, refreshBell: function () { bellLoad(); },
     register: function (id, mod) { MODULES[id] = mod; if (started && state.route === id) { render(); } },
     clearSub: function () { state.sub = ''; try { window.history.replaceState(null, '', '#' + state.route); } catch (e) { /* sem histórico */ } },
     go: function (hash) { window.location.hash = hash; }
@@ -431,6 +494,11 @@
   function setBell(open) { bellPop.hidden = !open; bell.setAttribute('aria-expanded', open ? 'true' : 'false'); }
   bell.onclick = function (e) { e.stopPropagation(); setBell(bellPop.hidden); };
   document.addEventListener('click', function (e) { if (!bellPop.hidden && !bellPop.contains(e.target)) { setBell(false); } });
+  bellPop.addEventListener('click', function (e) {
+    var all = e.target.closest ? e.target.closest('#bell-read') : null, one = e.target.closest ? e.target.closest('[data-n]') : null;
+    if (all) { bellMark(''); return; }
+    if (one) { bellMark('&id=eq.' + encodeURIComponent(one.getAttribute('data-n'))); setBell(false); }
+  });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' || e.keyCode === 27) {
       if (!bellPop.hidden) { setBell(false); bell.focus(); }
@@ -443,6 +511,7 @@
   var gate = $('gate'), appEl = $('app'), loginForm = $('login-form'), setupForm = $('setup-form'), gateLoading = $('gate-loading'), gateError = $('gate-error'), setupError = $('setup-error'), gateFatal = $('gate-fatal');
 
   function showGate(msg) {
+    bellStop();
     appEl.hidden = true; gate.hidden = false;
     gateLoading.hidden = true; setupForm.hidden = true; loginForm.hidden = false;
     $('lg-pass').value = '';
@@ -467,6 +536,7 @@
     gate.hidden = true; appEl.hidden = false;
     $('me-email').textContent = session.user.email || 'Administração MOVA';
     if (!started) { started = true; onRoute(false); }
+    bellStart();
   }
   function fatal(msg) {
     appEl.hidden = true; gate.hidden = false; gateLoading.hidden = true; loginForm.hidden = true; setupForm.hidden = true;

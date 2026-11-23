@@ -1,5 +1,6 @@
 /* MOVA Administração · módulos de gestão (ligados ao Supabase pela ponte window.MovaAdmin).
-   Categorias, Lojas, Produtos e menus, Encomendas e Entregadores.
+   Categorias, Lojas, Produtos e menus, Encomendas (com confirmação de pagamentos), Entregadores,
+   Página inicial (banners e secções), Pagamentos e Configurações (métodos de pagamento e webhook).
    Regras:
    - Nada se apaga. As listas só ativam/desativam (a base de dados guarda tudo).
    - Cada pedido leva a sessão do administrador; quem manda é o RLS do Supabase, não este ecrã.
@@ -41,10 +42,11 @@
   function telHref(s) { return 'tel:' + String(s).replace(/[^\d+]/g, ''); }
 
   /* Slug livre: "burger-house", "burger-house-2", … (o slug é o endereço estável da loja/categoria). */
-  function freeSlug(table, base) {
-    return api('GET', '/rest/v1/' + table + '?select=slug&slug=like.' + encodeURIComponent(base + '*') + '&limit=300').then(function (r) {
+  function freeSlug(table, base, col) {
+    col = col || 'slug';
+    return api('GET', '/rest/v1/' + table + '?select=' + col + '&' + col + '=like.' + encodeURIComponent(base + '*') + '&limit=300').then(function (r) {
       var taken = {}, i;
-      ((r.ok && r.data) || []).forEach(function (x) { taken[x.slug] = 1; });
+      ((r.ok && r.data) || []).forEach(function (x) { taken[x[col]] = 1; });
       if (!taken[base]) { return base; }
       for (i = 2; i < 500; i++) { if (!taken[base + '-' + i]) { return base + '-' + i; } }
       return base + '-' + Date.now().toString(36);
@@ -151,7 +153,9 @@
         '<p class="fhint">JPG, PNG ou WebP. É reduzida automaticamente antes de enviar.</p></div></div></div>';
     }
     lab = '<label class="gate-label" for="' + id + '">' + esc(f.label) + req + '</label>';
-    if (f.type === 'textarea') {
+    if (f.type === 'date') {
+      body = '<input class="gate-input" id="' + id + '" type="date" value="' + esc(v == null ? '' : v) + '"' + descr + '>';
+    } else if (f.type === 'textarea') {
       body = '<textarea class="gate-input ta" id="' + id + '" rows="3" maxlength="' + (f.max || 600) + '"' + descr + '>' + esc(v == null ? '' : v) + '</textarea>';
     } else if (f.type === 'select') {
       body = '<select class="gate-input" id="' + id + '"' + descr + '>' + optionsHtml(f, v) + '</select>';
@@ -177,6 +181,7 @@
         if (f.required) { fail(f, 'Preenche o campo «' + f.label + '».'); }
         vals[f.key] = null; return;
       }
+      if (f.type === 'date') { if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) { fail(f, 'Escolhe uma data válida em «' + f.label + '».'); } vals[f.key] = raw; return; }
       if (f.type === 'money') { v = parseMoney(raw); if (isNaN(v)) { fail(f, 'Escreve um valor válido em «' + f.label + '» (por exemplo 2500).'); } vals[f.key] = v; return; }
       if (f.type === 'whole') { v = parseWhole(raw); if (isNaN(v)) { fail(f, 'Em «' + f.label + '» escreve só um número inteiro (por exemplo 30).'); } vals[f.key] = v; return; }
       if (f.type === 'tel' && !phoneOk(raw)) { fail(f, 'Escreve um número de telemóvel válido em «' + f.label + '» (por exemplo 923 000 000).'); }
@@ -268,7 +273,7 @@
       var fields = cfg.fields(data, item), vals = item || cfg.defaults(data), imgs = {}, saving = false, html = '', i, f;
       fields.forEach(function (x) { if (x.type === 'image') { imgs[x.key] = { path: item ? item[x.key] : null, blob: null, url: null, cleared: false }; } });
       for (i = 0; i < fields.length; i++) { f = fields[i]; html += (f.group && f.group !== (fields[i - 1] || {}).group ? '<div class="fgroup">' + esc(f.group) + '</div>' : '') + fieldHtml(f, vals[f.key], imgs); }
-      el.innerHTML = backLink('#' + cfg.route, 'Voltar a ' + cfg.title.toLowerCase()) +
+      el.innerHTML = backLink('#' + cfg.route, cfg.backLabel || ('Voltar a ' + cfg.title.toLowerCase())) +
         '<section class="card" aria-labelledby="h-form"><div class="card-head"><div><h2 class="card-title" id="h-form">' + esc(item ? 'Editar ' + cfg.singular : cfg.newLabel) + '</h2>' +
         (cfg.formSub ? '<p class="card-sub">' + esc(cfg.formSub) + '</p>' : '') + '</div></div>' +
         '<form class="form" id="mod-form" novalidate><div class="gate-error form-error" id="form-error" role="alert" hidden></div>' + html +
@@ -323,7 +328,7 @@
         function stop(msg) { saving = false; saveBtn.disabled = false; saveBtn.textContent = item ? 'Guardar alterações' : 'Guardar'; if (alive(el)) { showErr(msg); } }
 
         /* 1) enviar imagens novas; 2) passos próprios do módulo; 3) gravar */
-        var folder = cfg.imageFolder || cfg.route, base = slugify(v.name || cfg.singular);
+        var folder = cfg.imageFolder || cfg.route, base = slugify(v.name || v.title || cfg.singular);
         var keys = fields.filter(function (x) { return x.type === 'image'; }).map(function (x) { return x.key; });
         var chain = Promise.resolve(), out = {};
         keys.forEach(function (k) {
@@ -343,7 +348,7 @@
           var payload = {};
           fields.forEach(function (x) { if (!x.skip && vv[x.key] !== undefined) { payload[x.key] = vv[x.key]; } });
           if (cfg.payload) { payload = cfg.payload(payload, vv, item); }
-          var slugP = (!item && cfg.slug) ? freeSlug(cfg.table, slugify(vv.name)).then(function (s) { payload.slug = s; }) : Promise.resolve();
+          var slugP = (!item && cfg.slug) ? freeSlug(cfg.table, slugify(vv.name), cfg.slugCol).then(function (s) { payload[cfg.slugCol || 'slug'] = s; }) : Promise.resolve();
           return slugP.then(function () {
             return item ? api('PATCH', '/rest/v1/' + cfg.table + '?id=eq.' + encodeURIComponent(item.id), { body: payload, prefer: 'return=representation' })
               : api('POST', '/rest/v1/' + cfg.table, { body: payload, prefer: 'return=representation' });
@@ -556,15 +561,22 @@
   var NEXT = { pending: { to: 'preparing', label: 'Confirmar e preparar' }, preparing: { to: 'on_the_way', label: 'Saiu para entrega' }, on_the_way: { to: 'delivered', label: 'Marcar como entregue' } };
   var FILTERS = [['', 'Todas'], ['pending', 'Pendentes'], ['preparing', 'Em preparação'], ['on_the_way', 'A caminho'], ['delivered', 'Entregues'], ['cancelled', 'Canceladas']];
   var PAY_STATUS = { pending: 'Pagamento pendente', confirmed: 'Pagamento confirmado', rejected: 'Pagamento recusado' };
+  var PAY_CHIP = { pending: ['pend', 'Pendente'], confirmed: ['done', 'Confirmado'], rejected: ['cancel', 'Recusado'] };
   var PAY_METHOD = { cash: 'Dinheiro na entrega', transfer: 'Transferência bancária', bank_transfer: 'Transferência bancária', multicaixa: 'Multicaixa Express', express: 'Multicaixa Express' };
   var OF = { status: '' };
 
   function orderChip(st) { var s = ORDER_ST[st] || ORDER_ST.pending; return '<span class="chip st-' + s[0] + '">' + s[1] + '</span>'; }
+  function payChip(st) { var s = PAY_CHIP[st] || PAY_CHIP.pending; return '<span class="chip st-' + s[0] + '">' + s[1] + '</span>'; }
   function one(x) { return Array.isArray(x) ? x[0] : x; }
+  function mapUrl(lat, lng) { return 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng); }
+  /* Há comprovativo à espera de decisão? */
+  function needsReview(payments) {
+    return (payments || []).some(function (p) { return p.status === 'pending' && !!p.proof_path; });
+  }
 
   function ordersList(el) {
     el.innerHTML = head('Encomendas', 'Pedidos feitos pelos clientes. Abre uma encomenda para ver os detalhes e mudar o estado.') + loadingHtml();
-    api('GET', '/rest/v1/orders?select=id,code,status,total,created_at,customers(full_name,email,phone),stores(name),couriers(full_name)&order=created_at.desc&limit=200' + (OF.status ? '&status=eq.' + OF.status : '')).then(function (r) {
+    api('GET', '/rest/v1/orders?select=id,code,status,total,created_at,customers(full_name,email,phone),stores(name),couriers(full_name),payments(status,proof_path)&order=created_at.desc&limit=200' + (OF.status ? '&status=eq.' + OF.status : '')).then(function (r) {
       if (!alive(el)) { return; }
       if (!r.ok) { showError(el, r.error || 'Não foi possível carregar as encomendas.', function () { ordersList(el); }); return; }
       var items = r.data || [];
@@ -578,7 +590,8 @@
         body = '<ul class="lst">' + items.map(function (o) {
           var c = o.customers || {}, who = c.full_name || c.email || 'Cliente';
           return '<li><a class="li li-link li-order" href="#encomendas/' + esc(o.id) + '"><div class="li-body"><div class="li-title">' + esc(o.code) + ' · ' + esc((o.stores && o.stores.name) || 'Loja') + '</div>' +
-            '<div class="li-meta">' + esc(who) + ' · ' + esc(fmtDate(o.created_at)) + (o.couriers ? ' · Entregador: ' + esc(o.couriers.full_name) : '') + '</div></div>' +
+            '<div class="li-meta">' + esc(who) + ' · ' + esc(fmtDate(o.created_at)) + (o.couriers ? ' · Entregador: ' + esc(o.couriers.full_name) : '') + '</div>' +
+            (needsReview(o.payments) ? '<div class="li-tags">' + tag('Comprovativo por rever', 'brand') + '</div>' : '') + '</div>' +
             '<div class="li-side"><strong class="num">' + kz(o.total) + '</strong>' + orderChip(o.status) + '</div></a></li>';
         }).join('') + '</ul>';
       }
@@ -595,7 +608,7 @@
     if (!isId(id)) { el.innerHTML = backLink('#encomendas', 'Voltar às encomendas') + emptyCard('info', 'Encomenda não encontrada', 'O endereço não corresponde a nenhuma encomenda.'); return; }
     el.innerHTML = loadingHtml();
     Promise.all([
-      api('GET', '/rest/v1/orders?select=*,customers(full_name,email,phone,address),stores(name,phone),couriers(full_name,phone),order_items(*),payments(*)&id=eq.' + encodeURIComponent(id)),
+      api('GET', '/rest/v1/orders?select=*,customers(full_name,email,phone,address),stores(name,phone),couriers(full_name,phone),order_items(*),payments(*,payment_methods(kind,requires_proof))&id=eq.' + encodeURIComponent(id)),
       api('GET', '/rest/v1/couriers?select=id,full_name,is_active&order=full_name.asc&limit=300')
     ]).then(function (res) {
       if (!alive(el)) { return; }
@@ -603,12 +616,17 @@
       if (!r.ok) { showError(el, r.error || 'Não foi possível carregar a encomenda.', function () { orderDetail(el, id); }); return; }
       var o = r.data && r.data[0];
       if (!o) { el.innerHTML = backLink('#encomendas', 'Voltar às encomendas') + emptyCard('info', 'Encomenda não encontrada', 'Esta encomenda não existe ou não tens acesso a ela.'); return; }
-      drawOrder(el, o, (cr.ok && cr.data) || []);
+      /* Uma compra pode ter várias encomendas (uma por loja): o pagamento é decidido para todas. */
+      var sibP = o.checkout_id ? api('GET', '/rest/v1/orders?select=id,code,total&checkout_id=eq.' + encodeURIComponent(o.checkout_id) + '&order=code.asc') : Promise.resolve({ ok: true, data: [] });
+      return sibP.then(function (sr) {
+        if (!alive(el)) { return; }
+        drawOrder(el, o, (cr.ok && cr.data) || [], (sr.ok && sr.data && sr.data.length) ? sr.data : [{ id: o.id, code: o.code, total: o.total }]);
+      });
     });
   }
 
-  function drawOrder(el, o, couriers) {
-    var c = o.customers || {}, pay = one(o.payments), items = o.order_items || [], next = NEXT[o.status], closed = !next;
+  function drawOrder(el, o, couriers, sibs) {
+    var c = o.customers || {}, pay = one(o.payments), pm = pay && one(pay.payment_methods), items = o.order_items || [], next = NEXT[o.status], closed = !next;
     var copts = '<option value="">— Sem entregador —</option>' + couriers.filter(function (x) { return x.is_active || x.id === o.courier_id; }).map(function (x) {
       return '<option value="' + esc(x.id) + '"' + (x.id === o.courier_id ? ' selected' : '') + '>' + esc(x.full_name) + (x.is_active ? '' : ' (inativo)') + '</option>';
     }).join('');
@@ -617,11 +635,34 @@
         (it.options_summary ? '<div class="it-note">' + esc(it.options_summary) + '</div>' : '') + (it.note ? '<div class="it-note">Nota: ' + esc(it.note) + '</div>' : '') + '</div>' +
         '<div class="num it-val">' + kz(Number(it.unit_price) * Number(it.quantity)) + '</div></li>';
     }).join('') + '</ul>' : '<p class="muted">Esta encomenda não tem artigos registados.</p>';
-    var payHtml = pay ? '<div class="kv"><span>Método</span><strong>' + esc(PAY_METHOD[pay.method] || pay.method || '—') + '</strong></div>' +
-      '<div class="kv"><span>Valor</span><strong class="num">' + kz(pay.amount) + '</strong></div>' +
-      '<div class="kv"><span>Estado</span><strong>' + esc(PAY_STATUS[pay.status] || pay.status) + '</strong></div>' +
-      (pay.proof_path ? '<div class="kv"><span>Comprovativo</span><strong>Enviado pelo cliente</strong></div>' : '') +
-      '<p class="fhint">Só consulta. A confirmação de pagamentos fica para uma etapa própria.</p>' : '<p class="muted">Sem pagamento registado.</p>';
+
+    /* Pagamento: dados, comprovativo e decisão da MOVA. */
+    var cashLike = !!((pm && pm.kind === 'cash') || (pay && (pay.method === 'cash' || /entrega/i.test(pay.method || ''))));
+    var canReview = !!pay && pay.status !== 'confirmed' && o.status !== 'cancelled';
+    var sibTotal = sibs.reduce(function (n, x) { return n + Number(x.total || 0); }, 0);
+    var sibNote = sibs.length > 1 ? '<p class="fhint">Esta compra tem ' + sibs.length + ' encomendas (' + esc(sibs.map(function (x) { return x.code; }).join(', ')) + '), no total de ' + kz(sibTotal) + '. A decisão sobre o pagamento aplica-se a todas.</p>' : '';
+    var payHtml;
+    if (!pay) {
+      payHtml = '<p class="muted">Sem pagamento registado.</p>';
+    } else {
+      payHtml = '<div class="kv"><span>Método</span><strong>' + esc(PAY_METHOD[pay.method] || pay.method || '—') + '</strong></div>' +
+        '<div class="kv"><span>Valor</span><strong class="num">' + kz(pay.amount) + '</strong></div>' +
+        '<div class="kv"><span>Estado</span><strong>' + payChip(pay.status) + '</strong></div>' +
+        (pay.status === 'confirmed' && pay.confirmed_at ? '<div class="kv"><span>Confirmado em</span><strong>' + esc(fmtDate(pay.confirmed_at)) + '</strong></div>' : '') +
+        (pay.status === 'rejected' && pay.review_note ? '<div class="kv"><span>Motivo da recusa</span><strong>' + esc(pay.review_note) + '</strong></div>' : '') +
+        (pay.proof_path ? '<div class="kv"><span>Comprovativo</span><strong><button class="mini" type="button" id="p-view">Ver comprovativo</button></strong></div><div id="p-proof" class="proof" aria-live="polite"></div>'
+          : (cashLike ? '<p class="fhint">Pagamento em dinheiro: confirma quando o entregador receber o valor.</p>' : '<div class="kv"><span>Comprovativo</span><strong>Ainda não enviado</strong></div>')) +
+        sibNote;
+      if (canReview) {
+        payHtml += '<div class="gate-error form-error" id="p-error" role="alert" hidden></div>' +
+          (!pay.proof_path && !cashLike ? '<p class="fhint">O cliente ainda não enviou o comprovativo. Só confirmes se já recebeste o dinheiro.</p>' : '') +
+          '<div class="o-actions" id="p-actions"><button class="btn btn-sm" type="button" id="p-ok">Confirmar pagamento</button><button class="btn btn-sm btn-danger" type="button" id="p-no">Recusar</button></div>' +
+          '<div class="o-confirm" id="p-reject" hidden><label class="gate-label" for="p-note">Motivo da recusa (o cliente vê esta mensagem)</label>' +
+          '<textarea class="gate-input ta" id="p-note" rows="2" maxlength="200" placeholder="Ex.: O valor não confere com o total"></textarea>' +
+          '<div class="o-actions"><button class="btn btn-sm btn-danger" type="button" id="p-no-yes">Recusar pagamento</button><button class="btn btn-sm btn-ghost" type="button" id="p-no-cancel">Voltar</button></div></div>';
+      }
+    }
+
     var actions = closed ? '<p class="muted">Esta encomenda está ' + (o.status === 'delivered' ? 'entregue' : 'cancelada') + ' e já não pode mudar de estado.</p>' :
       '<div class="gate-error form-error" id="o-error" role="alert" hidden></div>' +
       '<label class="gate-label" for="o-courier">Entregador</label><select class="gate-input" id="o-courier">' + copts + '</select>' +
@@ -631,12 +672,17 @@
       '<div class="o-confirm" id="o-confirm" hidden><p>Cancelar esta encomenda? O cliente deixa de poder acompanhá-la como ativa. Os dados ficam guardados.</p>' +
       '<div class="o-actions"><button class="btn btn-sm btn-danger" type="button" id="o-cancel-yes">Sim, cancelar</button><button class="btn btn-sm btn-ghost" type="button" id="o-cancel-no">Não</button></div></div>';
 
+    var who = o.contact_name || c.full_name || '—', phone = o.contact_phone || c.phone;
+    var hasGeo = o.delivery_lat != null && o.delivery_lng != null;
     el.innerHTML = backLink('#encomendas', 'Voltar às encomendas') +
       '<section class="card" aria-labelledby="h-o"><div class="card-head"><div><h2 class="card-title" id="h-o">Encomenda ' + esc(o.code) + '</h2><p class="card-sub">' + esc(fmtDate(o.created_at)) + '</p></div>' + orderChip(o.status) + '</div>' +
-      '<div class="dgrid"><div><h3 class="sec">Cliente</h3><div class="kv"><span>Nome</span><strong>' + esc(c.full_name || '—') + '</strong></div>' +
+      '<div class="dgrid"><div><h3 class="sec">Cliente e entrega</h3><div class="kv"><span>Nome</span><strong>' + esc(who) + '</strong></div>' +
       '<div class="kv"><span>Gmail</span><strong>' + esc(c.email || '—') + '</strong></div>' +
-      '<div class="kv"><span>Telemóvel</span><strong>' + (c.phone ? '<a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a>' : '—') + '</strong></div>' +
-      '<div class="kv"><span>Entregar em</span><strong>' + esc(o.delivery_address || c.address || '—') + '</strong></div>' + (o.notes ? '<div class="kv"><span>Notas</span><strong>' + esc(o.notes) + '</strong></div>' : '') + '</div>' +
+      '<div class="kv"><span>Telemóvel</span><strong>' + (phone ? '<a href="' + telHref(phone) + '">' + esc(phone) + '</a>' : '—') + '</strong></div>' +
+      '<div class="kv"><span>Entregar em</span><strong>' + esc(o.delivery_address || c.address || '—') + '</strong></div>' +
+      (o.delivery_reference ? '<div class="kv"><span>Referência</span><strong>' + esc(o.delivery_reference) + '</strong></div>' : '') +
+      (hasGeo ? '<div class="kv"><span>Ponto no mapa</span><strong><a href="' + esc(mapUrl(o.delivery_lat, o.delivery_lng)) + '" target="_blank" rel="noopener noreferrer">Abrir no mapa</a>' + (o.delivery_accuracy_m ? ' <span class="muted">(± ' + esc(o.delivery_accuracy_m) + ' m)</span>' : '') + '</strong></div>' : '') +
+      (o.notes ? '<div class="kv"><span>Notas</span><strong>' + esc(o.notes) + '</strong></div>' : '') + '</div>' +
       '<div><h3 class="sec">Loja</h3><div class="kv"><span>Nome</span><strong>' + esc((o.stores && o.stores.name) || '—') + '</strong></div>' +
       '<div class="kv"><span>Telefone</span><strong>' + ((o.stores && o.stores.phone) ? '<a href="' + telHref(o.stores.phone) + '">' + esc(o.stores.phone) + '</a>' : '—') + '</strong></div>' +
       '<h3 class="sec">Pagamento</h3>' + payHtml + '</div></div></section>' +
@@ -645,6 +691,7 @@
       '<div class="kv kv-total"><span>Total</span><strong class="num">' + kz(o.total) + '</strong></div></div></section>' +
       '<section class="card" aria-labelledby="h-st"><div class="card-head"><h2 class="card-title" id="h-st">Estado e entrega</h2></div>' + actions + '</section>';
 
+    bindPayment(el, o, pay);
     if (closed) { return; }
     var errBox = el.querySelector('#o-error'), btns = all(el, '.o-actions button');
     function busy(on) { btns.forEach(function (b) { b.disabled = on; }); }
@@ -654,7 +701,7 @@
       api('PATCH', '/rest/v1/orders?id=eq.' + encodeURIComponent(o.id), { body: body, prefer: 'return=representation' }).then(function (r) {
         if (!alive(el)) { return; }
         if (!r.ok || !r.data || !r.data.length) { fail(r.error || 'Não foi possível alterar a encomenda (sem permissão ou já não existe).'); return; }
-        toast(okMsg); orderDetail(el, o.id);
+        toast(okMsg); A.refreshBell(); orderDetail(el, o.id);
       });
     }
     function courierValue() { return el.querySelector('#o-courier').value || null; }
@@ -668,5 +715,479 @@
     el.querySelector('#o-cancel-yes').onclick = function () { patch({ status: 'cancelled' }, 'Encomenda cancelada.'); };
   }
 
+  /* Comprovativo (ficheiro privado, endereço assinado de 5 minutos) e decisão sobre o pagamento. */
+  function bindPayment(el, o, pay) {
+    if (!pay) { return; }
+    var view = el.querySelector('#p-view');
+    if (view) {
+      view.onclick = function () {
+        var box = el.querySelector('#p-proof');
+        view.disabled = true; view.textContent = 'A abrir…';
+        A.signedUrl('payment-proofs', pay.proof_path).then(function (r) {
+          if (!alive(el)) { return; }
+          view.disabled = false; view.textContent = 'Ver comprovativo';
+          if (!r.ok) { box.innerHTML = '<p class="mod-err">' + esc(r.error) + '</p>'; return; }
+          if (/\.pdf$/i.test(pay.proof_path)) {
+            box.innerHTML = '<a class="btn btn-sm" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">Abrir o PDF</a>';
+          } else {
+            box.innerHTML = '<a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer" aria-label="Abrir o comprovativo em tamanho real"><img class="proof-img" src="' + esc(r.url) + '" alt="Comprovativo de pagamento enviado pelo cliente"></a>';
+          }
+        });
+      };
+    }
+    var ok = el.querySelector('#p-ok');
+    if (!ok) { return; }
+    var errBox = el.querySelector('#p-error'), btns = all(el, '#p-actions button, #p-reject button');
+    function busy(on) { btns.forEach(function (b) { b.disabled = on; }); }
+    function fail(msg, focus) { busy(false); errBox.textContent = msg; errBox.hidden = false; if (focus) { focus.focus({ preventScroll: true }); } else { errBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+    function review(decision, note) {
+      busy(true); errBox.hidden = true;
+      api('POST', '/rest/v1/rpc/review_payment', { body: { p_order: o.id, p_decision: decision, p_note: note || null } }).then(function (r) {
+        if (!alive(el)) { return; }
+        if (!r.ok) { fail(r.error || 'Não foi possível guardar a decisão.'); return; }
+        toast(decision === 'confirmed' ? 'Pagamento confirmado. O cliente foi avisado.' : 'Pagamento recusado. O cliente foi avisado.');
+        A.refreshBell();
+        orderDetail(el, o.id);
+      });
+    }
+    ok.onclick = function () { review('confirmed', null); };
+    el.querySelector('#p-no').onclick = function () { el.querySelector('#p-reject').hidden = false; el.querySelector('#p-actions').hidden = true; el.querySelector('#p-note').focus(); };
+    el.querySelector('#p-no-cancel').onclick = function () { el.querySelector('#p-reject').hidden = true; el.querySelector('#p-actions').hidden = false; el.querySelector('#p-no').focus(); };
+    el.querySelector('#p-no-yes').onclick = function () {
+      var note = el.querySelector('#p-note').value.trim();
+      if (!note) { fail('Escreve o motivo da recusa para o cliente saber o que corrigir.', el.querySelector('#p-note')); return; }
+      review('rejected', note);
+    };
+  }
+
   A.register('encomendas', { mount: function (el, sub) { if (sub) { orderDetail(el, sub); } else { ordersList(el); } } });
+
+  /* ---------------------------------------------------------------- Pagamentos (o que falta rever, confirmar ou recusar) */
+  var PF = { f: 'review' };
+  var PAY_FILTERS = [['review', 'Por rever', '&status=eq.pending&proof_path=not.is.null'], ['waiting', 'Sem comprovativo', '&status=eq.pending&proof_path=is.null'],
+    ['confirmed', 'Confirmados', '&status=eq.confirmed'], ['rejected', 'Recusados', '&status=eq.rejected'], ['all', 'Todos', '']];
+  function paymentsList(el) {
+    var cur = PAY_FILTERS.filter(function (f) { return f[0] === PF.f; })[0] || PAY_FILTERS[0];
+    el.innerHTML = head('Pagamentos', 'Comprovativos enviados pelos clientes. Abre uma linha para ver o comprovativo e confirmar ou recusar.') + loadingHtml();
+    api('GET', '/rest/v1/payments?select=id,amount,status,proof_path,method,created_at,orders(id,code,customers(full_name),stores(name))&order=created_at.desc&limit=200' + cur[2]).then(function (r) {
+      if (!alive(el)) { return; }
+      if (!r.ok) { showError(el, r.error || 'Não foi possível carregar os pagamentos.', function () { paymentsList(el); }); return; }
+      var items = r.data || [];
+      var chips = PAY_FILTERS.map(function (f) { return '<button class="fchip" type="button" data-f="' + f[0] + '" aria-pressed="' + (PF.f === f[0] ? 'true' : 'false') + '">' + f[1] + '</button>'; }).join('');
+      var body;
+      if (!items.length) {
+        body = emptyCard('wallet', 'Nada nesta lista', PF.f === 'review' ? 'Quando um cliente enviar um comprovativo, aparece aqui para confirmares.' : 'Escolhe outro filtro para ver os restantes pagamentos.');
+      } else {
+        body = '<ul class="lst">' + items.map(function (p) {
+          var od = one(p.orders) || {}, c = od.customers || {};
+          return '<li><a class="li li-link li-order" href="#encomendas/' + esc(od.id || '') + '"><div class="li-body"><div class="li-title">' + esc(od.code || '—') + ' · ' + esc((od.stores && od.stores.name) || 'Loja') + '</div>' +
+            '<div class="li-meta">' + esc(c.full_name || 'Cliente') + ' · ' + esc(PAY_METHOD[p.method] || p.method || '—') + ' · ' + esc(fmtDate(p.created_at)) + '</div></div>' +
+            '<div class="li-side"><strong class="num">' + kz(p.amount) + '</strong>' + payChip(p.status) + '</div></a></li>';
+        }).join('') + '</ul><p class="mod-count" role="status">' + items.length + (items.length === 1 ? ' pagamento' : ' pagamentos') + '</p>';
+      }
+      el.innerHTML = head('Pagamentos', 'Comprovativos enviados pelos clientes. Abre uma linha para ver o comprovativo e confirmar ou recusar.') + '<div class="fchips" role="group" aria-label="Filtrar pagamentos">' + chips + '</div>' + body;
+      el.querySelector('.fchips').onclick = function (e) {
+        var b = e.target.closest ? e.target.closest('[data-f]') : null;
+        if (!b) { return; }
+        PF.f = b.getAttribute('data-f'); paymentsList(el);
+      };
+    });
+  }
+  A.register('pagamentos', { mount: function (el) { paymentsList(el); } });
+
+  /* ---------------------------------------------------------------- Página inicial (banners publicitários e secções) */
+  var HOME_INFO = {
+    banners: ['Banners publicitários', 'Cartões grandes no topo do ecrã principal. Ficam sempre no topo; gere-os na lista abaixo.'],
+    categories: ['Categorias', 'Todas as categorias ativas (gere em Categorias).'],
+    popular: ['Restaurantes populares', 'Lojas marcadas como «popular» (em Lojas).'],
+    ordered: ['Mais pedidos', 'Produtos marcados como «popular» (em Produtos e menus).'],
+    featured: ['Produtos em destaque', 'Produtos marcados como «destaque» (em Produtos e menus).'],
+    promos: ['Promoções especiais', 'Produtos com preço antigo preenchido (desconto).'],
+    recommended: ['Lojas recomendadas', 'Lojas marcadas como «recomendada» (em Lojas).']
+  };
+  function bannerState(b) {
+    var now = Date.now();
+    if (!b.is_active) { return ['off', 'Inativo']; }
+    if (b.starts_at && new Date(b.starts_at).getTime() > now) { return ['brand', 'Agendado']; }
+    if (b.ends_at && new Date(b.ends_at).getTime() <= now) { return ['off', 'Terminado']; }
+    return ['ok', 'No ar'];
+  }
+  function bannerTarget(b) {
+    if (b.store) { return 'Abre a loja ' + b.store.name; }
+    if (b.product) { return 'Abre o produto ' + b.product.name; }
+    if (b.category) { return 'Abre a categoria ' + b.category.name; }
+    if (b.target_url) { return 'Abre ' + b.target_url; }
+    return 'Sem destino (o botão não aparece)';
+  }
+  function localDay(iso, minusMs) {
+    if (!iso) { return ''; }
+    var d = new Date(new Date(iso).getTime() - (minusMs || 0));
+    return isNaN(d.getTime()) ? '' : d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+  function dayStart(s) { var p = s.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0).toISOString(); }
+  function dayAfter(s) { var p = s.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + 1, 0, 0, 0).toISOString(); }
+
+  /* Formulário do banner (reutiliza o motor das listas): #pagina-inicial/novo e #pagina-inicial/<id> */
+  var bannerForm = makeModule({
+    route: 'pagina-inicial', table: 'promotions', title: 'Página inicial', singular: 'banner', backLabel: 'Voltar à página inicial', newLabel: 'Adicionar banner', createdMsg: 'Banner adicionado.',
+    formSub: 'Os campos com * são obrigatórios.', imageFolder: 'banners',
+    toggle: { key: 'is_active', on: 'Desativar', off: 'Ativar' },
+    prepare: function (item) {
+      return Promise.all([
+        api('GET', '/rest/v1/stores?select=id,name&order=name.asc&limit=500'),
+        api('GET', '/rest/v1/products?select=id,name,stores(name)&order=name.asc&limit=1000'),
+        api('GET', '/rest/v1/categories?select=id,name&order=sort_order.asc,name.asc&limit=200'),
+        api('GET', '/rest/v1/promotions?select=sort_order&order=sort_order.desc&limit=1')
+      ]).then(function (r) {
+        if (item) {
+          item.target_kind = item.target_store_id ? 'store' : (item.target_product_id ? 'product' : (item.target_category_id ? 'category' : (item.target_url ? 'url' : '')));
+          item.starts_day = localDay(item.starts_at); item.ends_day = localDay(item.ends_at, 1);
+        }
+        return { stores: (r[0].ok && r[0].data) || [], products: (r[1].ok && r[1].data) || [], cats: (r[2].ok && r[2].data) || [], next: ((r[3].ok && r[3].data && r[3].data[0]) ? r[3].data[0].sort_order : 0) + 1 };
+      });
+    },
+    defaults: function (d) { return { cta_label: 'Ver mais', tone: 'tech', glyph: 'bike', sort_order: d.next, is_active: true, target_kind: '', starts_day: '', ends_day: '' }; },
+    fields: function (d) {
+      return [
+        { key: 'title', label: 'Título do banner', type: 'text', required: true, max: 60, placeholder: 'Ex.: Entrega super rápida!', full: true, group: 'Conteúdo' },
+        { key: 'text', label: 'Texto (opcional)', type: 'textarea', max: 140, full: true },
+        { key: 'cta_label', label: 'Texto do botão', type: 'text', max: 24, placeholder: 'Ver mais', hint: 'O botão só aparece se o banner tiver um destino.' },
+        { key: 'advertiser', label: 'Anunciante (opcional)', type: 'text', max: 60, placeholder: 'Ex.: Farmácia Vida', hint: 'Se preencheres, o banner mostra «Publicidade · nome».' },
+        { key: 'image_path', label: 'Imagem do banner', type: 'image', maxSide: 1400, tone: 'tech' },
+        { key: 'tone', label: 'Cor (usada quando não há imagem)', type: 'select', options: TONES },
+        { key: 'glyph', label: 'Ícone (usado quando não há imagem)', type: 'select', options: GLYPHS },
+        { key: 'target_kind', label: 'Para onde leva o botão', type: 'select', skip: true, group: 'Destino',
+          options: [['', 'Sem destino'], ['store', 'Uma loja'], ['product', 'Um produto'], ['category', 'Uma categoria'], ['url', 'Um site (endereço https)']] },
+        { key: 'target_store_id', label: 'Loja', type: 'select', blank: '— Escolhe a loja —', options: d.stores.map(function (s) { return [s.id, s.name]; }), hidden: true },
+        { key: 'target_product_id', label: 'Produto', type: 'select', blank: '— Escolhe o produto —', options: d.products.map(function (p) { return [p.id, p.name + ((p.stores && p.stores.name) ? ' · ' + p.stores.name : '')]; }), hidden: true },
+        { key: 'target_category_id', label: 'Categoria', type: 'select', blank: '— Escolhe a categoria —', options: d.cats.map(function (c) { return [c.id, c.name]; }), hidden: true },
+        { key: 'target_url', label: 'Endereço do site', type: 'text', max: 500, placeholder: 'https://…', hint: 'Tem de começar por https://. Abre noutro separador.', hidden: true },
+        { key: 'starts_day', label: 'Começa em (opcional)', type: 'date', skip: true, group: 'Período e estado' },
+        { key: 'ends_day', label: 'Termina em (opcional)', type: 'date', skip: true, hint: 'O banner sai do ar no fim deste dia.' },
+        { key: 'sort_order', label: 'Ordem no carrossel', type: 'whole', hint: 'Números menores aparecem primeiro.' },
+        { key: 'is_active', label: 'Banner ativo (visível para os clientes)', type: 'check' }
+      ];
+    },
+    afterRender: function (form) {
+      var kind = form.querySelector('#f-target_kind'), map = { store: 'target_store_id', product: 'target_product_id', category: 'target_category_id', url: 'target_url' };
+      function sync() {
+        Object.keys(map).forEach(function (k) {
+          var w = form.querySelector('[data-fld="' + map[k] + '"]');
+          if (w) { w.hidden = kind.value !== k; }
+        });
+      }
+      kind.addEventListener('change', sync);
+      sync();
+    },
+    validate: function (v) {
+      var k = v.target_kind || '';
+      if (k === 'store' && !v.target_store_id) { return { error: 'Escolhe a loja de destino.', field: 'target_store_id' }; }
+      if (k === 'product' && !v.target_product_id) { return { error: 'Escolhe o produto de destino.', field: 'target_product_id' }; }
+      if (k === 'category' && !v.target_category_id) { return { error: 'Escolhe a categoria de destino.', field: 'target_category_id' }; }
+      if (k === 'url') {
+        if (!v.target_url) { return { error: 'Escreve o endereço do site.', field: 'target_url' }; }
+        if (!/^https:\/\/[^\s]{4,}$/i.test(v.target_url) || v.target_url.length > 500) { return { error: 'O endereço do site tem de começar por https:// e não pode ter espaços.', field: 'target_url' }; }
+      }
+      if (v.starts_day && v.ends_day && v.ends_day < v.starts_day) { return { error: 'A data de fim não pode ser antes da data de início.', field: 'ends_day' }; }
+      return null;
+    },
+    payload: function (p, vv) {
+      var k = vv.target_kind || '';
+      p.target_store_id = k === 'store' ? vv.target_store_id : null;
+      p.target_product_id = k === 'product' ? vv.target_product_id : null;
+      p.target_category_id = k === 'category' ? vv.target_category_id : null;
+      p.target_url = k === 'url' ? vv.target_url : null;
+      p.starts_at = vv.starts_day ? dayStart(vv.starts_day) : null;
+      p.ends_at = vv.ends_day ? dayAfter(vv.ends_day) : null;
+      if (p.sort_order == null) { p.sort_order = 0; }
+      p.cta_label = p.cta_label || 'Ver mais';
+      return p;
+    }
+  });
+
+  function homeView(el) {
+    el.innerHTML = head('Página inicial', 'O que os clientes veem no ecrã principal da app: banners publicitários e secções.') + loadingHtml();
+    Promise.all([
+      api('GET', '/rest/v1/home_sections?select=key,title,is_visible,sort_order&order=sort_order.asc'),
+      api('GET', '/rest/v1/promotions?select=*,store:stores!target_store_id(name),product:products!target_product_id(name),category:categories!target_category_id(name)&order=sort_order.asc,created_at.desc&limit=200')
+    ]).then(function (res) {
+      if (!alive(el)) { return; }
+      if (!res[0].ok || !res[1].ok) { showError(el, res[0].error || res[1].error || 'Não foi possível carregar a página inicial.', function () { homeView(el); }); return; }
+      drawHome(el, res[0].data || [], res[1].data || []);
+    });
+  }
+
+  function drawHome(el, sections, banners) {
+    var ban = sections.filter(function (s) { return s.key === 'banners'; })[0];
+    var rest = sections.filter(function (s) { return s.key !== 'banners' && HOME_INFO[s.key]; });
+
+    /* ---- Secções: título, visibilidade e ordem (guarda tudo de uma vez) */
+    function sectionRow(s, i, n) {
+      var info = HOME_INFO[s.key];
+      return '<li class="hs-row" data-key="' + esc(s.key) + '"><div class="hs-main"><div class="hs-name">' + esc(info[0]) + '</div><p class="fhint">' + esc(info[1]) + ' Só aparece quando há conteúdo.</p>' +
+        '<label class="gate-label" for="hs-t-' + esc(s.key) + '">Título na app</label>' +
+        '<input class="gate-input" id="hs-t-' + esc(s.key) + '" type="text" maxlength="60" value="' + esc(s.title || '') + '" placeholder="' + esc(info[0]) + '"></div>' +
+        '<div class="hs-ctl"><label class="chk"><input type="checkbox" data-vis' + (s.is_visible ? ' checked' : '') + '><span>Visível</span></label>' +
+        '<div class="hs-move"><button class="mini" type="button" data-up aria-label="Subir ' + esc(info[0]) + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+        '<button class="mini" type="button" data-down aria-label="Descer ' + esc(info[0]) + '"' + (i === n - 1 ? ' disabled' : '') + '>▼</button></div></div></li>';
+    }
+    function bannerRow(b, i, n) {
+      var st = bannerState(b);
+      var meta = [b.advertiser ? 'Publicidade · ' + esc(b.advertiser) : '', esc(bannerTarget(b))].filter(Boolean).join(' · ');
+      var per = (b.starts_at || b.ends_at) ? ' · ' + (b.starts_at ? 'de ' + esc(fmtDate(b.starts_at).split(',')[0]) : '') + (b.ends_at ? ' até ' + esc(fmtDate(new Date(new Date(b.ends_at).getTime() - 1).toISOString()).split(',')[0]) : '') : '';
+      return '<li class="li" data-id="' + esc(b.id) + '"><div class="li-thumb">' + thumb(b.image_path, b.tone) + '</div><div class="li-body"><div class="li-title">' + esc(b.title) + '</div>' +
+        '<div class="li-meta">' + meta + per + '</div><div class="li-tags">' + tag(st[1], st[0]) + '</div></div>' +
+        '<div class="li-act"><button class="mini" type="button" data-bup aria-label="Subir ' + esc(b.title) + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+        '<button class="mini" type="button" data-bdown aria-label="Descer ' + esc(b.title) + '"' + (i === n - 1 ? ' disabled' : '') + '>▼</button>' +
+        '<a class="mini" href="#pagina-inicial/' + esc(b.id) + '">' + ic('edit', 16) + 'Editar</a>' +
+        '<button class="mini" type="button" data-btoggle aria-pressed="' + (b.is_active ? 'true' : 'false') + '">' + (b.is_active ? 'Desativar' : 'Ativar') + '</button></div></li>';
+    }
+    function paintSections() {
+      el.querySelector('#hs-list').innerHTML = rest.map(function (s, i) { return sectionRow(s, i, rest.length); }).join('');
+    }
+    function paintBanners() {
+      var box = el.querySelector('#bn-list');
+      box.innerHTML = banners.length ? banners.map(function (b, i) { return bannerRow(b, i, banners.length); }).join('') :
+        '<li class="card mod-state">Ainda não há banners. Adiciona o primeiro para aparecer no topo da app.</li>';
+    }
+
+    el.innerHTML = head('Página inicial', 'O que os clientes veem no ecrã principal da app: banners publicitários e secções.', { href: '#pagina-inicial/novo', label: 'Adicionar banner' }) +
+      '<p><a class="mini" href="/" target="_blank" rel="noopener">Ver a app (abre noutro separador)</a></p>' +
+      '<section class="card" aria-labelledby="h-bn"><div class="card-head"><div><h2 class="card-title" id="h-bn">Banners publicitários</h2>' +
+      '<p class="card-sub">Aparecem no topo, em carrossel. Cada banner pode abrir uma loja, um produto, uma categoria ou um site.</p></div>' +
+      (ban ? '<label class="chk"><input type="checkbox" id="bn-vis"' + (ban.is_visible ? ' checked' : '') + '><span>Mostrar banners</span></label>' : '') + '</div>' +
+      '<ul class="lst" id="bn-list"></ul></section>' +
+      '<section class="card" aria-labelledby="h-hs"><div class="card-head"><div><h2 class="card-title" id="h-hs">Secções do ecrã principal</h2>' +
+      '<p class="card-sub">Escolhe o que aparece, com que título e em que ordem. As alterações só chegam à app depois de guardares.</p></div></div>' +
+      '<div class="gate-error form-error" id="hs-error" role="alert" hidden></div><ul class="hs-list" id="hs-list"></ul>' +
+      '<div class="form-actions"><button class="btn gate-btn-inline" type="button" id="hs-save">Guardar secções</button></div></section>';
+    paintBanners(); paintSections();
+
+    /* banners: ativar/desativar e reordenar (grava logo) */
+    var bnList = el.querySelector('#bn-list');
+    function renumber() {
+      /* Guarda a ordem 1..n; só envia as linhas que mudaram. */
+      var jobs = [];
+      banners.forEach(function (b, i) { if (b.sort_order !== i + 1) { b.sort_order = i + 1; jobs.push(api('PATCH', '/rest/v1/promotions?id=eq.' + encodeURIComponent(b.id), { body: { sort_order: i + 1 }, prefer: 'return=representation' })); } });
+      return Promise.all(jobs).then(function (rs) { return rs.every(function (r) { return r.ok && r.data && r.data.length; }); });
+    }
+    bnList.onclick = function (e) {
+      var b = e.target.closest ? e.target.closest('button') : null, li = e.target.closest ? e.target.closest('li[data-id]') : null;
+      if (!b || !li || b.disabled) { return; }
+      var id = li.getAttribute('data-id'), idx = banners.map(function (x) { return x.id; }).indexOf(id), it = banners[idx];
+      if (b.hasAttribute('data-btoggle')) {
+        b.disabled = true;
+        api('PATCH', '/rest/v1/promotions?id=eq.' + encodeURIComponent(id), { body: { is_active: !it.is_active }, prefer: 'return=representation' }).then(function (r) {
+          if (!alive(el)) { return; }
+          if (!r.ok || !r.data || !r.data.length) { b.disabled = false; toast(r.error || 'Não foi possível alterar. Tenta de novo.'); return; }
+          it.is_active = !it.is_active; toast(it.is_active ? 'Banner ativado.' : 'Banner desativado. Fica guardado.'); paintBanners();
+        });
+      } else if (b.hasAttribute('data-bup') || b.hasAttribute('data-bdown')) {
+        var to = b.hasAttribute('data-bup') ? idx - 1 : idx + 1;
+        if (to < 0 || to >= banners.length) { return; }
+        var tmp = banners[idx]; banners[idx] = banners[to]; banners[to] = tmp;
+        paintBanners();
+        renumber().then(function (okAll) { if (alive(el)) { toast(okAll ? 'Ordem dos banners guardada.' : 'Não foi possível guardar a ordem. Recarrega a página.'); } });
+      }
+    };
+    var bv = el.querySelector('#bn-vis');
+    if (bv) {
+      bv.onchange = function () {
+        var on = bv.checked; bv.disabled = true;
+        api('PATCH', '/rest/v1/home_sections?key=eq.banners', { body: { is_visible: on }, prefer: 'return=representation' }).then(function (r) {
+          if (!alive(el)) { return; }
+          bv.disabled = false;
+          if (!r.ok || !r.data || !r.data.length) { bv.checked = !on; toast(r.error || 'Não foi possível alterar.'); return; }
+          toast(on ? 'Os banners aparecem na app.' : 'Os banners ficam escondidos na app.');
+        });
+      };
+    }
+
+    /* secções: edição local e um só botão Guardar */
+    var hsList = el.querySelector('#hs-list'), hsErr = el.querySelector('#hs-error'), save = el.querySelector('#hs-save');
+    function readRows() {
+      all(hsList, '.hs-row').forEach(function (row) {
+        var s = rest.filter(function (x) { return x.key === row.getAttribute('data-key'); })[0];
+        s.title = row.querySelector('input[type=text]').value.trim() || null;
+        s.is_visible = row.querySelector('[data-vis]').checked;
+      });
+    }
+    hsList.onclick = function (e) {
+      var b = e.target.closest ? e.target.closest('button') : null, row = e.target.closest ? e.target.closest('.hs-row') : null;
+      if (!b || !row || b.disabled) { return; }
+      var key = row.getAttribute('data-key'), i = rest.map(function (x) { return x.key; }).indexOf(key), to = b.hasAttribute('data-up') ? i - 1 : (b.hasAttribute('data-down') ? i + 1 : -1);
+      if (to < 0 || to >= rest.length) { return; }
+      readRows();
+      var tmp = rest[i]; rest[i] = rest[to]; rest[to] = tmp;
+      paintSections();
+      var again = hsList.querySelector('[data-key="' + key + '"] ' + (b.hasAttribute('data-up') ? '[data-up]' : '[data-down]'));
+      if (again && !again.disabled) { again.focus(); }
+    };
+    save.onclick = function () {
+      readRows(); hsErr.hidden = true;
+      for (var i = 0; i < rest.length; i++) {
+        if (rest[i].title && (rest[i].title.length < 2 || rest[i].title.length > 60)) { hsErr.textContent = 'O título de «' + HOME_INFO[rest[i].key][0] + '» tem de ter entre 2 e 60 letras (ou fica vazio para usar o nome padrão).'; hsErr.hidden = false; return; }
+      }
+      save.disabled = true; save.textContent = 'A guardar…';
+      var jobs = rest.map(function (s, i) {
+        return api('PATCH', '/rest/v1/home_sections?key=eq.' + encodeURIComponent(s.key), { body: { title: s.title, is_visible: s.is_visible, sort_order: i + 1 }, prefer: 'return=representation' });
+      });
+      Promise.all(jobs).then(function (rs) {
+        if (!alive(el)) { return; }
+        save.disabled = false; save.textContent = 'Guardar secções';
+        var bad = rs.filter(function (r) { return !r.ok || !r.data || !r.data.length; })[0];
+        if (bad) { hsErr.textContent = bad.error || 'Não foi possível guardar todas as secções. Tenta de novo.'; hsErr.hidden = false; return; }
+        toast('Página inicial guardada. Os clientes já veem as alterações.');
+      });
+    };
+  }
+  A.register('pagina-inicial', { mount: function (el, sub) { if (sub) { bannerForm.mount(el, sub); } else { homeView(el); } } });
+
+  /* ---------------------------------------------------------------- Configurações (métodos de pagamento e webhook) */
+  var KINDS = [['transfer', 'Transferência bancária'], ['mobile', 'Pagamento móvel (Multicaixa Express…)'], ['cash', 'Dinheiro na entrega']];
+  var KIND_NAME = { transfer: 'Transferência bancária', mobile: 'Pagamento móvel', cash: 'Dinheiro na entrega' };
+
+  var methodForm = makeModule({
+    route: 'configuracoes', table: 'payment_methods', title: 'Configurações', singular: 'método de pagamento', backLabel: 'Voltar às configurações', newLabel: 'Adicionar método de pagamento',
+    createdMsg: 'Método de pagamento adicionado.', slug: true, slugCol: 'code',
+    formSub: 'Os dados para pagar aparecem ao cliente depois de ele confirmar a encomenda.',
+    toggle: { key: 'is_active', on: 'Desativar', off: 'Ativar' },
+    prepare: function () {
+      return api('GET', '/rest/v1/payment_methods?select=sort_order&order=sort_order.desc&limit=1').then(function (r) { return { next: ((r.ok && r.data && r.data[0]) ? r.data[0].sort_order : 0) + 1 }; });
+    },
+    defaults: function (d) { return { kind: 'transfer', sort_order: d.next, is_active: false }; },
+    fields: function () {
+      return [
+        { key: 'name', label: 'Nome do método', type: 'text', required: true, max: 60, placeholder: 'Ex.: Transferência BAI', full: true },
+        { key: 'kind', label: 'Tipo', type: 'select', options: KINDS },
+        { key: 'account_holder', label: 'Titular da conta', type: 'text', max: 100, placeholder: 'Nome que aparece na conta' },
+        { key: 'account_details', label: 'Dados para pagar', type: 'textarea', max: 300, full: true, hint: 'IBAN, número de conta ou número do Multicaixa Express. Obrigatório para ativar transferência ou pagamento móvel.' },
+        { key: 'instructions', label: 'Instruções para o cliente', type: 'textarea', max: 500, full: true, hint: 'Ex.: Faz a transferência e envia o comprovativo.' },
+        { key: 'sort_order', label: 'Ordem na lista', type: 'whole', hint: 'Números menores aparecem primeiro.' },
+        { key: 'is_active', label: 'Método ativo (os clientes podem escolher)', type: 'check' }
+      ];
+    },
+    validate: function (v) {
+      if (v.is_active && v.kind !== 'cash' && !v.account_details) { return { error: 'Para ativar este método, preenche os «Dados para pagar» (IBAN ou número).', field: 'account_details' }; }
+      return null;
+    },
+    payload: function (p, vv) {
+      if (p.sort_order == null) { p.sort_order = 0; }
+      p.requires_proof = vv.kind !== 'cash';
+      return p;
+    }
+  });
+
+  function settingsView(el) {
+    el.innerHTML = head('Configurações', 'Pagamentos e avisos da plataforma.') + loadingHtml();
+    Promise.all([
+      api('GET', '/rest/v1/payment_methods?select=*&order=sort_order.asc,name.asc'),
+      api('GET', '/rest/v1/app_settings?select=*&limit=1')
+    ]).then(function (res) {
+      if (!alive(el)) { return; }
+      if (!res[0].ok || !res[1].ok) { showError(el, res[0].error || res[1].error || 'Não foi possível carregar as configurações.', function () { settingsView(el); }); return; }
+      drawSettings(el, res[0].data || [], (res[1].data && res[1].data[0]) || { webhook_url: null, webhook_enabled: false });
+    });
+  }
+
+  function drawSettings(el, methods, cfg) {
+    var SAMPLE = '{\n  "event": "order.created",\n  "text": "🛒 Nova encomenda MV-1001 · Burger House · Kz 8.500",\n  "content": "🛒 Nova encomenda MV-1001 · Burger House · Kz 8.500",\n  "sent_at": "2026-11-23T08:00:00Z",\n  "data": { "orders": "MV-1001", "total": 8500, "customer": "…", "phone": "…", "address": "…", "map": "…" }\n}';
+    function methodItem(m) {
+      var meta = [KIND_NAME[m.kind] || m.kind, m.account_holder ? 'Titular: ' + m.account_holder : '', m.kind === 'cash' ? '' : (m.account_details ? 'Dados preenchidos' : 'Sem dados para pagar')].filter(Boolean).map(esc).join(' · ');
+      return '<li class="li" data-id="' + esc(m.id) + '"><div class="li-body"><div class="li-title">' + esc(m.name) + '</div><div class="li-meta">' + meta + '</div><div class="li-tags">' +
+        tag(m.is_active ? 'Ativo' : 'Inativo', m.is_active ? 'ok' : 'off') + (m.requires_proof ? tag('Pede comprovativo') : tag('Paga na entrega')) + '</div></div>' +
+        '<div class="li-act"><a class="mini" href="#configuracoes/' + esc(m.id) + '">' + ic('edit', 16) + 'Editar</a>' +
+        '<button class="mini" type="button" data-mtoggle aria-pressed="' + (m.is_active ? 'true' : 'false') + '">' + (m.is_active ? 'Desativar' : 'Ativar') + '</button></div></li>';
+    }
+    var anyActive = methods.some(function (m) { return m.is_active; });
+    el.innerHTML = head('Configurações', 'Pagamentos e avisos da plataforma.') +
+      '<section class="card" aria-labelledby="h-pm"><div class="card-head"><div><h2 class="card-title" id="h-pm">Métodos de pagamento</h2>' +
+      '<p class="card-sub">O cliente escolhe um destes métodos ao finalizar a compra. Os pagamentos são confirmados por ti, a partir do comprovativo.</p></div>' +
+      '<a class="btn btn-sm" href="#configuracoes/novo">' + ic('plus', 18) + 'Adicionar método</a></div>' +
+      (anyActive ? '' : '<p class="notice-warn" role="status">Nenhum método está ativo. Os clientes não conseguem finalizar compras até ativares pelo menos um. Preenche os dados para pagar e ativa.</p>') +
+      '<ul class="lst" id="pm-list">' + (methods.length ? methods.map(methodItem).join('') : '<li class="card mod-state">Ainda não há métodos de pagamento.</li>') + '</ul></section>' +
+
+      '<section class="card" aria-labelledby="h-wh"><div class="card-head"><div><h2 class="card-title" id="h-wh">Notificações por webhook</h2>' +
+      '<p class="card-sub">Quando há uma encomenda nova ou um comprovativo recebido, a MOVA envia uma mensagem para o endereço que indicares (Make, Zapier, n8n, Slack, Discord…).</p></div></div>' +
+      '<form class="form" id="wh-form" novalidate><div class="gate-error form-error" id="wh-error" role="alert" hidden></div>' +
+      '<div class="fld full"><label class="gate-label" for="wh-url">Endereço do webhook</label><input class="gate-input" id="wh-url" type="text" inputmode="url" autocomplete="off" maxlength="1000" placeholder="https://…" value="' + esc(cfg.webhook_url || '') + '" aria-describedby="wh-url-h">' +
+      '<p class="fhint" id="wh-url-h">Tem de começar por https://. Endereços internos (localhost, redes privadas) não são aceites.</p></div>' +
+      '<div class="fld chk-wrap"><label class="chk"><input type="checkbox" id="wh-on"' + (cfg.webhook_enabled ? ' checked' : '') + '><span>Enviar avisos para este endereço</span></label></div>' +
+      '<div class="form-actions"><button class="btn gate-btn-inline" type="submit" id="wh-save">Guardar</button><button class="btn btn-ghost" type="button" id="wh-test">Enviar mensagem de teste</button></div></form>' +
+      '<p class="wh-status" id="wh-status" role="status">' + (cfg.webhook_last_status ? 'Último envio: ' + esc(cfg.webhook_last_status) + (cfg.webhook_last_at ? ' (' + esc(fmtDate(cfg.webhook_last_at)) + ')' : '') : 'Ainda não houve envios.') + '</p>' +
+      '<details class="wh-how"><summary>O que é enviado</summary><p class="fhint">Um pedido POST com JSON. Os campos «text» e «content» têm a mesma frase (servem para Slack, Make, Zapier, n8n e Discord); «data» traz os detalhes. A mensagem inclui o nome, o telemóvel e a morada do cliente: usa só serviços em que confias.</p><pre class="wh-pre" tabindex="0">' + esc(SAMPLE) + '</pre></details></section>';
+
+    /* métodos: ativar/desativar */
+    el.querySelector('#pm-list').onclick = function (e) {
+      var b = e.target.closest ? e.target.closest('[data-mtoggle]') : null, li = e.target.closest ? e.target.closest('li[data-id]') : null;
+      if (!b || !li || b.disabled) { return; }
+      var id = li.getAttribute('data-id'), m = methods.filter(function (x) { return x.id === id; })[0];
+      b.disabled = true;
+      api('PATCH', '/rest/v1/payment_methods?id=eq.' + encodeURIComponent(id), { body: { is_active: !m.is_active }, prefer: 'return=representation' }).then(function (r) {
+        if (!alive(el)) { return; }
+        if (!r.ok || !r.data || !r.data.length) {
+          b.disabled = false;
+          toast(r.error || 'Não foi possível alterar. Tenta de novo.');
+          return;
+        }
+        toast(m.is_active ? 'Método desativado. Fica guardado.' : 'Método ativado: os clientes já o podem escolher.');
+        settingsView(el);
+      });
+    };
+
+    /* webhook */
+    var form = el.querySelector('#wh-form'), err = el.querySelector('#wh-error'), urlIn = el.querySelector('#wh-url'), on = el.querySelector('#wh-on'), save = el.querySelector('#wh-save'), test = el.querySelector('#wh-test'), status = el.querySelector('#wh-status');
+    function readHook() {
+      var url = urlIn.value.trim();
+      if (url && (!/^https:\/\/[^\s]+$/i.test(url) || url.length < 12 || url.length > 1000)) { return { error: 'O endereço do webhook tem de começar por https:// e não pode ter espaços.' }; }
+      if (/^https:\/\/(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|0\.|\[)/i.test(url)) { return { error: 'Este endereço é interno e não é aceite. Usa o endereço público do serviço.' }; }
+      if (on.checked && !url) { return { error: 'Escreve o endereço do webhook antes de ativar os avisos.' }; }
+      return { url: url || null, on: on.checked && !!url };
+    }
+    function saveHook() {
+      var h = readHook();
+      if (h.error) { err.textContent = h.error; err.hidden = false; urlIn.focus(); return Promise.resolve(false); }
+      err.hidden = true;
+      return api('PATCH', '/rest/v1/app_settings?id=eq.true', { body: { webhook_url: h.url, webhook_enabled: h.on }, prefer: 'return=representation' }).then(function (r) {
+        if (!r.ok || !r.data || !r.data.length) { err.textContent = r.error || 'Não foi possível guardar. Tenta de novo.'; err.hidden = false; return false; }
+        return true;
+      });
+    }
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      save.disabled = true; test.disabled = true; save.textContent = 'A guardar…';
+      saveHook().then(function (okSave) {
+        if (!alive(el)) { return; }
+        save.disabled = false; test.disabled = false; save.textContent = 'Guardar';
+        if (okSave) { toast(readHook().on ? 'Webhook guardado e ativo.' : 'Webhook guardado (avisos desligados).'); }
+      });
+    };
+    test.onclick = function () {
+      var h0 = readHook();
+      if (h0.error) { err.textContent = h0.error; err.hidden = false; urlIn.focus(); return; }
+      err.hidden = true;
+      if (!h0.url) { status.textContent = 'Escreve primeiro o endereço do webhook para poder testar.'; urlIn.focus(); return; }
+      save.disabled = true; test.disabled = true; test.textContent = 'A enviar…'; status.textContent = 'A enviar a mensagem de teste…';
+      function done(msg) { if (!alive(el)) { return; } save.disabled = false; test.disabled = false; test.textContent = 'Enviar mensagem de teste'; status.textContent = msg; }
+      saveHook().then(function (okSave) {
+        if (!okSave) { done('Corrige o endereço e tenta de novo.'); return; }
+        return api('POST', '/rest/v1/rpc/send_test_webhook', { body: {} }).then(function (r) {
+          if (!r.ok || r.data == null) { done(r.error || 'Não foi possível enviar o teste.'); return; }
+          var id = r.data, tries = 0;
+          (function poll() {
+            tries++;
+            api('POST', '/rest/v1/rpc/webhook_result', { body: { p_id: id } }).then(function (q) {
+              if (!alive(el)) { return; }
+              if (q.ok && q.data) { done((q.data.ok ? '✓ ' : '✗ ') + q.data.message + ' (agora)'); return; }
+              if (!q.ok) { done(q.error || 'Não foi possível ler a resposta.'); return; }
+              if (tries >= 10) { done('O teste foi enviado, mas o destino ainda não respondeu. Verifica no serviço e tenta de novo.'); return; }
+              window.setTimeout(poll, 1000);
+            });
+          })();
+        });
+      });
+    };
+  }
+
+  A.register('configuracoes', { mount: function (el, sub) { if (sub) { methodForm.mount(el, sub); } else { settingsView(el); } } });
 })();

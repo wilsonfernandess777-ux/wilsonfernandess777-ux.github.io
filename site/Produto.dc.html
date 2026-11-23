@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MOVA — Produto</title>
+<script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
-<script src="./support.js"></script>
-<script src="./mova-data.js"></script>
+<script src="/mova-data.js"></script>
 </head>
 <body>
 <x-dc>
@@ -33,7 +33,7 @@ textarea::placeholder{color:#756F82;opacity:1}
     </div>
     <div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(24,13,50,0.55) 0%,rgba(24,13,50,0) 40%)"></div>
     <div style="position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between">
-      <a href="Restaurante.dc.html" aria-label="Fechar" style="width:44px;height:44px;border-radius:15px;background:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.20);display:flex;align-items:center;justify-content:center">
+      <a href="{{s.href}}" aria-label="Fechar" style="width:44px;height:44px;border-radius:15px;background:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.20);display:flex;align-items:center;justify-content:center">
         <dc-import name="Icon" glyph="x" size="22" color="#180D32" hint-size="22px,22px"></dc-import>
       </a>
       <button type="button" onClick="{{toggleFav}}" aria-pressed="{{fav}}" aria-label="Guardar nos favoritos" style="width:44px;height:44px;border-radius:15px;border:0;padding:0;cursor:pointer;background:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.20);display:flex;align-items:center;justify-content:center">
@@ -116,7 +116,7 @@ textarea::placeholder{color:#756F82;opacity:1}
           </span>
         </div>
         <div style="margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
-          <a href="Restaurante.dc.html" style="min-height:48px;border-radius:16px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:700">Continuar</a>
+          <a href="{{s.href}}" style="min-height:48px;border-radius:16px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:700">Continuar</a>
           <a href="Carrinho.dc.html" style="min-height:48px;border-radius:16px;background:#FF8A00;color:#180D32;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:800">Ver carrinho</a>
         </div>
       </div>
@@ -129,13 +129,16 @@ textarea::placeholder{color:#756F82;opacity:1}
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { qty: 1, picks: {}, noteLen: 0, fav: false, done: false, errors: {}, shake: 0 };
+    this.state = { qty: 1, picks: {}, note: '', noteLen: 0, fav: false, done: false, errors: {}, shake: 0 };
   }
   renderVals() {
     const M = window.MOVA;
     const s = this.state;
-    const p = M.product(this.props.productId || 'b1');
-    const st = M.store(p.store);
+    const pid = new URLSearchParams(window.location.search).get('produto') || this.props.productId || '';
+    const found = M.product(pid);
+    if (!found) { setTimeout(() => window.location.replace('Main.dc.html'), 0); }
+    const p = found || { id: '', store: '', name: '', desc: '', price: 0, old: 0, tone: 'night', glyph: 'bowl', img: '' };
+    const st = M.store(p.store) || { id: '', name: '', initials: '', href: 'Main.dc.html' };
     const groupsDef = M.options[p.id] || [];
     let extra = 0;
     const groups = groupsDef.map((g) => {
@@ -182,7 +185,7 @@ class Component extends DCLogic {
       total: M.kz(unit * s.qty),
       minusBg: s.qty > 1 ? '#FFFFFF' : 'transparent',
       noteCount: s.noteLen,
-      onNote: (e) => this.setState({ noteLen: e.target.value.length }),
+      onNote: (e) => this.setState({ noteLen: e.target.value.length, note: e.target.value }),
       inc: () => this.setState((x) => ({ qty: Math.min(x.qty + 1, 20) })),
       dec: () => this.setState((x) => ({ qty: Math.max(x.qty - 1, 1) })),
       fav: s.fav,
@@ -195,6 +198,9 @@ class Component extends DCLogic {
           if (g.required && !(s.picks[g.id] && s.picks[g.id].length)) { missing[g.id] = true; bad = true; }
         });
         if (bad) { this.setState({ errors: missing }); return; }
+        const opts = [];
+        Object.keys(s.picks).forEach((k) => { (s.picks[k] || []).forEach((o) => opts.push(o)); });
+        if (!M.cartAdd(p.id, s.qty, opts, s.note)) { this.setState({ errors: {} }); return; }
         this.setState({ done: true });
       },
       done: s.done,

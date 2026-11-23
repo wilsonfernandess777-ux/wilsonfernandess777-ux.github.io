@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MOVA — Carrinho</title>
+<script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
-<script src="./support.js"></script>
-<script src="./mova-data.js"></script>
+<script src="/mova-data.js"></script>
 </head>
 <body>
 <x-dc>
@@ -136,13 +136,9 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = {
-      lines: window.MOVA.cart.map((l) => ({ id: l.id, qty: l.qty })),
-      removed: null,
-      toast: '',
-      undoable: false
-    };
+    this.state = { removed: null, toast: window.MOVA.cartNotice || '', undoable: false, tick: 0 };
     this.timer = null;
+    if (this.state.toast) { this.timer = setTimeout(() => this.setState({ toast: '' }), 5200); }
   }
   componentWillUnmount() {
     clearTimeout(this.timer);
@@ -152,18 +148,17 @@ class Component extends DCLogic {
     this.setState({ toast: msg, undoable: !!undoable });
     this.timer = setTimeout(() => this.setState({ toast: '', undoable: false }), 4200);
   }
+  bump() { this.setState((st) => ({ tick: st.tick + 1 })); }
   renderVals() {
     const M = window.MOVA;
     const s = this.state;
-    const meta = {};
-    M.cart.forEach((l) => { meta[l.id] = l; });
     const byStore = [];
     const idx = {};
-    s.lines.forEach((ln) => {
-      const m = meta[ln.id];
+    M.cart.forEach((m) => {
       const p = M.product(m.pid);
+      if (!p) { return; }
       if (!(p.store in idx)) { idx[p.store] = byStore.length; byStore.push({ store: M.store(p.store), lines: [] }); }
-      byStore[idx[p.store]].lines.push({ ln: ln, m: m, p: p });
+      byStore[idx[p.store]].lines.push({ m: m, p: p });
     });
     let subtotal = 0;
     let delivery = 0;
@@ -171,19 +166,19 @@ class Component extends DCLogic {
     const groups = byStore.map((g) => {
       let sub = 0;
       const lines = g.lines.map((x, i) => {
-        const line = x.m.unit * x.ln.qty;
+        const line = x.m.unit * x.m.qty;
         sub += line;
-        count += x.ln.qty;
+        count += x.m.qty;
         const detail = [x.m.summary, x.m.note].filter((t) => t).join(' · ');
         return {
           name: x.p.name, tone: x.p.tone, glyph: x.p.glyph, img: x.p.img || '',
-          detail: detail, qty: x.ln.qty, lineTotal: M.kz(line),
+          detail: detail, qty: x.m.qty, lineTotal: M.kz(line),
           divider: i === 0 ? 'none' : '1px solid #F1EEF6',
-          inc: () => this.setState((st) => ({ lines: st.lines.map((l) => l.id === x.ln.id ? { id: l.id, qty: Math.min(l.qty + 1, 20) } : l) })),
-          dec: () => this.setState((st) => ({ lines: st.lines.map((l) => l.id === x.ln.id ? { id: l.id, qty: Math.max(l.qty - 1, 1) } : l) })),
+          inc: () => { M.cartSetQty(x.m.id, x.m.qty + 1); this.bump(); },
+          dec: () => { M.cartSetQty(x.m.id, x.m.qty - 1); this.bump(); },
           remove: () => {
-            const at = s.lines.findIndex((l) => l.id === x.ln.id);
-            this.setState((st) => ({ lines: st.lines.filter((l) => l.id !== x.ln.id), removed: { line: x.ln, at: at } }));
+            const r = M.cartRemove(x.m.id);
+            this.setState((st) => ({ removed: r, tick: st.tick + 1 }));
             this.flash(x.p.name + ' removido do carrinho', true);
           }
         };
@@ -191,7 +186,7 @@ class Component extends DCLogic {
       subtotal += sub;
       delivery += g.store.fee;
       return {
-        hid: 'h-' + g.store.id, name: g.store.name, initials: g.store.initials, eta: g.store.eta,
+        hid: 'h-' + g.store.id, name: g.store.name, initials: g.store.initials, eta: g.store.eta || 'Entrega no Huambo',
         feeText: g.store.fee === 0 ? 'Entrega grátis' : 'Entrega ' + M.kz(g.store.fee),
         feeBg: g.store.fee === 0 ? '#E3F5EA' : '#F1EEF6',
         feeFg: g.store.fee === 0 ? '#1A6B3F' : '#4A4457',
@@ -200,8 +195,8 @@ class Component extends DCLogic {
     });
     const storesN = groups.length;
     return {
-      hasItems: s.lines.length > 0,
-      empty: s.lines.length === 0,
+      hasItems: count > 0,
+      empty: count === 0,
       groups: groups,
       count: count,
       countWord: count === 1 ? 'artigo' : 'artigos',
@@ -214,14 +209,11 @@ class Component extends DCLogic {
       undo: () => {
         const r = s.removed;
         if (!r) { return; }
-        this.setState((st) => {
-          const next = st.lines.slice();
-          next.splice(Math.min(r.at, next.length), 0, r.line);
-          return { lines: next, removed: null };
-        });
+        M.cartRestore(r.line, r.at);
+        this.setState((st) => ({ removed: null, tick: st.tick + 1 }));
         this.flash('Produto reposto no carrinho', false);
       },
-      checkout: () => this.flash('A finalização da compra chega na próxima etapa.', false)
+      checkout: () => { window.location.href = '/finalizar'; }
     };
   }
 }

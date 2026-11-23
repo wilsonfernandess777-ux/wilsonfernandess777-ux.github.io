@@ -85,7 +85,7 @@ const problems = [];
 
 for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/modules.js', 'admin/admin.css',
   'brand/mova-logo.webp', 'brand/mova-mark.webp', 'brand/favicon-64.png', 'favicon.ico', 'apple-touch-icon.png',
-  'entrar.html', 'entrar.js', 'customer-guard.js']) {
+  'entrar.html', 'entrar.js', 'customer-guard.js', 'finalizar.html', 'finalizar.js']) {
   if (!existsSync(join(out, f))) problems.push('ficheiro em falta: ' + f);
 }
 
@@ -93,6 +93,16 @@ for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'adm
 for (const s of ['Main', 'Restaurante', 'Produto', 'Carrinho', 'Categorias', 'Pedidos', 'Perfil']) {
   const p = join(out, s + '.dc.html');
   if (existsSync(p) && !readFileSync(p, 'utf8').includes('/customer-guard.js')) problems.push(s + '.dc.html não tem a guarda de sessão (/customer-guard.js)');
+}
+
+// A página de finalização de compra também exige sessão e carrega os dados reais.
+{
+  const p = join(out, 'finalizar.html');
+  if (existsSync(p)) {
+    const t = readFileSync(p, 'utf8');
+    if (!t.includes('/customer-guard.js')) problems.push('finalizar.html não tem a guarda de sessão (/customer-guard.js)');
+    if (!t.includes('/mova-data.js')) problems.push('finalizar.html não carrega /mova-data.js');
+  }
 }
 
 // Imagens do logótipo e ícones referenciados nas páginas têm de existir.

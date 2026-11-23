@@ -20,12 +20,13 @@ site/                    O que é publicado
   Main.dc.html …         Ecrãs do cliente (Início, Restaurante, Produto, Carrinho, Categorias, Pedidos, Perfil)
   Logo / Icon / Photo / Nav / ProductCard .dc.html   Componentes dos ecrãs
   brand/                 Logótipo oficial (mova-logo.webp, mova-mark.webp) e ícone do separador. favicon.ico e apple-touch-icon.png ficam na raiz
-  mova-data.js           Conteúdo de exemplo dos ecrãs do cliente (ainda não vem da base de dados)
+  mova-data.js           Dados reais dos ecrãs do cliente (catálogo, banners, carrinho, pedidos) lidos do Supabase
   support.js             Runtime dos ecrãs (React + motor de desenho)
   entrar.html / entrar.js   Entrar e Criar conta dos clientes (primeiro ecrã da app)
-  customer-guard.js      Leva ao /entrar quem não tem conta iniciada; terminar sessão
+  customer-guard.js      Leva ao /entrar quem não tem conta iniciada; terminar sessão; pedidos à base (api, rpc)
+  finalizar.html / finalizar.js   Finalizar compra: dados do cliente, localização pontual, método de pagamento e comprovativo
   admin/                 Painel administrativo (entrada protegida em /admin): admin.js (entrada, dashboard, ponte para a base),
-                         modules.js (Categorias, Lojas, Produtos e menus, Encomendas, Entregadores)
+                         modules.js (Página inicial, Categorias, Lojas, Produtos e menus, Encomendas, Pagamentos, Entregadores, Configurações)
 design/                  Quadros de design (Identidade, Estados), canvas.json e brand/ (logótipo original em PNG, para gerar novas versões). Não são publicados
 supabase/migrations/     Migrações SQL versionadas (a única forma de mudar a base de dados)
 supabase/functions/      Edge Functions (admin-setup: criação única do administrador; customer-signup: criar conta de cliente). Não são publicadas no Netlify
@@ -68,12 +69,14 @@ Projeto **"Mova Startup"**. Regras:
 - **Chaves secretas nunca entram no código nem no Netlify.** O site usa só a chave pública.
 
 Tabelas: `admins`, `admin_setup`, `customers`, `categories`, `stores`, `menu_sections`, `products`, `product_option_groups`,
-`product_options`, `promotions`, `couriers`, `orders`, `order_items`, `payments`, `notifications`.
-Armazenamento: `catalog` (imagens públicas, só a administração escreve) e `payment-proofs` (privado, cada cliente só na sua pasta).
+`product_options`, `promotions`, `home_sections`, `couriers`, `orders`, `order_items`, `payments`, `payment_methods`,
+`app_settings`, `notifications`.
+Armazenamento: `catalog` (imagens públicas, só a administração escreve) e `payment-proofs` (privado, cada cliente só na sua pasta;
+a administração lê por endereço assinado).
 
-Ainda **não existe** criação de encomendas nem envio de comprovativos pelos clientes: virão por funções seguras
-no servidor quando o checkout for desenvolvido, para o cliente nunca escolher preços nem estado. Não há pagamentos
-automáticos: a administração confirma ou rejeita manualmente.
+Os clientes não escrevem diretamente em `orders` nem em `payments`: criam encomendas por `place_order` e enviam comprovativos
+por `attach_payment_proofs`, para nunca escolherem preços nem estado. Não há pagamentos automáticos: a administração confirma
+ou recusa por `review_payment`. As funções e a extensão `pg_net` (webhook) vêm nas migrações `20261122…_checkout_*.sql`.
 
 ### Clientes (Gmail + número + palavra-passe)
 
@@ -109,24 +112,51 @@ depois de o site ficar no ar.
 
 ### Módulos do painel (já ligados à base de dados)
 
-Em `/admin`: **Categorias**, **Lojas**, **Produtos e menus** (com secções), **Encomendas** e **Entregadores**,
-mais os números reais do dashboard (`admin_overview()` e as últimas encomendas).
+Em `/admin`: **Página inicial**, **Categorias**, **Lojas**, **Produtos e menus** (com secções), **Encomendas**,
+**Pagamentos**, **Entregadores** e **Configurações**, mais os números reais do dashboard (`admin_overview()`).
 
 - **Nada se apaga.** As listas só ativam/desativam (ou marcam esgotado). Não existe nenhum botão nem pedido de apagar.
 - Cada pedido leva a sessão do administrador e a chave pública; quem decide é o RLS, não o ecrã.
-- Imagens (logótipo, capa, produto, categoria): reduzidas no navegador e enviadas para o bucket público `catalog`
+- Imagens (logótipo, capa, produto, categoria, banner): reduzidas no navegador e enviadas para o bucket público `catalog`
   (máx. 5 MB, JPG/PNG/WebP; o painel converte para WebP). Imagens antigas ficam guardadas.
-- Encomendas: pendente → em preparação → a caminho (exige entregador) → entregue; cancelar pede confirmação.
-  Os pagamentos aparecem só em leitura (a gestão de pagamentos é uma etapa própria).
+- **Página inicial:** banners publicitários (título, texto, anunciante, imagem, destino = loja, produto, categoria ou site
+  https, período, ordem, ativar/desativar) e as secções do ecrã principal (título, visível, ordem). Tudo vive em
+  `promotions` e `home_sections`; a app lê estas tabelas.
+- **Encomendas:** pendente → em preparação → a caminho (exige entregador) → entregue; cancelar pede confirmação.
+  O detalhe mostra o contacto, a morada, a referência e a ligação para o ponto no mapa; o pagamento mostra o
+  comprovativo (ficheiro privado, endereço assinado de 5 minutos) com **Confirmar** e **Recusar (com motivo)**.
+  Uma compra com várias lojas gera várias encomendas e a decisão vale para todas.
+- **Pagamentos:** lista por rever / sem comprovativo / confirmados / recusados.
+- **Configurações:** métodos de pagamento (transferência, pagamento móvel, dinheiro na entrega; só se ativam com os
+  dados para pagar preenchidos) e o **webhook** de notificações (endereço https, ativar/desligar, mensagem de teste).
+- **Sino:** notificações do administrador (encomenda nova, comprovativo recebido), atualizadas de minuto a minuto.
 - Atalhos do dashboard: `#lojas/novo`, `#produtos-e-menus/novo`, `#entregadores/novo`, `#encomendas`.
+
+### Finalização de compra, pagamentos, notificações e localização
+
+- A app cria encomendas pela função `place_order` (o servidor confirma os produtos e recalcula todos os preços;
+  uma encomenda por loja; chave de pedido para não duplicar; limite de 20 compras por hora).
+- **Pagamento manual:** não há cobrança automática. O cliente vê os dados para pagar, envia o comprovativo (foto ou PDF,
+  até 5 MB, bucket privado `payment-proofs`) e o administrador confirma ou recusa. Os métodos nascem **inativos** até o
+  administrador preencher os dados. O cliente é avisado na app a cada mudança.
+- **Localização (GPS):** pedida uma única vez, só quando o cliente toca em «Usar a minha localização», e guardada como um
+  ponto na encomenda para o entregador saber onde entregar. Não há seguimento contínuo do cliente nem do entregador.
+- **Webhook:** configurado em Configurações. A cada encomenda nova e a cada comprovativo recebido, a base envia um POST JSON
+  `{event, text, content, sent_at, data}` (`text` serve Slack/Make/Zapier/n8n, `content` serve Discord) com `pg_net`.
+  A mensagem inclui nome, telemóvel e morada do cliente: usar só serviços de confiança. Endereços internos são recusados.
+- Funções: `place_order`, `attach_payment_proofs`, `review_payment`, `send_test_webhook`, `webhook_result`
+  (`SECURITY DEFINER`, `search_path` vazio; auxiliares no esquema `private`, não exposto).
 
 ## Estado atual
 
-Feito: identidade visual e ecrãs do cliente; entrar/criar conta dos clientes; painel administrativo (entrada protegida,
-dashboard com dados reais, Categorias, Lojas, Produtos e menus, Encomendas, Entregadores); esquema, segurança e
-armazenamento no Supabase; build e publicação automática.
+Feito: identidade visual e ecrãs do cliente ligados ao catálogo real; entrar/criar conta dos clientes; finalização de
+compra com dados, localização pontual, métodos de pagamento e comprovativo; painel administrativo (entrada protegida,
+dashboard com dados reais, Página inicial, Categorias, Lojas, Produtos e menus, Encomendas com confirmação de
+pagamentos, Pagamentos, Entregadores, Configurações com webhook, sino); esquema, segurança e armazenamento no Supabase;
+build e publicação automática.
 
-Por desenvolver (próximas etapas, uma de cada vez): ligar os ecrãs do cliente à base de dados (ainda usam dados de
-exemplo), checkout e criação de encomendas pelos clientes, módulos Pagamentos, Clientes, Promoções, Relatórios e
-Configurações. Se a leitura do dashboard falhar, os números aparecem a zero com um aviso; os dados de demonstração
-só aparecem com o interruptor ligado e vêm sempre identificados.
+Limites conhecidos: os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); não há avisos push nem
+WhatsApp para clientes (só dentro da app); a app não mostra avaliações nem distância porque a base ainda não tem esses
+dados. Por desenvolver (próximas etapas, uma de cada vez): módulos Clientes, Promoções (descontos) e Relatórios.
+Se a leitura do dashboard falhar, os números aparecem a zero com um aviso; os dados de demonstração só aparecem com o
+interruptor ligado e vêm sempre identificados.

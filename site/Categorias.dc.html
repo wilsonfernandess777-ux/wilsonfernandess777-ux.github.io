@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MOVA — Categorias</title>
+<script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
-<script src="./support.js"></script>
-<script src="./mova-data.js"></script>
+<script src="/mova-data.js"></script>
 </head>
 <body>
 <x-dc>
@@ -75,14 +75,16 @@ input::placeholder{color:#756F82;opacity:1}
     <sc-if value="{{hasStores}}" hint-placeholder-val="{{ true }}">
       <main style="flex:1;padding:6px 20px 28px;display:flex;flex-direction:column;gap:14px;animation:mvin .3s ease">
         <sc-for list="{{stores}}" as="s" hint-placeholder-count="3">
-          <a class="mv-lift" href="Restaurante.dc.html" style="display:block;background:#FFFFFF;border-radius:26px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+          <a class="mv-lift" href="{{s.href}}" style="display:block;background:#FFFFFF;border-radius:26px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
             <div style="position:relative;height:132px;border-radius:26px 26px 0 0">
               <div style="position:absolute;inset:0;border-radius:26px 26px 0 0;overflow:hidden">
-                <dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="" hint-size="100%,132px"></dc-import>
+                <dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="100%,132px"></dc-import>
               </div>
-              <span style="position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:4px;background:#FFFFFF;border-radius:999px;padding:5px 10px 5px 8px;font-size:12px;line-height:1;font-weight:800;color:#180D32">
-                <dc-import name="Icon" glyph="star" size="13" color="#FF8A00" hint-size="13px,13px"></dc-import>{{s.ratingText}}
-              </span>
+              <sc-if value="{{s.verified}}" hint-placeholder-val="{{ true }}">
+                <span style="position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:4px;background:#FFFFFF;border-radius:999px;padding:5px 10px 5px 8px;font-size:12px;line-height:1;font-weight:800;color:#180D32">
+                  <dc-import name="Icon" glyph="shield" size="13" color="#5415D9" hint-size="13px,13px"></dc-import>Verificada
+                </span>
+              </sc-if>
               <sc-if value="{{s.free}}" hint-placeholder-val="{{ false }}">
                 <span style="position:absolute;top:12px;right:12px;background:#FF8A00;color:#180D32;border-radius:999px;padding:5px 10px;font-size:11px;line-height:1;font-weight:800">Entrega grátis</span>
               </sc-if>
@@ -91,10 +93,10 @@ input::placeholder{color:#756F82;opacity:1}
             <div style="padding:32px 16px 16px;display:flex;justify-content:space-between;gap:12px;align-items:flex-end">
               <div style="min-width:0">
                 <div style="font-size:16px;line-height:1.25;font-weight:800;letter-spacing:-0.02em">{{s.name}}</div>
-                <div style="margin-top:3px;font-size:12.5px;font-weight:500;color:#6B6578">{{s.kind}} · {{s.distance}}</div>
+                <div style="margin-top:3px;font-size:12.5px;font-weight:500;color:#6B6578">{{s.kind}}</div>
               </div>
               <div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:12px;font-weight:600">
-                <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="clock" size="14" color="#85808E" hint-size="14px,14px"></dc-import>{{s.eta}}</span>
+                <sc-if value="{{s.eta}}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="clock" size="14" color="#85808E" hint-size="14px,14px"></dc-import>{{s.eta}}</span></sc-if>
                 <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="bike" size="14" color="#85808E" hint-size="14px,14px"></dc-import>{{s.feeText}}</span>
               </div>
             </div>
@@ -128,7 +130,8 @@ input::placeholder{color:#756F82;opacity:1}
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { sel: this.props.initial || '' };
+    const want = new URLSearchParams(window.location.search).get('cat') || this.props.initial || '';
+    this.state = { sel: window.MOVA.category(want) ? want : '' };
   }
   renderVals() {
     const M = window.MOVA;
@@ -136,7 +139,7 @@ class Component extends DCLogic {
     const n = (id) => M.stores.filter((x) => x.cat === id).length;
     const word = (k) => k === 0 ? 'Em breve' : (k === 1 ? '1 loja' : k + ' lojas');
     const open = (id) => () => this.setState({ sel: id });
-    const cat = M.category(s.sel || 'restaurantes');
+    const cat = M.category(s.sel) || M.categories[0] || { label: '', glyph: 'dots' };
     const list = s.sel ? M.stores.filter((x) => x.cat === s.sel) : [];
     return {
       isGrid: !s.sel,
@@ -156,7 +159,7 @@ class Component extends DCLogic {
       selCount: list.length === 0 ? 'Em breve' : (list.length === 1 ? '1 loja' : list.length + ' lojas'),
       hasStores: list.length > 0,
       noStores: list.length === 0,
-      stores: list.map((x) => Object.assign({}, x, { ratingText: M.num(x.rating), feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0 }))
+      stores: list.map((x) => Object.assign({}, x, { feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0 }))
     };
   }
 }
