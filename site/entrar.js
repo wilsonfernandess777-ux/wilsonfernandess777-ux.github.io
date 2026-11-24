@@ -1,9 +1,10 @@
-/* MOVA · Entrar / Criar conta (cliente).
-   - Criar conta: Gmail + número de telemóvel + palavra-passe, pela Edge Function "customer-signup".
-     Sem confirmação por e-mail/SMS e sem recuperação de palavra-passe.
-   - Entrar: Gmail + palavra-passe (Supabase Auth, com a chave PÚBLICA de /config.js).
-   - A sessão fica guardada no navegador (localStorage) até o cliente terminar a sessão. Os campos têm os
-     atributos "autocomplete" certos para o navegador oferecer guardar o Gmail e a palavra-passe. */
+/* MOVA · Entrar / Criar conta (cliente) — com NÚMERO DE TELEMÓVEL (sem Gmail).
+   - Criar conta: número + palavra-passe (+ nome opcional), pela Edge Function "customer-signup" (ação "create").
+   - Entrar: número + palavra-passe, pela mesma função (ação "login"); devolve a sessão do Supabase Auth.
+     Sem confirmação por SMS/e-mail e sem recuperação de palavra-passe. Só se usa a chave PÚBLICA de /config.js.
+   - A sessão fica guardada no navegador (localStorage) até o cliente terminar a sessão, e o último número
+     usado fica sugerido ao voltar. Os campos têm os atributos "autocomplete" certos para o navegador
+     oferecer guardar o número e a palavra-passe. */
 (function () {
   'use strict';
 
@@ -11,14 +12,15 @@
   var KEY = 'mova.customer.session';
   var $ = function (id) { return document.getElementById(id); };
 
+  var LAST = 'mova.customer.lastPhone';
   var MSG = {
-    invalid_email: 'Escreve um endereço Gmail válido (nome@gmail.com).',
     invalid_phone: 'Escreve um número de telemóvel válido (por exemplo 923 000 000).',
     invalid_password: 'A palavra-passe tem de ter pelo menos 8 caracteres.',
-    email_exists: 'Este Gmail já tem conta. Entra com ele.',
-    phone_exists: 'Este número de telemóvel já está registado noutra conta.',
+    invalid_credentials: 'Número ou palavra-passe incorretos.',
+    phone_exists: 'Este número já tem conta. Entra com ele.',
+    too_many: 'Demasiadas tentativas. Espera um momento e tenta de novo.',
     network: 'Sem ligação ao servidor. Verifica a internet e tenta de novo.',
-    fallback: 'Não foi possível criar a conta agora. Tenta de novo dentro de instantes.',
+    fallback: 'Não foi possível concluir agora. Tenta de novo dentro de instantes.',
     storage: 'O navegador não deixa guardar a sessão (modo privado?). Sai do modo privado e tenta de novo.'
   };
 
@@ -52,43 +54,50 @@
     return;
   }
 
-  /* ---- chamadas ao Supabase */
-  function signIn(email, password) {
-    return window.fetch(CFG.supabaseUrl + '/auth/v1/token?grant_type=password', {
+  /* ---- chamadas à função "customer-signup" */
+  function call(action, payload) {
+    var body = { action: action };
+    Object.keys(payload).forEach(function (k) { body[k] = payload[k]; });
+    return window.fetch(CFG.supabaseUrl + '/functions/v1/customer-signup', {
       method: 'POST',
       headers: { apikey: CFG.supabaseKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email, password: password })
+      body: JSON.stringify(body)
     }).then(function (r) {
-      return r.json().then(function (d) { return { status: r.status, ok: r.ok, data: d }; }, function () { return { status: r.status, ok: r.ok, data: null }; });
-    }, function () { return { network: true }; }).then(function (res) {
+      return r.text().then(function (t) {
+        var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
+        return { status: r.status, ok: r.ok, data: d };
+      });
+    }, function () { return { network: true }; });
+  }
+  function signIn(phone, password) {
+    return call('login', { phone: phone, password: password }).then(function (res) {
       if (res.network) { return { error: MSG.network }; }
-      if (res.status === 429) { return { error: 'Demasiadas tentativas. Espera um momento e tenta de novo.' }; }
-      if (!res.ok || !res.data || !res.data.access_token || !res.data.user) {
-        return { error: res.status === 400 || res.status === 401 ? 'Gmail ou palavra-passe incorretos.' : 'Não foi possível entrar agora. Tenta de novo.' };
+      var d = res.data;
+      if (res.status === 429 || (d && d.error === 'too_many')) { return { error: MSG.too_many }; }
+      if (!res.ok || !d || !d.ok || !d.session || !d.session.access_token || !d.session.refresh_token) {
+        var code = d && d.error;
+        return { error: (code && MSG[code]) || (res.status === 401 ? MSG.invalid_credentials : MSG.fallback) };
       }
-      var d = res.data, meta = d.user.user_metadata || {};
+      var s = d.session;
       return {
         session: {
-          access_token: d.access_token,
-          refresh_token: d.refresh_token,
-          expires_at: Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
-          user: { id: d.user.id, email: d.user.email, phone: meta.phone || null }
+          access_token: s.access_token,
+          refresh_token: s.refresh_token,
+          expires_at: Math.floor(Date.now() / 1000) + (s.expires_in || 3600),
+          user: { id: s.user.id, email: null, phone: s.user.phone || null }
         }
       };
     });
   }
-  function signUp(email, phone, password) {
-    return window.fetch(CFG.supabaseUrl + '/functions/v1/customer-signup', {
-      method: 'POST',
-      headers: { apikey: CFG.supabaseKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'create', email: email, phone: phone, password: password })
-    }).then(function (r) {
-      return r.text().then(function (t) {
-        var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
-        return r.ok && d && d.ok === true ? { ok: true } : { error: (d && d.error) || 'fallback' };
-      });
-    }, function () { return { error: 'network' }; });
+  function signUp(name, phone, password) {
+    return call('create', { name: name, phone: phone, password: password }).then(function (res) {
+      if (res.network) { return { error: 'network' }; }
+      return res.ok && res.data && res.data.ok === true ? { ok: true } : { error: (res.data && res.data.error) || 'fallback' };
+    });
   }
+  function rememberPhone(p) { try { window.localStorage.setItem(LAST, p); } catch (e) { /* sem memória */ } }
+  function lastPhone() { try { return window.localStorage.getItem(LAST) || ''; } catch (e) { return ''; } }
+  function validPhone(p) { var d = String(p).replace(/\D/g, ''); return d.length >= 9 && d.length <= 15; }
 
   /* ---- separadores */
   var tabs = { login: $('tab-login'), signup: $('tab-signup') };
@@ -98,7 +107,7 @@
     forms[which].hidden = false; forms[other].hidden = true;
     tabs[which].setAttribute('aria-selected', 'true'); tabs[which].tabIndex = 0;
     tabs[other].setAttribute('aria-selected', 'false'); tabs[other].tabIndex = -1;
-    if (focus !== false) { window.setTimeout(function () { (which === 'login' ? $('lg-email') : $('su-email')).focus(); }, 0); }
+    if (focus !== false) { window.setTimeout(function () { (which === 'login' ? ($('lg-phone').value ? $('lg-pass') : $('lg-phone')) : $('su-phone')).focus(); }, 0); }
   }
   tabs.login.onclick = function () { show('login'); };
   tabs.signup.onclick = function () { show('signup'); };
@@ -126,13 +135,17 @@
   }
 
   /* ---- entrar */
+  var remembered = lastPhone();
+  if (remembered) { $('lg-phone').value = remembered; }
   forms.login.onsubmit = function (e) {
     e.preventDefault();
-    var email = $('lg-email').value.trim().toLowerCase(), pass = $('lg-pass').value;
-    if (!email || !pass) { setError('lg-error', 'Escreve o Gmail e a palavra-passe.'); return; }
+    var phone = $('lg-phone').value.trim(), pass = $('lg-pass').value;
+    if (!phone || !pass) { setError('lg-error', 'Escreve o teu número e a palavra-passe.'); return; }
+    if (!validPhone(phone)) { setError('lg-error', MSG.invalid_phone); return; }
     setError('lg-error', ''); busy('lg-submit', true, 'Entrar');
-    signIn(email, pass).then(function (r) {
+    signIn(phone, pass).then(function (r) {
       if (r.error) { busy('lg-submit', false, 'Entrar'); setError('lg-error', r.error); return; }
+      rememberPhone(phone);
       enter(r.session, 'lg-error', 'lg-submit', 'Entrar');
     });
   };
@@ -140,30 +153,30 @@
   /* ---- criar conta */
   forms.signup.onsubmit = function (e) {
     e.preventDefault();
-    var email = $('su-email').value.trim().toLowerCase(), phone = $('su-phone').value.trim(), pass = $('su-pass').value;
-    if (!/^[a-z0-9._%+-]+@gmail\.com$/.test(email)) { setError('su-error', MSG.invalid_email); return; }
-    if (phone.replace(/\D/g, '').length < 9) { setError('su-error', MSG.invalid_phone); return; }
+    var name = $('su-name').value.trim(), phone = $('su-phone').value.trim(), pass = $('su-pass').value;
+    if (!validPhone(phone)) { setError('su-error', MSG.invalid_phone); return; }
     if (pass.length < 8) { setError('su-error', MSG.invalid_password); return; }
     setError('su-error', ''); busy('su-submit', true, 'Criar conta e entrar');
-    signUp(email, phone, pass).then(function (r) {
+    signUp(name, phone, pass).then(function (r) {
       if (r.error) {
         busy('su-submit', false, 'Criar conta e entrar');
-        if (r.error === 'email_exists') {
-          $('lg-email').value = email; show('login');
-          setError('lg-error', MSG.email_exists);
+        if (r.error === 'phone_exists') {
+          $('lg-phone').value = phone; show('login');
+          setError('lg-error', MSG.phone_exists);
           return;
         }
         setError('su-error', MSG[r.error] || MSG.fallback);
         return;
       }
       /* Conta criada: entra logo, sem confirmação. */
-      signIn(email, pass).then(function (s) {
+      signIn(phone, pass).then(function (s) {
         if (s.error) {
           busy('su-submit', false, 'Criar conta e entrar');
-          $('lg-email').value = email; show('login');
-          setError('lg-error', 'Conta criada. Entra com o teu Gmail e a tua palavra-passe.');
+          $('lg-phone').value = phone; show('login');
+          setError('lg-error', 'Conta criada. Entra com o teu número e a tua palavra-passe.');
           return;
         }
+        rememberPhone(phone);
         enter(s.session, 'su-error', 'su-submit', 'Criar conta e entrar');
       });
     });

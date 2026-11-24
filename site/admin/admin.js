@@ -211,13 +211,14 @@
       }, function () { return { ok: false, status: 0, data: null, error: 'Sem ligação ao servidor. Verifica a internet e tenta de novo.' }; });
     });
   }
-  /* Imagens do catálogo (bucket público "catalog"; só administradores escrevem). */
+  /* Imagens do catálogo (bucket público "catalog"; só administradores escrevem).
+     Cada envio tem um nome novo (com data), por isso o navegador pode guardar a imagem por muito tempo. */
   function uploadImage(path, blob) {
     return Auth.current().then(function (s) {
       if (!s) { return { ok: false, error: 'A sessão terminou. Entra de novo.' }; }
       return fetch(CFG.supabaseUrl + '/storage/v1/object/catalog/' + path, {
         method: 'POST',
-        headers: { apikey: CFG.supabaseKey, Authorization: 'Bearer ' + s.access_token, 'Content-Type': blob.type || 'image/webp', 'x-upsert': 'false' },
+        headers: { apikey: CFG.supabaseKey, Authorization: 'Bearer ' + s.access_token, 'Content-Type': blob.type || 'image/webp', 'x-upsert': 'false', 'cache-control': 'max-age=31536000' },
         body: blob
       }).then(function (r) {
         return r.ok ? { ok: true } : { ok: false, error: r.status === 413 ? 'A imagem é demasiado grande (máximo 5 MB).' : 'Não foi possível enviar a imagem. Tenta de novo.' };
@@ -303,7 +304,7 @@
     overview.status = 'loading';
     Promise.all([
       api('POST', '/rest/v1/rpc/admin_overview', { body: {} }),
-      api('GET', '/rest/v1/orders?select=code,total,status,created_at,customers(full_name,email),stores(name)&order=created_at.desc&limit=6')
+      api('GET', '/rest/v1/orders?select=code,total,status,created_at,customers(full_name,phone,email),stores(name)&order=created_at.desc&limit=6')
     ]).then(function (res) {
       var o = res[0], rec = res[1];
       if (!o.ok || !o.data) {
@@ -314,7 +315,7 @@
         REAL.week = (o.data.week && o.data.week.length === 7) ? o.data.week : [0, 0, 0, 0, 0, 0, 0];
         REAL.recent = (rec.ok && rec.data ? rec.data : []).map(function (r) {
           var c = r.customers || {};
-          return { id: r.code, cust: c.full_name || c.email || 'Cliente', store: (r.stores && r.stores.name) || '—', val: Number(r.total) || 0, st: DB_STATUS[r.status] || 'pend', date: whenText(r.created_at) };
+          return { id: r.code, cust: c.full_name || c.phone || c.email || 'Cliente', store: (r.stores && r.stores.name) || '—', val: Number(r.total) || 0, st: DB_STATUS[r.status] || 'pend', date: whenText(r.created_at) };
         });
         overview.status = 'ok'; overview.error = '';
       }

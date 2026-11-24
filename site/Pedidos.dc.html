@@ -2,8 +2,13 @@
 <html lang="pt-AO">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#180D32">
 <title>MOVA — Pedidos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/mova.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-data.js" data-needs="orders,notifs"></script>
@@ -11,39 +16,37 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#EFEBF8;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-button{font-family:inherit}
-a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
-@keyframes mvpulse{0%{box-shadow:0 0 0 0 rgba(255,138,0,.55)}70%{box-shadow:0 0 0 10px rgba(255,138,0,0)}100%{box-shadow:0 0 0 0 rgba(255,138,0,0)}}
+@keyframes mvpulse{0%{box-shadow:0 0 0 0 rgba(229,35,61,.55)}70%{box-shadow:0 0 0 10px rgba(229,35,61,0)}100%{box-shadow:0 0 0 0 rgba(229,35,61,0)}}
 @keyframes mvin{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:translateY(0)}}
 @keyframes mvfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 </style>
 </helmet>
-<div style="width:100%;max-width:480px;margin:0 auto;min-height:100vh;background:#F7F6FA;display:flex;flex-direction:column;position:relative">
+<div class="mv-page">
 
-  <header style="padding:22px 20px 4px">
-    <h1 style="margin:0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-0.035em">Pedidos</h1>
-    <div role="tablist" aria-label="Estado dos pedidos" style="margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:#EAE5F5;border-radius:18px">
-      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
-        <button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="min-height:44px;border:0;border-radius:14px;cursor:pointer;font-size:14px;font-weight:700;background:{{t.bg}};color:{{t.fg}};box-shadow:{{t.shadow}};transition:all .25s ease">{{t.label}}</button>
-      </sc-for>
+  <header class="mv-hero">
+    <div class="mv-hero-in slim narrow">
+      <div class="sub-top"><div><h1>Pedidos</h1><p>Acompanha cada pedido, passo a passo.</p></div></div>
+      <div role="tablist" aria-label="Estado dos pedidos" class="seg" style="margin-top:18px">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
+          <button type="button" role="tab" aria-selected="{{t.on}}" class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button>
+        </sc-for>
+      </div>
     </div>
   </header>
 
+  <div class="mv-shell narrow">
+
   <sc-if value="{{showActive}}" hint-placeholder-val="{{ true }}">
-    <main style="flex:1;padding:18px 20px 28px;display:flex;flex-direction:column;gap:22px;animation:mvin .3s ease">
+    <main style="flex:1;padding:22px var(--gx) 28px;display:flex;flex-direction:column;gap:22px;animation:mvin .3s ease">
 
       <sc-if value="{{hasNews}}" hint-placeholder-val="{{ false }}">
-        <section aria-label="Novidades" style="background:#FFFFFF;border-radius:26px;padding:16px 18px 6px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+        <section aria-label="Novidades" class="white-card" style="padding:16px 18px 6px">
           <h2 style="margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:-0.02em">Novidades</h2>
           <sc-for list="{{news}}" as="n" hint-placeholder-count="2">
             <div style="padding:11px 0;border-top:1px solid #F1EEF6">
               <div style="display:flex;align-items:center;gap:8px">
-                <sc-if value="{{n.unread}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="width:8px;height:8px;flex:none;border-radius:50%;background:#FF8A00"></span></sc-if>
+                <sc-if value="{{n.unread}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="width:8px;height:8px;flex:none;border-radius:50%;background:linear-gradient(135deg,#FF4D5E,#E5233D)"></span></sc-if>
                 <span style="font-size:14px;font-weight:800;letter-spacing:-0.01em">{{n.title}}</span>
               </div>
               <div style="margin-top:3px;font-size:12.5px;line-height:1.4;font-weight:500;color:#6B6578">{{n.body}}</div>
@@ -55,14 +58,13 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
 
       <sc-for list="{{active}}" as="a" hint-placeholder-count="1">
         <div style="display:flex;flex-direction:column;gap:16px">
-          <section aria-label="Pedido em curso" style="position:relative;overflow:hidden;background:#180D32;color:#FFFFFF;border-radius:28px;padding:22px 20px 20px;box-shadow:0 16px 36px rgba(24,13,50,0.28)">
-            <div aria-hidden="true" style="position:absolute;right:-60px;top:-70px;width:200px;height:200px;border-radius:50%;background:#5415D9;opacity:.45"></div>
+          <section aria-label="Pedido em curso" class="track-card">
             <div style="position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
               <div>
                 <div style="font-size:12.5px;font-weight:600;color:rgba(255,255,255,0.72)">Chegada estimada</div>
                 <div style="margin-top:6px;font-size:{{a.etaSize}}px;line-height:1.05;font-weight:800;letter-spacing:-0.04em">{{a.eta}}</div>
               </div>
-              <span style="display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;font-weight:700"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#FF8A00;animation:mvpulse 1.8s infinite"></span>{{a.stage}}</span>
+              <span style="display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;font-weight:700"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#FF4D5E;animation:mvpulse 1.8s infinite"></span>{{a.stage}}</span>
             </div>
             <div style="position:relative;margin-top:18px;display:flex;align-items:center;gap:12px">
               <span style="width:44px;height:44px;flex:none;border-radius:15px;background:#FFFFFF;color:#5415D9;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;letter-spacing:-0.03em">{{a.initials}}</span>
@@ -74,7 +76,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
           </section>
 
           <sc-if value="{{a.hasPay}}" hint-placeholder-val="{{ true }}">
-            <section aria-label="Pagamento" style="background:#FFFFFF;border-radius:26px;padding:16px 18px;box-shadow:0 6px 24px rgba(24,13,50,0.07);display:flex;flex-direction:column;gap:12px">
+            <section aria-label="Pagamento" class="white-card" style="padding:16px 18px;display:flex;flex-direction:column;gap:12px">
               <div style="display:flex;align-items:flex-start;gap:12px">
                 <span aria-hidden="true" style="width:10px;height:10px;flex:none;margin-top:5px;border-radius:50%;background:{{a.payDot}}"></span>
                 <div style="min-width:0;flex:1">
@@ -84,12 +86,12 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
                 </div>
               </div>
               <sc-if value="{{a.canSend}}" hint-placeholder-val="{{ false }}">
-                <a href="{{a.sendHref}}" style="display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:16px;background:#FF8A00;color:#180D32;font-size:14px;font-weight:800">{{a.sendLabel}}</a>
+                <a href="{{a.sendHref}}" class="mv-btn" style="min-height:48px;border-radius:16px;font-size:14px">{{a.sendLabel}}</a>
               </sc-if>
             </section>
           </sc-if>
 
-          <section aria-label="Progresso do pedido" style="background:#FFFFFF;border-radius:26px;padding:22px 20px 8px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+          <section aria-label="Progresso do pedido" class="white-card" style="padding:22px 20px 8px">
             <ol style="list-style:none;margin:0;padding:0">
               <sc-for list="{{a.steps}}" as="st" hint-placeholder-count="4">
                 <li style="position:relative;display:flex;gap:16px;padding-bottom:22px">
@@ -97,8 +99,8 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
                     <span aria-hidden="true" style="position:absolute;left:15px;top:32px;bottom:-2px;width:2px;background:{{st.lineBg}}"></span>
                   </sc-if>
                   <span aria-hidden="true" style="position:relative;flex:none;width:32px;height:32px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:{{st.dotBg}};border:{{st.dotBorder}};animation:{{st.anim}}">
-                    <sc-if value="{{st.done}}" hint-placeholder-val="{{ false }}"><dc-import name="Icon" glyph="check" size="16" color="#FFFFFF" hint-size="16px,16px"></dc-import></sc-if>
-                    <sc-if value="{{st.now}}" hint-placeholder-val="{{ false }}"><span style="width:10px;height:10px;border-radius:50%;background:#FF8A00"></span></sc-if>
+                    <sc-if value="{{st.done}}" hint-placeholder-val="{{ false }}"><dc-import name="Icon" glyph="check" size="16" color="#FFFFFF" sw="2.6" hint-size="16px,16px"></dc-import></sc-if>
+                    <sc-if value="{{st.now}}" hint-placeholder-val="{{ false }}"><span style="width:10px;height:10px;border-radius:50%;background:#E5233D"></span></sc-if>
                   </span>
                   <div style="padding-top:5px">
                     <div style="font-size:14.5px;line-height:1.2;font-weight:{{st.weight}};color:{{st.color}}">{{st.label}}</div>
@@ -109,14 +111,14 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
             </ol>
           </section>
 
-          <section aria-label="Resumo" style="background:#FFFFFF;border-radius:26px;padding:18px 20px;box-shadow:0 6px 24px rgba(24,13,50,0.07);display:flex;justify-content:space-between;align-items:center;gap:16px">
+          <section aria-label="Resumo" class="white-card" style="padding:18px 20px;display:flex;justify-content:space-between;align-items:center;gap:16px">
             <div style="min-width:0">
               <div style="font-size:12.5px;font-weight:600;color:#6B6578">Itens</div>
               <div style="margin-top:4px;font-size:13.5px;line-height:1.4;font-weight:600">{{a.items}}</div>
             </div>
             <div style="flex:none;text-align:right">
               <div style="font-size:12.5px;font-weight:600;color:#6B6578">Total</div>
-              <div style="margin-top:4px;font-size:17px;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{a.total}}</div>
+              <div style="margin-top:4px;font-size:18px;font-weight:800;letter-spacing:-0.02em;color:#D01C34">{{a.total}}</div>
             </div>
           </section>
         </div>
@@ -125,10 +127,10 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
   </sc-if>
 
   <sc-if value="{{showPast}}" hint-placeholder-val="{{ false }}">
-    <main style="flex:1;padding:18px 20px 28px;display:flex;flex-direction:column;gap:12px;animation:mvin .3s ease">
+    <main style="flex:1;padding:22px var(--gx) 28px;display:flex;flex-direction:column;gap:12px;animation:mvin .3s ease">
       <sc-if value="{{noPast}}" hint-placeholder-val="{{ false }}"><p style="margin:24px 0;text-align:center;font-size:14px;line-height:1.55;font-weight:500;color:#6B6578">Ainda não tens pedidos anteriores.</p></sc-if>
       <sc-for list="{{past}}" as="o" hint-placeholder-count="3">
-        <article style="background:#FFFFFF;border-radius:24px;padding:16px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+        <article class="white-card" style="padding:16px;border-radius:24px">
           <div style="display:flex;align-items:center;gap:12px">
             <span style="width:44px;height:44px;flex:none;border-radius:15px;background:#EFE8FD;color:#5415D9;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;letter-spacing:-0.03em">{{o.initials}}</span>
             <div style="flex:1;min-width:0">
@@ -147,19 +149,21 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
   </sc-if>
 
   <sc-if value="{{showEmpty}}" hint-placeholder-val="{{ false }}">
-    <main style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 36px 48px">
+    <main class="empty" style="flex:1;justify-content:center">
       <div aria-hidden="true" style="position:relative;width:128px;height:128px;display:flex;align-items:center;justify-content:center;animation:mvfloat 3.6s ease-in-out infinite">
         <span style="position:absolute;inset:0;border-radius:50%;background:#EFE8FD"></span>
         <span style="position:absolute;inset:20px;border-radius:50%;background:#FFFFFF;box-shadow:0 12px 28px rgba(84,21,217,0.16)"></span>
-        <span style="position:relative;display:flex"><dc-import name="Icon" glyph="receipt" size="44" color="#5415D9" hint-size="44px,44px"></dc-import></span>
+        <span style="position:relative;display:flex"><dc-import name="Icon" glyph="receipt" size="44" color="#5415D9" duo="1" hint-size="44px,44px"></dc-import></span>
       </div>
       <h2 style="margin:24px 0 0;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-0.03em">Sem pedidos em curso</h2>
       <p style="margin:10px 0 0;font-size:14px;line-height:1.55;font-weight:500;color:#6B6578">Quando fizeres um pedido, podes acompanhá-lo aqui, passo a passo.</p>
-      <a href="Main.dc.html" style="margin-top:24px;display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border-radius:999px;background:#5415D9;color:#FFFFFF;font-size:14.5px;font-weight:800;box-shadow:0 12px 26px rgba(84,21,217,0.34)">Explorar lojas</a>
+      <a href="Main.dc.html" class="mv-btn" style="margin-top:24px">Explorar lojas</a>
     </main>
   </sc-if>
 
-  <div style="position:sticky;bottom:0;z-index:20">
+  </div>
+
+  <div class="mv-navwrap narrow">
     <dc-import name="Nav" active="orders" count="{{count}}" hint-size="100%,92px"></dc-import>
   </div>
 
@@ -179,7 +183,7 @@ class Component extends DCLogic {
     const M = window.MOVA;
     const s = this.state;
     const tabDef = [{ id: 'active', label: 'Em curso' }, { id: 'past', label: 'Anteriores' }];
-    const PAY_DOT = { confirmed: '#1F9D55', review: '#FF8A00', awaiting: '#FF8A00', rejected: '#B3261E', cash: '#5415D9', none: '#C9C4D3' };
+    const PAY_DOT = { confirmed: '#1F9D55', review: '#F59E0B', awaiting: '#F59E0B', rejected: '#B3261E', cash: '#5415D9', none: '#C9C4D3' };
     const active = M.orders.active.map((act) => {
       const steps = act.steps.map((x, i) => {
         const done = i < act.step;
@@ -189,7 +193,7 @@ class Component extends DCLogic {
           line: i < act.steps.length - 1,
           lineBg: done ? '#5415D9' : '#E2DCEE',
           dotBg: done ? '#5415D9' : '#FFFFFF',
-          dotBorder: done ? '2px solid #5415D9' : (now ? '2px solid #FF8A00' : '2px solid #D9D2E8'),
+          dotBorder: done ? '2px solid #5415D9' : (now ? '2px solid #E5233D' : '2px solid #D9D2E8'),
           anim: now ? 'mvpulse 1.8s infinite' : 'none',
           weight: now ? 800 : 600,
           color: (done || now) ? '#211A2D' : '#6B6578'
@@ -209,9 +213,7 @@ class Component extends DCLogic {
       count: M.cartCount(),
       tabs: tabDef.map((t) => ({
         label: t.label, on: s.tab === t.id,
-        bg: s.tab === t.id ? '#FFFFFF' : 'transparent',
-        fg: s.tab === t.id ? '#5415D9' : '#4A4457',
-        shadow: s.tab === t.id ? '0 4px 12px rgba(24,13,50,0.10)' : 'none',
+        cls: s.tab === t.id ? 'on' : '',
         pick: () => this.setState({ tab: t.id })
       })),
       showActive: s.tab === 'active' && (active.length > 0 || news.length > 0),

@@ -7,7 +7,11 @@
 //   3. Copia site/ para dist/ e gera dist/config.js com o URL e a chave pública.
 //   4. Verifica a integridade do site (ficheiros e ligações). Se algo falhar, o build falha
 //      e o Netlify não publica, ficando no ar a última versão boa.
+//   5. Velocidade: dá a cada script, estilo e componente um nome com "impressão digital" (hash do conteúdo,
+//      em /a/ e /c/), para o navegador os guardar por muito tempo; escreve nas páginas as ligações a esses
+//      nomes; e pré-carrega o motor e os componentes em paralelo com os dados (ver README, "Velocidade").
 
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,7 +88,7 @@ const rel = (p) => relative(out, p).split('\\').join('/');
 const problems = [];
 
 for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/modules.js', 'admin/admin.css',
-  'brand/mova-logo.webp', 'brand/mova-mark.webp', 'brand/favicon-64.png', 'favicon.ico', 'apple-touch-icon.png',
+  'brand/mova-logo.webp', 'brand/mova-mark.webp', 'brand/mova-logo-360.webp', 'brand/mova-mark-200.webp', 'brand/favicon-64.png', 'favicon.ico', 'apple-touch-icon.png',
   'entrar.html', 'entrar.js', 'customer-guard.js', 'finalizar.html', 'finalizar.js']) {
   if (!existsSync(join(out, f))) problems.push('ficheiro em falta: ' + f);
 }
@@ -138,5 +142,115 @@ for (const p of files.filter((x) => /\.(html|js|css|json|txt|md)$/.test(x))) {
 }
 
 if (problems.length) fail('\n  - ' + problems.join('\n  - '));
+
+// ---------------------------------------------------------------- 5. velocidade
+// Os ficheiros originais ficam onde estão (nada deixa de funcionar); as páginas passam a usar cópias com o
+// hash no nome, que o Netlify serve com cache de 1 ano (netlify.toml). Quando o conteúdo muda, o nome muda.
+// (MOVA_SPEED=off salta este passo: serve só para comparar a velocidade antes/depois.)
+if (process.env.MOVA_SPEED !== 'off') {
+  const sha = (data) => createHash('sha1').update(data).digest('hex').slice(0, 10);
+  const publish = (folder, base, ext, data) => {
+    mkdirSync(join(out, folder), { recursive: true });
+    const name = folder + '/' + base + '.' + sha(data) + ext;
+    writeFileSync(join(out, name), data);
+    return '/' + name;
+  };
+  const speed = [];
+  const fp = {}; // '/support.js' -> '/a/support.<hash>.js'
+
+  // 5a. O motor (support.js, o maior) e o estilo ficam em ficheiros com hash. Os scripts pequenos do site
+  // (configuração, guarda, dados, entrar, finalizar) vão DENTRO da página: poupam um pedido à rede antes de
+  // os dados começarem a ser pedidos. O mova-data.js aponta para o motor já com o nome com hash.
+  fp['/support.js'] = publish('a', 'support', '.js', readFileSync(join(out, 'support.js')));
+  fp['/mova.css'] = publish('a', 'mova', '.css', readFileSync(join(out, 'mova.css')));
+  const inl = {};
+  for (const f of ['config.js', 'customer-guard.js', 'mova-data.js', 'entrar.js', 'finalizar.js']) {
+    if (!existsSync(join(out, f))) { speed.push('ficheiro em falta: ' + f); continue; }
+    let code = readFileSync(join(out, f), 'utf8');
+    if (f === 'mova-data.js') {
+      if (!code.includes("'/support.js'")) speed.push("mova-data.js já não tem a referência '/support.js' (o build precisa dela para a versão com hash)");
+      code = code.replace("'/support.js'", "'" + fp['/support.js'] + "'");
+    }
+    if (/<\/script|<!--/i.test(code)) speed.push(f + ' contém "</script" ou "<!--", que não podem ir dentro de uma página');
+    if (code.length > 60000) speed.push(f + ' é grande demais para ir dentro da página');
+    inl['/' + f] = code;
+  }
+
+  // 5b. Componentes (os ficheiros importados com <dc-import>).
+  const importsOf = (text) => [...text.matchAll(/<dc-import\b[^>]*?\bname="([A-Za-z0-9_-]+)"/g)].map((m) => m[1]);
+  const dcRoot = files.filter((f) => f.endsWith('.dc.html') && dirname(f) === out);
+  const textOf = (name) => readFileSync(join(out, name + '.dc.html'), 'utf8');
+  const baseName = (f) => f.slice(dirname(f).length + 1).replace(/\.dc\.html$/, '');
+  const comps = new Set();
+  for (const f of dcRoot) for (const n of importsOf(readFileSync(f, 'utf8'))) comps.add(n);
+  const compUrl = {};
+  for (const n of comps) {
+    if (!existsSync(join(out, n + '.dc.html'))) continue; // já denunciado no passo 4
+    compUrl[n] = publish('c', n, '.dc.html', readFileSync(join(out, n + '.dc.html')));
+  }
+  const closure = (text) => {
+    const seen = new Set();
+    const todo = importsOf(text);
+    while (todo.length) {
+      const n = todo.pop();
+      if (seen.has(n) || !compUrl[n]) continue;
+      seen.add(n);
+      todo.push(...importsOf(textOf(n)));
+    }
+    return [...seen].sort();
+  };
+
+  // O motor deixa de voltar a descarregar a própria página (o que só serve para corrigir atributos em
+  // maiúsculas que o navegador põe em minúsculas). Por isso os <dc-import> não podem ter atributos com maiúsculas.
+  for (const f of dcRoot) {
+    for (const tag of readFileSync(f, 'utf8').matchAll(/<dc-import\b[^>]*>/g)) {
+      const bad = [...tag[0].matchAll(/\s([A-Za-z][\w-]*)=/g)].map((m) => m[1]).filter((a) => /[A-Z]/.test(a));
+      if (bad.length) speed.push(rel(f) + ': <dc-import> com atributo em maiúsculas (' + bad.join(', ') + '). Escreve-o em minúsculas e lê as duas formas no componente.');
+    }
+  }
+
+  // 5c. Páginas: ligações com hash + pré-carregamento (só nas páginas do cliente; o /admin fica como está).
+  const isComponent = (f) => f.endsWith('.dc.html') && dirname(f) === out && comps.has(baseName(f));
+  const pages = files.filter((f) => f.endsWith('.html') && !rel(f).startsWith('admin/') && !isComponent(f));
+  for (const f of pages) {
+    let t = readFileSync(f, 'utf8');
+    const isScreen = t.includes('<x-dc>');
+    const usesDb = /<script src="\/(?:mova-data|entrar)\.js"/.test(t);
+    t = t.replace(/<script src="(\/[A-Za-z0-9._-]+\.js)"([^>]*)><\/script>/g, (m, u, attrs) => (inl[u] !== undefined ? '<script' + attrs + '>' + inl[u] + '</script>' : m));
+    t = t.replace(/\b(src|href)="(\/[A-Za-z0-9._-]+\.(?:js|css))"/g, (m, a, u) => (fp[u] ? a + '="' + fp[u] + '"' : m));
+    // O estilo vai para o fim do <head>: os scripts da página correm primeiro e começam já a pedir os dados.
+    const cssTag = '<link rel="stylesheet" href="' + fp['/mova.css'] + '">';
+    if (t.includes('</head>') && t.includes(cssTag)) t = t.replace(cssTag + '\n', '').replace(cssTag, '').replace('</head>', cssTag + '\n</head>');
+    let tags = '';
+    if (usesDb) tags += '<link rel="preconnect" href="' + url + '" crossorigin>\n';
+    if (isScreen) {
+      const need = closure(t);
+      tags += '<link rel="preload" href="' + fp['/support.js'] + '" as="script">\n';
+      tags += '<link rel="preload" href="/brand/mova-logo-360.webp" as="image">\n';
+      for (const n of need) tags += '<link rel="preload" href="' + compUrl[n] + '" as="fetch" crossorigin>\n';
+      const map = {};
+      for (const n of need) map['./' + n + '.dc.html'] = compUrl[n];
+      tags += '<script>window.__resources=' + JSON.stringify(map) + ';</script>\n';
+    }
+    if (tags) {
+      if (!/<meta charset="utf-8">/i.test(t)) { speed.push(rel(f) + ' não tem <meta charset="utf-8"> (o build põe aí o pré-carregamento)'); continue; }
+      t = t.replace(/(<meta charset="utf-8">\s*)/i, (m) => m + tags);
+    }
+    writeFileSync(f, t);
+  }
+
+  // 5d. Verificação: nada ficou a apontar para os nomes antigos e tudo o que foi referido existe.
+  for (const f of pages) {
+    const t = readFileSync(f, 'utf8');
+    for (const m of t.matchAll(/\b(?:src|href)="(\/[A-Za-z0-9._-]+\.(?:js|css))"/g)) {
+      if (fp[m[1]] || inl[m[1]] !== undefined) speed.push(rel(f) + ' ainda usa ' + m[1] + ' como ficheiro à parte');
+    }
+    for (const m of t.matchAll(/\b(?:src|href)="(\/[ac]\/[A-Za-z0-9._-]+)"/g)) {
+      if (!existsSync(join(out, m[1].slice(1)))) speed.push(rel(f) + ' referencia ' + m[1] + ', que não existe');
+    }
+  }
+  if (speed.length) fail('\n  - ' + speed.join('\n  - '));
+  files.push(...walk(out).filter((x) => !files.includes(x)));
+}
 
 console.log('✔ Build concluído: ' + files.length + ' ficheiros em dist/ (' + relative(root, out) + ')');

@@ -19,20 +19,21 @@ Este repositório guarda o código-fonte da MOVA: a app do cliente, o painel adm
 site/                    O que é publicado
   Main.dc.html …         Ecrãs do cliente (Início, Restaurante, Produto, Carrinho, Categorias, Pedidos, Perfil)
   Logo / Icon / Photo / Nav / ProductCard .dc.html   Componentes dos ecrãs
-  brand/                 Logótipo oficial (mova-logo.webp, mova-mark.webp) e ícone do separador. favicon.ico e apple-touch-icon.png ficam na raiz
+  mova.css               Sistema de design partilhado (cores, botões, cartões, grelhas, responsivo; ver "Design")
+  brand/                 Logótipo oficial (mova-logo.webp, mova-mark.webp), cópias leves para os ecrãs (mova-logo-360.webp, mova-mark-200.webp) e ícone do separador. favicon.ico e apple-touch-icon.png ficam na raiz
   mova-data.js           Dados reais dos ecrãs do cliente (catálogo, banners, carrinho, pedidos) lidos do Supabase
   support.js             Runtime dos ecrãs (React + motor de desenho)
-  entrar.html / entrar.js   Entrar e Criar conta dos clientes (primeiro ecrã da app)
+  entrar.html / entrar.js   Entrar e Criar conta dos clientes com número de telemóvel (primeiro ecrã da app)
   customer-guard.js      Leva ao /entrar quem não tem conta iniciada; terminar sessão; pedidos à base (api, rpc)
   finalizar.html / finalizar.js   Finalizar compra: dados do cliente, localização pontual, método de pagamento e comprovativo
   admin/                 Painel administrativo (entrada protegida em /admin): admin.js (entrada, dashboard, ponte para a base),
                          modules.js (Página inicial, Categorias, Lojas, Produtos e menus, Encomendas, Pagamentos, Entregadores, Configurações)
 design/                  Quadros de design (Identidade, Estados), canvas.json e brand/ (logótipo original em PNG, para gerar novas versões). Não são publicados
 supabase/migrations/     Migrações SQL versionadas (a única forma de mudar a base de dados)
-supabase/functions/      Edge Functions (admin-setup: criação única do administrador; customer-signup: criar conta de cliente). Não são publicadas no Netlify
-scripts/build.mjs        Build: gera dist/ e verifica o site
-scripts/preview.mjs      Servidor local para ver dist/
-netlify.toml             Build, pasta publicada, redirecionamentos e cabeçalhos de segurança
+supabase/functions/      Edge Functions (admin-setup: criação única do administrador; customer-signup: criar conta e entrar com número de telemóvel). Não são publicadas no Netlify
+scripts/build.mjs        Build: gera dist/, verifica o site e aplica as otimizações de velocidade (ver "Velocidade")
+scripts/preview.mjs      Servidor local para ver dist/ (aplica os mesmos cabeçalhos do netlify.toml)
+netlify.toml             Build, pasta publicada, redirecionamentos, cache e cabeçalhos de segurança
 ```
 
 ## Correr localmente
@@ -78,14 +79,20 @@ Os clientes não escrevem diretamente em `orders` nem em `payments`: criam encom
 por `attach_payment_proofs`, para nunca escolherem preços nem estado. Não há pagamentos automáticos: a administração confirma
 ou recusa por `review_payment`. As funções e a extensão `pg_net` (webhook) vêm nas migrações `20261122…_checkout_*.sql`.
 
-### Clientes (Gmail + número + palavra-passe)
+### Clientes (número de telemóvel + palavra-passe)
 
-A app do cliente abre em `/entrar`. **Criar conta** pede Gmail (`@gmail.com`), número de telemóvel e palavra-passe;
-**Entrar** usa Gmail + palavra-passe (o número fica guardado como dado, não serve para entrar). O navegador guarda
-as credenciais (campos com `autocomplete` correto) e a sessão (`localStorage`, chave `mova.customer.session`).
-Sem confirmação por e-mail/SMS e sem recuperação de palavra-passe. A conta é criada pela Edge Function
-`customer-signup` (chave de serviço injetada pelo Supabase). Limites conhecidos: não se verifica que o cliente é dono
-do Gmail e não há captcha nem limite de criações; a base já impede Gmail e número repetidos (índices únicos).
+A app do cliente abre em `/entrar`. **Criar conta** pede número de telemóvel e palavra-passe (nome é opcional) e
+**Entrar** usa o número + palavra-passe. O navegador guarda a sessão (`localStorage`, chave `mova.customer.session`) e
+sugere as credenciais (`autocomplete`); o último número usado fica lembrado. Sem confirmação por SMS/e-mail e sem
+recuperação de palavra-passe. Tudo passa pela Edge Function `customer-signup` (v2; chaves injetadas pelo Supabase):
+`create {phone, password, name?}` e `login {phone, password}`. O número é normalizado (`+244…`) e procurado em
+`customers.phone`; "número inexistente" e "palavra-passe errada" dão a mesma resposta (401).
+
+Por baixo, o Supabase Auth exige um identificador interno: as contas novas usam `<número>@clientes.mova.invalid`
+(invisível, nunca recebe mensagens). As contas antigas, criadas com Gmail, continuam a entrar com o número (a função
+usa o identificador que cada conta já tem). Limites conhecidos: não se verifica que o cliente é dono do número; não há
+captcha; o limite de tentativas de entrada do Supabase é partilhado (as tentativas saem da função, não do telemóvel do
+cliente) e não há recuperação de palavra-passe. A base impede números repetidos (índice único).
 
 ### Administrador (conta única, criada uma só vez)
 
@@ -147,15 +154,50 @@ Em `/admin`: **Página inicial**, **Categorias**, **Lojas**, **Produtos e menus*
 - Funções: `place_order`, `attach_payment_proofs`, `review_payment`, `send_test_webhook`, `webhook_result`
   (`SECURITY DEFINER`, `search_path` vazio; auxiliares no esquema `private`, não exposto).
 
+## Design
+
+Roxo MOVA como identidade (`#180D32` fundo escuro, `#5415D9` marca) e **vermelho vivo `#E5233D`** para ações, preços,
+promoções e avisos; coral `#FF6B6B` e magenta nos degradês; fundo `#F7F6FA`; categorias com cores vivas. Tudo vem de
+`site/mova.css` (variáveis `--ink`, `--brand`, `--red`, …) e do componente `Icon` (ícones com preenchimento suave).
+Responsivo: telemóvel (base), tablet a partir de 700 px (menu flutuante, grelhas) e computador a partir de 1040 px
+(Produto e Carrinho em duas colunas). O painel `/admin` usa os mesmos tons (`admin.css`). Âmbar só para avisos e
+estados pendentes.
+
+## Velocidade
+
+O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
+
+- **Catálogo guardado no navegador** (stale-while-revalidate, chave `mova.catalog.v2`): a cópia com menos de 6 horas
+  abre logo o ecrã e, ~0,6 s depois, confirma em segundo plano (se passou mais de 1 min). Se o catálogo mudou e o
+  cliente ainda não tocou em nada, o ecrã recarrega uma vez com os dados novos; se já tocou, só a cópia é atualizada.
+  Cópia com mais de 6 h: espera pela rede (usa a cópia só se a rede falhar, até 7 dias). `/finalizar` nunca usa a cópia.
+  O preço final é sempre recalculado no servidor.
+- **Ficheiros com cache de 1 ano**: o motor (`support.js`), o estilo e os componentes são copiados para `/a/` e `/c/` com
+  o hash no nome (`/a/support.<hash>.js`). Quando mudam, o nome muda. As páginas `.html` continuam a ser revalidadas,
+  por isso cada publicação chega logo. O `netlify.toml` define estes cabeçalhos; o `preview.mjs` aplica os mesmos.
+- **Em paralelo**: a página pré-carrega o motor, os componentes e o logótipo e liga-se ao Supabase (`preconnect`) logo
+  que chega, enquanto os dados são pedidos. Os scripts pequenos (`config`, guarda, `mova-data`, `entrar`, `finalizar`)
+  vão dentro da página: menos um pedido antes de os dados começarem a ser pedidos. O motor já não volta a descarregar
+  a própria página (por isso os `<dc-import>` não podem ter atributos com maiúsculas: o build avisa).
+- **Imagens**: o logótipo dos ecrãs é uma cópia leve (15 KB em vez de 45 KB). As fotos do catálogo são reduzidas e
+  convertidas para WebP no painel antes do envio e passam a ser enviadas com cache longa (cada envio tem nome novo).
+  As fotos enviadas antes desta versão mantêm a cache antiga até serem substituídas.
+- **Medição** (rede 3G simulada, 150 ms de atraso, 1,6 Mbit/s, Supabase simulado; sem DNS/TLS reais): primeira abertura
+  ~1,7 s → ~1,1 s; mudar de ecrã ~1,0–1,2 s → ~0,25–0,4 s. Em redes reais os números variam.
+- `MOVA_SPEED=off node scripts/build.mjs` salta estas otimizações (serve para comparar). `DIST`, `PORT`, `LATENCY_MS`,
+  `TLS_KEY`/`TLS_CERT` no `preview.mjs` servem para medir.
+- O projeto Supabase está na região `eu-west-1` (Irlanda). Os avisos de desempenho do Supabase só indicam índices
+  ainda não usados (informativo); não há índices em falta.
+
 ## Estado atual
 
-Feito: identidade visual e ecrãs do cliente ligados ao catálogo real; entrar/criar conta dos clientes; finalização de
+Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de
 compra com dados, localização pontual, métodos de pagamento e comprovativo; painel administrativo (entrada protegida,
 dashboard com dados reais, Página inicial, Categorias, Lojas, Produtos e menus, Encomendas com confirmação de
 pagamentos, Pagamentos, Entregadores, Configurações com webhook, sino); esquema, segurança e armazenamento no Supabase;
 build e publicação automática.
 
-Limites conhecidos: os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); não há avisos push nem
+Limites conhecidos: Favoritos e Ajuda aparecem como «Em breve»; o administrador entra ainda com Gmail + palavra-passe; os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); não há avisos push nem
 WhatsApp para clientes (só dentro da app); a app não mostra avaliações nem distância porque a base ainda não tem esses
 dados. Por desenvolver (próximas etapas, uma de cada vez): módulos Clientes, Promoções (descontos) e Relatórios.
 Se a leitura do dashboard falhar, os números aparecem a zero com um aviso; os dados de demonstração só aparecem com o

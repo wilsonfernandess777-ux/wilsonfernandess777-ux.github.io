@@ -17,13 +17,15 @@ html,body{margin:0;height:100%}
 </helmet>
 <div style="position:relative;width:100%;height:100%;overflow:hidden;background:{{bg}}">
   <sc-if value="{{img}}" hint-placeholder-val="{{ false }}">
-    <img src="{{img}}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">
+    <img src="{{img}}" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">
   </sc-if>
   <sc-if value="{{noImg}}" hint-placeholder-val="{{ true }}">
-    <div aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(circle at 78% 14%,rgba(255,255,255,.30),rgba(255,255,255,0) 58%)"></div>
-    <div aria-hidden="true" style="position:absolute;left:{{x}}%;top:54%;height:74%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.30),rgba(255,255,255,.07) 62%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.30),0 22px 36px -14px rgba(0,0,0,.38)"></div>
-    <div aria-hidden="true" style="position:absolute;left:{{x}}%;top:54%;height:32%;aspect-ratio:1/1;transform:translate(-50%,-50%)">
-      <dc-import name="Icon" glyph="{{glyph}}" size="100%" color="#FFFFFF" hint-size="100%,100%"></dc-import>
+    <div aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(circle at 78% 14%,rgba(255,255,255,.34),rgba(255,255,255,0) 56%),radial-gradient(circle at 8% 100%,rgba(255,255,255,.14),rgba(255,255,255,0) 48%)"></div>
+    <div aria-hidden="true" style="position:absolute;inset:0;opacity:.5;background-image:radial-gradient(rgba(255,255,255,.22) 1.2px,transparent 1.4px);background-size:16px 16px;-webkit-mask-image:linear-gradient(200deg,#000 0%,transparent 60%);mask-image:linear-gradient(200deg,#000 0%,transparent 60%)"></div>
+    <div aria-hidden="true" style="position:absolute;left:{{x2}}%;top:30%;height:30%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22)"></div>
+    <div aria-hidden="true" style="position:absolute;left:{{x}}%;top:54%;height:76%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.34),rgba(255,255,255,.08) 62%);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34),0 24px 38px -14px rgba(0,0,0,.42)"></div>
+    <div aria-hidden="true" style="position:absolute;left:{{x}}%;top:54%;height:34%;aspect-ratio:1/1;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 10px rgba(0,0,0,.28))">
+      <dc-import name="Icon" glyph="{{glyph}}" size="100%" color="#FFFFFF" duo="1" fo="0.28" sw="1.7" hint-size="100%,100%"></dc-import>
     </div>
   </sc-if>
 </div>
@@ -38,7 +40,8 @@ class Component extends DCLogic {
       img: img,
       noImg: !img,
       glyph: this.props.glyph || 'burger',
-      x: this.props.x ?? 50
+      x: this.props.x ?? 50,
+      x2: Math.max(8, Math.min(92, (this.props.x ?? 50) < 50 ? 82 : 18))
     };
   }
 }

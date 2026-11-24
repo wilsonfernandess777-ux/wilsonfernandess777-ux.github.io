@@ -15,10 +15,10 @@ body{margin:0}
 <!-- Logótipo oficial da MOVA (imagem com fundo transparente). "markOnly" mostra só o ícone da bolsa. -->
 <div role="img" aria-label="MOVA" style="display:inline-flex;align-items:center;height:{{h}}px">
   <sc-if value="{{showWord}}" hint-placeholder-val="{{ true }}">
-    <img src="/brand/mova-logo.webp" alt="" width="{{wFull}}" height="{{h}}" decoding="async" style="display:block;height:{{h}}px;width:{{wFull}}px;max-width:none">
+    <img src="/brand/mova-logo-360.webp" alt="" width="{{wFull}}" height="{{h}}" decoding="async" style="display:block;height:{{h}}px;width:{{wFull}}px;max-width:none">
   </sc-if>
   <sc-if value="{{markOnly}}" hint-placeholder-val="{{ false }}">
-    <img src="/brand/mova-mark.webp" alt="" width="{{wMark}}" height="{{h}}" decoding="async" style="display:block;height:{{h}}px;width:{{wMark}}px;max-width:none">
+    <img src="/brand/mova-mark-200.webp" alt="" width="{{wMark}}" height="{{h}}" decoding="async" style="display:block;height:{{h}}px;width:{{wMark}}px;max-width:none">
   </sc-if>
 </div>
 </x-dc>
@@ -26,7 +26,7 @@ body{margin:0}
 class Component extends DCLogic {
   renderVals() {
     const h = this.props.height ?? 48;
-    const mark = !!this.props.markOnly;
+    const mark = !!(this.props.markOnly ?? this.props.markonly);   // 'markonly': o HTML do navegador põe os atributos em minúsculas
     return {
       h: h,
       wFull: Math.round(h * 720 / 295),   // proporção do logótipo completo (720 x 295)

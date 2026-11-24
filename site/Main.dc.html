@@ -2,8 +2,13 @@
 <html lang="pt-AO">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#180D32">
 <title>MOVA — Início</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/mova.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-data.js" data-needs="notifs"></script>
@@ -11,72 +16,78 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#EFEBF8;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-.sc-host[data-sc-name="Photo"]{display:block;width:100%;height:100%}
-button{font-family:inherit}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
-input::placeholder{color:#756F82;opacity:1}
-.mv-row{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 20px 20px;scroll-padding-left:20px}
-.mv-row::-webkit-scrollbar{display:none}
-.mv-lift{transition:transform .2s ease,box-shadow .2s ease}
-.mv-lift:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(24,13,50,.12)}
-@keyframes mvtoast{0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:translateY(0)}}
-@keyframes mvfade{0%{opacity:0}100%{opacity:1}}
+.sec{order:0}
 </style>
 </helmet>
-<div style="width:100%;max-width:480px;margin:0 auto;min-height:100vh;background:#F7F6FA;display:flex;flex-direction:column;position:relative">
+<div class="mv-page">
 
-  <header style="position:relative;overflow:hidden;background:#180D32;border-radius:0 0 32px 32px;padding:20px 20px 58px">
-    <div aria-hidden="true" style="position:absolute;right:-70px;top:-90px;width:250px;height:250px;border-radius:50%;background:#5415D9;opacity:.38"></div>
-    <div style="position:relative;display:flex;align-items:center;justify-content:space-between">
-      <dc-import name="Logo" variant="light" height="50" hint-size="122px,50px"></dc-import>
-      <a href="Pedidos.dc.html" aria-label="{{bellLabel}}" style="position:relative;width:44px;height:44px;border-radius:15px;background:rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center">
-        <dc-import name="Icon" glyph="bell" size="22" color="#FFFFFF" hint-size="22px,22px"></dc-import>
-        <sc-if value="{{hasUnread}}" hint-placeholder-val="{{ false }}">
-          <span aria-hidden="true" style="position:absolute;top:10px;right:11px;width:9px;height:9px;border-radius:50%;background:#FF8A00;box-shadow:0 0 0 2px #2A1760"></span>
-        </sc-if>
-      </a>
+  <header class="mv-hero">
+    <div class="mv-hero-in">
+      <div class="hero-art" aria-hidden="true">
+        <span class="t t1" style="background:linear-gradient(145deg,#FFA05C,#F2541B)"><dc-import name="Icon" glyph="burger" size="72" color="#FFFFFF" duo="1" fo="0.3" hint-size="72px,72px"></dc-import></span>
+        <span class="t t2" style="background:linear-gradient(145deg,#FF6B6B,#E5233D 60%,#B3197F)"><dc-import name="Icon" glyph="bike" size="84" color="#FFFFFF" hint-size="84px,84px"></dc-import></span>
+        <span class="t t3" style="background:linear-gradient(145deg,#4CC3FA,#0A84C6)"><dc-import name="Icon" glyph="pill" size="68" color="#FFFFFF" duo="1" fo="0.3" hint-size="68px,68px"></dc-import></span>
+      </div>
+      <div class="hero-top">
+        <dc-import name="Logo" variant="light" height="48" hint-size="122px,48px"></dc-import>
+        <a class="hero-btn" href="Pedidos.dc.html" aria-label="{{bellLabel}}">
+          <dc-import name="Icon" glyph="bell" size="22" color="#FFFFFF" duo="1" fo="0.2" hint-size="22px,22px"></dc-import>
+          <sc-if value="{{hasUnread}}" hint-placeholder-val="{{ false }}">
+            <span aria-hidden="true" style="position:absolute;top:10px;right:11px;width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#FF4D5E,#E5233D);box-shadow:0 0 0 2px #2A1068"></span>
+          </sc-if>
+        </a>
+      </div>
+      <div class="hero-copy">
+        <div class="big">Tudo perto.<br>Tudo chega.</div>
+        <p>Restaurantes, farmácias e lojas do {{city}} entregues à tua porta, com pagamento simples e seguro.</p>
+      </div>
+      <div class="hero-grid">
+        <button type="button" class="hero-loc" aria-label="Localização selecionada: {{city}}. Alterar">
+          <span class="dot"><dc-import name="Icon" glyph="pin" size="18" color="#FFFFFF" duo="1" fo="0.3" hint-size="18px,18px"></dc-import></span>
+          <span style="display:flex;flex-direction:column;gap:3px">
+            <span style="font-size:11px;line-height:1;font-weight:500;color:rgba(255,255,255,0.74)">Entregar em</span>
+            <span style="font-size:15px;line-height:1.1;font-weight:800;letter-spacing:-0.01em">{{city}}</span>
+          </span>
+          <dc-import name="Icon" glyph="chevd" size="18" color="#FFFFFF" hint-size="18px,18px"></dc-import>
+        </button>
+        <form class="hero-search" role="search" onSubmit="{{search}}">
+          <dc-import name="Icon" glyph="search" size="21" color="#5415D9" hint-size="21px,21px"></dc-import>
+          <label for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pesquisar</label>
+          <input id="q" name="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="O que procuras hoje?">
+          <button type="submit" class="go" aria-label="Pesquisar"><dc-import name="Icon" glyph="next" size="18" color="#FFFFFF" sw="2.2" hint-size="18px,18px"></dc-import></button>
+        </form>
+      </div>
+      <div class="hero-trust" aria-hidden="true">
+        <span><dc-import name="Icon" glyph="bike" size="18" color="#FF8F9C" hint-size="18px,18px"></dc-import>Entrega rápida</span>
+        <span><dc-import name="Icon" glyph="shield" size="18" color="#B9A2FF" duo="1" hint-size="18px,18px"></dc-import>Pagamento seguro</span>
+        <span><dc-import name="Icon" glyph="check" size="18" color="#7DE3AE" hint-size="18px,18px"></dc-import>Lojas verificadas</span>
+      </div>
     </div>
-    <button type="button" aria-label="Localização selecionada: {{city}}. Alterar" style="position:relative;margin-top:16px;display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px 6px 12px;border:0;border-radius:999px;cursor:pointer;background:rgba(255,255,255,0.10);color:#FFFFFF;text-align:left">
-      <dc-import name="Icon" glyph="pin" size="20" color="#FF8A00" hint-size="20px,20px"></dc-import>
-      <span style="display:flex;flex-direction:column;gap:2px">
-        <span style="font-size:11px;line-height:1;font-weight:500;color:rgba(255,255,255,0.72)">Entregar em</span>
-        <span style="font-size:15px;line-height:1.1;font-weight:800;letter-spacing:-0.01em">{{city}}</span>
-      </span>
-      <dc-import name="Icon" glyph="chevd" size="18" color="#FFFFFF" hint-size="18px,18px"></dc-import>
-    </button>
-    <label style="position:relative;margin-top:16px;display:flex;align-items:center;gap:12px;height:54px;padding:0 18px;box-sizing:border-box;background:#FFFFFF;border-radius:18px;box-shadow:0 12px 32px rgba(0,0,0,0.28)">
-      <dc-import name="Icon" glyph="search" size="20" color="#5415D9" hint-size="20px,20px"></dc-import>
-      <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pesquisar</span>
-      <input type="search" placeholder="O que procuras hoje?" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:inherit;font-size:15px;font-weight:500;color:#211A2D">
-    </label>
   </header>
 
-  <main style="flex:1;display:flex;flex-direction:column;gap:30px;padding-bottom:28px">
+  <div class="mv-shell">
+  <main style="flex:1;display:flex;flex-direction:column;gap:32px;padding-bottom:32px">
 
     <sc-if value="{{hasBanner}}" hint-placeholder-val="{{ true }}">
-    <section aria-label="Promoção" style="margin:-30px 20px 0;position:relative;order:-1">
-      <div style="position:relative;height:208px;border-radius:28px;overflow:hidden;background:#5415D9;box-shadow:0 18px 40px rgba(84,21,217,0.32)">
-        <div style="position:absolute;inset:0">
-          <dc-import name="Photo" tone="{{banner.tone}}" glyph="{{banner.glyph}}" img="{{banner.img}}" x="80" hint-size="100%,208px"></dc-import>
+    <section aria-label="Promoção" class="mv-px" style="margin-top:-34px;position:relative;order:-1">
+      <div class="mv-banner">
+        <div class="b-photo">
+          <dc-import name="Photo" tone="{{banner.tone}}" glyph="{{banner.glyph}}" img="{{banner.img}}" x="62" hint-size="100%,212px"></dc-import>
         </div>
-        <div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(90deg,#5415D9 0%,#5415D9 50%,rgba(84,21,217,0.72) 68%,rgba(84,21,217,0) 100%)"></div>
-        <div style="position:relative;height:100%;box-sizing:border-box;padding:24px 22px;width:76%;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;color:#FFFFFF">
+        <div class="b-ring" aria-hidden="true"></div>
+        <div class="b-body">
           <div>
             <sc-if value="{{banner.advertiser}}" hint-placeholder-val="{{ false }}">
-              <span style="display:inline-block;margin-bottom:8px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,0.18);font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase">Publicidade · {{banner.advertiser}}</span>
+              <span class="b-tag">Publicidade · {{banner.advertiser}}</span>
             </sc-if>
-            <h1 style="margin:0;font-size:22px;line-height:1.15;font-weight:800;letter-spacing:-0.03em">{{banner.title}}</h1>
-            <p style="margin:8px 0 0;font-size:13px;line-height:1.4;font-weight:500;color:rgba(255,255,255,0.88)">{{banner.text}}</p>
+            <h1>{{banner.title}}</h1>
+            <p>{{banner.text}}</p>
           </div>
           <sc-if value="{{banner.hasCta}}" hint-placeholder-val="{{ true }}">
-          <a href="{{banner.href}}" target="{{banner.target}}" rel="{{banner.rel}}" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;background:#FF8A00;color:#180D32;font-size:14px;font-weight:800;box-shadow:0 8px 18px rgba(0,0,0,0.22)">
+          <a class="b-cta" href="{{banner.href}}" target="{{banner.target}}" rel="{{banner.rel}}">
             {{banner.cta}}
-            <dc-import name="Icon" glyph="next" size="16" color="#180D32" hint-size="16px,16px"></dc-import>
+            <i><dc-import name="Icon" glyph="next" size="16" color="#FFFFFF" sw="2.2" hint-size="16px,16px"></dc-import></i>
           </a>
           </sc-if>
         </div>
@@ -93,17 +104,15 @@ input::placeholder{color:#756F82;opacity:1}
 
     <sc-if value="{{show.categories}}" hint-placeholder-val="{{ true }}">
     <section aria-labelledby="h-cat" style="order:{{ord.categories}}">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 20px;margin-bottom:12px">
-        <h2 id="h-cat" style="margin:0;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em">{{t.categories}}</h2>
-        <a href="Categorias.dc.html" style="color:#5415D9;font-size:13px;font-weight:700">Ver todas</a>
+      <div class="mv-sh">
+        <h2 id="h-cat">{{t.categories}}</h2>
+        <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
       </div>
-      <div class="mv-row" style="gap:6px;padding-bottom:6px">
+      <div class="mv-row wrap" style="--min:104px;gap:4px;padding-bottom:6px">
         <sc-for list="{{cats}}" as="c" hint-placeholder-count="6">
-          <a href="{{c.href}}" style="flex:none;width:88px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:9px;padding:4px 0">
-            <span style="width:64px;height:64px;border-radius:22px;background:#FFFFFF;box-shadow:0 6px 20px rgba(24,13,50,0.08);display:flex;align-items:center;justify-content:center">
-              <dc-import name="Icon" glyph="{{c.glyph}}" size="28" color="#5415D9" hint-size="28px,28px"></dc-import>
-            </span>
-            <span style="font-size:11.5px;line-height:1.2;font-weight:600;letter-spacing:-0.01em;color:#211A2D;text-align:center">{{c.label}}</span>
+          <a class="cat-tile" href="{{c.href}}">
+            <span class="cat-ic" style="background:{{c.tileBg}};box-shadow:0 14px 24px -10px {{c.tileGlow}}"><dc-import name="Icon" glyph="{{c.glyph}}" size="30" color="#FFFFFF" duo="1" fo="0.28" sw="1.8" hint-size="30px,30px"></dc-import></span>
+            <span class="lb">{{c.label}}</span>
           </a>
         </sc-for>
       </div>
@@ -112,33 +121,29 @@ input::placeholder{color:#756F82;opacity:1}
 
     <sc-if value="{{show.popular}}" hint-placeholder-val="{{ true }}">
     <section aria-labelledby="h-pop" style="order:{{ord.popular}}">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 20px;margin-bottom:12px">
-        <h2 id="h-pop" style="margin:0;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em">{{t.popular}}</h2>
-        <a href="Categorias.dc.html" style="color:#5415D9;font-size:13px;font-weight:700">Ver todos</a>
+      <div class="mv-sh">
+        <h2 id="h-pop">{{t.popular}}</h2>
+        <a class="mv-more" href="Categorias.dc.html">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
       </div>
-      <div class="mv-row">
+      <div class="mv-row wrap" style="--min:300px">
         <sc-for list="{{popular}}" as="s" hint-placeholder-count="3">
-          <a class="mv-lift" href="{{s.href}}" style="flex:none;width:268px;scroll-snap-align:start;display:block;background:#FFFFFF;border-radius:24px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
-            <div style="position:relative;height:148px;border-radius:24px 24px 0 0;overflow:visible">
-              <div style="position:absolute;inset:0;border-radius:24px 24px 0 0;overflow:hidden">
-                <dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="100%,148px"></dc-import>
-              </div>
+          <a class="store-card mv-lift" href="{{s.href}}" style="flex:none;width:272px">
+            <div class="cover">
+              <div class="ph"><dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="100%,148px"></dc-import></div>
               <sc-if value="{{s.verified}}" hint-placeholder-val="{{ true }}">
-                <span style="position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:4px;background:#FFFFFF;border-radius:999px;padding:5px 10px 5px 8px;font-size:12px;line-height:1;font-weight:800;color:#180D32">
-                  <dc-import name="Icon" glyph="shield" size="13" color="#5415D9" hint-size="13px,13px"></dc-import>Verificada
-                </span>
+                <span class="badge-ver"><dc-import name="Icon" glyph="shield" size="13" color="#5415D9" duo="1" hint-size="13px,13px"></dc-import>Verificada</span>
               </sc-if>
               <sc-if value="{{s.free}}" hint-placeholder-val="{{ false }}">
-                <span style="position:absolute;top:12px;right:12px;background:#FF8A00;color:#180D32;border-radius:999px;padding:5px 10px;font-size:11px;line-height:1;font-weight:800">Entrega grátis</span>
+                <span class="badge-free">Entrega grátis</span>
               </sc-if>
-              <span style="position:absolute;left:16px;bottom:-24px;width:52px;height:52px;border-radius:17px;background:#FFFFFF;box-shadow:0 8px 20px rgba(24,13,50,0.16);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;letter-spacing:-0.03em;color:#5415D9">{{s.initials}}</span>
+              <span class="logo">{{s.initials}}</span>
             </div>
             <div style="padding:34px 16px 16px">
-              <div style="font-size:16px;line-height:1.25;font-weight:800;letter-spacing:-0.02em">{{s.name}}</div>
+              <div style="font-size:16.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{s.name}}</div>
               <div style="margin-top:3px;font-size:12.5px;line-height:1.3;font-weight:500;color:#6B6578">{{s.kind}}</div>
-              <div style="margin-top:12px;display:flex;align-items:center;gap:14px;font-size:12.5px;font-weight:600;color:#211A2D">
-                <span style="display:inline-flex;align-items:center;gap:6px"><dc-import name="Icon" glyph="clock" size="16" color="#85808E" hint-size="16px,16px"></dc-import>{{s.eta}}</span>
-                <span style="display:inline-flex;align-items:center;gap:6px"><dc-import name="Icon" glyph="bike" size="16" color="#85808E" hint-size="16px,16px"></dc-import>{{s.feeText}}</span>
+              <div class="meta">
+                <span><dc-import name="Icon" glyph="clock" size="15" color="#5415D9" hint-size="15px,15px"></dc-import>{{s.eta}}</span>
+                <span class="{{s.feeClass}}"><dc-import name="Icon" glyph="bike" size="15" color="{{s.feeColor}}" hint-size="15px,15px"></dc-import>{{s.feeText}}</span>
               </div>
             </div>
           </a>
@@ -149,13 +154,13 @@ input::placeholder{color:#756F82;opacity:1}
 
     <sc-if value="{{show.ordered}}" hint-placeholder-val="{{ true }}">
     <section aria-labelledby="h-ord" style="order:{{ord.ordered}}">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 20px;margin-bottom:12px">
-        <h2 id="h-ord" style="margin:0;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em">{{t.ordered}}</h2>
-        <a href="Categorias.dc.html" style="color:#5415D9;font-size:13px;font-weight:700">Ver todos</a>
+      <div class="mv-sh">
+        <h2 id="h-ord">{{t.ordered}}</h2>
+        <a class="mv-more" href="Categorias.dc.html">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
       </div>
-      <div class="mv-row">
+      <div class="mv-row wrap" style="--min:190px">
         <sc-for list="{{ordered}}" as="it" hint-placeholder-count="4">
-          <div style="flex:none;width:166px;scroll-snap-align:start">
+          <div style="flex:none;width:166px">
             <dc-import name="ProductCard" item="{{it}}" hint-size="166px,250px"></dc-import>
           </div>
         </sc-for>
@@ -165,11 +170,11 @@ input::placeholder{color:#756F82;opacity:1}
 
     <sc-if value="{{show.featured}}" hint-placeholder-val="{{ true }}">
     <section aria-labelledby="h-feat" style="order:{{ord.featured}}">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 20px;margin-bottom:14px">
-        <h2 id="h-feat" style="margin:0;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em">{{t.featured}}</h2>
-        <a href="Categorias.dc.html" style="color:#5415D9;font-size:13px;font-weight:700">Ver todos</a>
+      <div class="mv-sh">
+        <h2 id="h-feat">{{t.featured}}</h2>
+        <a class="mv-more" href="Categorias.dc.html">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px;padding:0 20px">
+      <div class="mv-grid-prod">
         <sc-for list="{{featured}}" as="it" hint-placeholder-count="4">
           <dc-import name="ProductCard" item="{{it}}" hint-size="100%,250px"></dc-import>
         </sc-for>
@@ -179,25 +184,23 @@ input::placeholder{color:#756F82;opacity:1}
 
     <sc-if value="{{show.promos}}" hint-placeholder-val="{{ true }}">
     <section aria-labelledby="h-promo" style="order:{{ord.promos}}">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 20px;margin-bottom:12px">
-        <h2 id="h-promo" style="margin:0;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em">{{t.promos}}</h2>
-        <a href="Categorias.dc.html" style="color:#5415D9;font-size:13px;font-weight:700">Ver todas</a>
+      <div class="mv-sh">
+        <h2 id="h-promo">{{t.promos}}</h2>
+        <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
       </div>
-      <div class="mv-row">
+      <div class="mv-row wrap" style="--min:340px">
         <sc-for list="{{promos}}" as="p" hint-placeholder-count="3">
-          <a class="mv-lift" href="{{p.href}}" style="flex:none;width:292px;height:140px;scroll-snap-align:start;position:relative;display:block;overflow:hidden;border-radius:26px;background:#180D32;box-shadow:0 10px 28px rgba(24,13,50,0.22)">
-            <div style="position:absolute;right:0;top:0;bottom:0;width:40%">
-              <dc-import name="Photo" tone="{{p.tone}}" glyph="{{p.glyph}}" img="{{p.img}}" hint-size="100%,140px"></dc-import>
-            </div>
-            <div style="position:relative;height:100%;box-sizing:border-box;width:60%;padding:16px 0 16px 18px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;color:#FFFFFF">
-              <span style="background:#FF8A00;color:#180D32;border-radius:999px;padding:4px 10px;font-size:11px;line-height:1.2;font-weight:800">{{p.badge}}</span>
+          <a class="promo-card mv-lift" href="{{p.href}}" style="flex:none;width:292px;height:148px">
+            <div class="ph"><dc-import name="Photo" tone="{{p.tone}}" glyph="{{p.glyph}}" img="{{p.img}}" hint-size="100%,148px"></dc-import></div>
+            <div class="tx">
+              <span class="mv-chip red">{{p.badge}}</span>
               <div>
-                <div style="font-size:15px;line-height:1.2;font-weight:800;letter-spacing:-0.02em">{{p.name}}</div>
-                <div style="margin-top:3px;font-size:12px;font-weight:500;color:rgba(255,255,255,0.72)">{{p.store}}</div>
+                <div style="font-size:15.5px;line-height:1.2;font-weight:800;letter-spacing:-0.02em">{{p.name}}</div>
+                <div style="margin-top:3px;font-size:12px;font-weight:500;color:rgba(255,255,255,0.78)">{{p.store}}</div>
               </div>
               <div style="display:flex;align-items:baseline;gap:8px">
-                <span style="font-size:16px;font-weight:800;letter-spacing:-0.02em">{{p.priceText}}</span>
-                <span style="font-size:11.5px;font-weight:500;color:rgba(255,255,255,0.64);text-decoration:line-through">{{p.oldText}}</span>
+                <span style="font-size:17px;font-weight:800;letter-spacing:-0.02em">{{p.priceText}}</span>
+                <span style="font-size:11.5px;font-weight:500;color:rgba(255,255,255,0.66);text-decoration:line-through">{{p.oldText}}</span>
               </div>
             </div>
           </a>
@@ -208,41 +211,51 @@ input::placeholder{color:#756F82;opacity:1}
 
     <sc-if value="{{show.recommended}}" hint-placeholder-val="{{ true }}">
     <section aria-labelledby="h-rec" style="order:{{ord.recommended}}">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 20px;margin-bottom:14px">
-        <h2 id="h-rec" style="margin:0;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em">{{t.recommended}}</h2>
-        <a href="Categorias.dc.html" style="color:#5415D9;font-size:13px;font-weight:700">Ver todas</a>
+      <div class="mv-sh">
+        <h2 id="h-rec">{{t.recommended}}</h2>
+        <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
       </div>
-      <div style="display:flex;flex-direction:column;gap:12px;padding:0 20px">
+      <div class="mv-grid-2">
         <sc-for list="{{recommended}}" as="s" hint-placeholder-count="3">
-          <a class="mv-lift" href="{{s.href}}" style="display:flex;align-items:center;gap:14px;padding:12px;background:#FFFFFF;border-radius:22px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
-            <div style="width:76px;height:76px;flex:none;border-radius:18px;overflow:hidden">
-              <dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="76px,76px"></dc-import>
+          <a class="mv-lift" href="{{s.href}}" style="display:flex;align-items:center;gap:14px;padding:12px;background:#FFFFFF;border-radius:22px;box-shadow:var(--sh-1)">
+            <div style="width:80px;height:80px;flex:none;border-radius:18px;overflow:hidden;box-shadow:0 8px 18px -6px rgba(24,13,50,.3)">
+              <dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="80px,80px"></dc-import>
             </div>
             <div style="flex:1;min-width:0">
-              <div style="font-size:15.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{s.name}}</div>
+              <div style="font-size:15.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#180D32">{{s.name}}</div>
               <div style="margin-top:2px;font-size:12.5px;font-weight:500;color:#6B6578">{{s.kind}}</div>
-              <div style="margin-top:8px;display:flex;align-items:center;gap:12px;font-size:12px;font-weight:600">
-                <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="clock" size="14" color="#85808E" hint-size="14px,14px"></dc-import>{{s.eta}}</span>
-                <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="bike" size="14" color="#85808E" hint-size="14px,14px"></dc-import>{{s.feeText}}</span>
+              <div style="margin-top:8px;display:flex;align-items:center;gap:12px;font-size:12px;font-weight:700">
+                <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="clock" size="14" color="#5415D9" hint-size="14px,14px"></dc-import>{{s.eta}}</span>
+                <span style="display:inline-flex;align-items:center;gap:5px;color:{{s.feeInk}}"><dc-import name="Icon" glyph="bike" size="14" color="{{s.feeColor}}" hint-size="14px,14px"></dc-import>{{s.feeText}}</span>
               </div>
             </div>
+            <dc-import name="Icon" glyph="chevr" size="18" color="#B3AEC0" hint-size="18px,18px"></dc-import>
           </a>
         </sc-for>
       </div>
     </section>
     </sc-if>
 
-  </main>
+    <section aria-label="Porquê a MOVA" style="order:99">
+      <div class="mv-why">
+        <div class="w"><i style="background:linear-gradient(135deg,#8B6BFF,#5415D9)"><dc-import name="Icon" glyph="pin" size="24" color="#FFFFFF" duo="1" fo="0.3" hint-size="24px,24px"></dc-import></i><div><b>Tudo perto</b><span>Lojas do teu bairro, a poucos minutos de ti.</span></div></div>
+        <div class="w"><i style="background:linear-gradient(135deg,#FF6B6B,#E5233D)"><dc-import name="Icon" glyph="bike" size="24" color="#FFFFFF" hint-size="24px,24px"></dc-import></i><div><b>Tudo chega</b><span>Entrega à porta, com o pedido sempre à vista.</span></div></div>
+        <div class="w"><i style="background:linear-gradient(135deg,#4BE0A5,#12A06A)"><dc-import name="Icon" glyph="shield" size="24" color="#FFFFFF" duo="1" fo="0.3" hint-size="24px,24px"></dc-import></i><div><b>Pagamento seguro</b><span>A MOVA confirma o teu pagamento antes de avançar.</span></div></div>
+      </div>
+    </section>
 
-  <div style="position:sticky;bottom:0;z-index:20">
+  </main>
+  </div>
+
+  <div class="mv-navwrap">
     <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
-      <div role="status" style="position:absolute;left:16px;right:16px;bottom:calc(100% + 12px);display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:20px;background:#180D32;color:#FFFFFF;box-shadow:0 16px 36px rgba(24,13,50,0.34);animation:mvtoast .35s ease">
-        <span style="width:32px;height:32px;flex:none;border-radius:50%;background:#FF8A00;display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="check" size="18" color="#180D32" hint-size="18px,18px"></dc-import></span>
+      <div role="status" style="position:absolute;left:16px;right:16px;bottom:calc(100% + 12px);max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:20px;background:#180D32;color:#FFFFFF;box-shadow:0 18px 40px rgba(24,13,50,0.4);animation:mvtoast .35s ease">
+        <span style="width:34px;height:34px;flex:none;border-radius:50%;background:linear-gradient(135deg,#4BE0A5,#12A06A);display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="check" size="18" color="#FFFFFF" sw="2.4" hint-size="18px,18px"></dc-import></span>
         <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
           <span style="font-size:14px;font-weight:800;line-height:1.2">Adicionado ao carrinho</span>
           <span style="font-size:12px;font-weight:500;color:rgba(255,255,255,0.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{toast}}</span>
         </span>
-        <a href="Carrinho.dc.html" style="font-size:13px;font-weight:800;color:#FF8A00;padding:10px 4px">Ver carrinho</a>
+        <a href="Carrinho.dc.html" style="font-size:13px;font-weight:800;color:#FF8F9C;padding:10px 4px">Ver carrinho</a>
       </div>
     </sc-if>
     <dc-import name="Nav" active="home" count="{{count}}" hint-size="100%,92px"></dc-import>
@@ -273,7 +286,7 @@ class Component extends DCLogic {
     const M = window.MOVA;
     const s = this.state;
     const dec = (p) => Object.assign({}, p, { added: !!s.added[p.id], add: () => this.add(p) });
-    const st = (x) => Object.assign({}, x, { feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0 });
+    const st = (x) => Object.assign({}, x, { feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? '#14753F' : '#5415D9', feeInk: x.fee === 0 ? '#14753F' : '#211A2D' });
     const promo = (p) => ({ id: p.id, href: p.href, name: p.name, tone: p.tone, glyph: p.glyph, img: p.img || '', store: (M.store(p.store) || {}).name || '', priceText: M.kz(p.price), oldText: M.kz(p.old), badge: '-' + M.discount(p) + '%' });
     const popular = M.stores.filter((x) => x.popular).map(st);
     const ordered = M.products.filter((x) => x.popular).slice(0, 6).map(dec);
@@ -289,11 +302,17 @@ class Component extends DCLogic {
       banner: M.banners[bi] || {},
       dots: M.banners.length < 2 ? [] : M.banners.map((b, i) => ({
         w: i === bi ? 24 : 8,
-        bg: i === bi ? '#FF8A00' : '#D3C2F7',
+        bg: i === bi ? 'linear-gradient(90deg,#FF4D5E,#E5233D)' : '#D3C2F7',
         label: 'Ver promoção ' + (i + 1),
         go: () => this.setState({ bi: i })
       })),
       cats: M.categories.map((c) => Object.assign({}, c, { href: 'Categorias.dc.html?cat=' + c.id })),
+      search: (e) => {
+        if (e && e.preventDefault) { e.preventDefault(); }
+        const f = e && e.target;
+        const q = f && f.elements && f.elements.q ? String(f.elements.q.value || '').trim() : '';
+        window.location.href = 'Categorias.dc.html' + (q ? '?q=' + encodeURIComponent(q) : '');
+      },
       popular: popular,
       ordered: ordered,
       featured: featured,

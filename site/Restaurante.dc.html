@@ -2,8 +2,13 @@
 <html lang="pt-AO">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MOVA — Restaurante</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#180D32">
+<title>MOVA — Loja</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/mova.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-data.js"></script>
@@ -11,117 +16,107 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-html{scroll-behavior:smooth}
-body{margin:0;background:#EFEBF8;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-.sc-host[data-sc-name="Photo"]{display:block;width:100%;height:100%}
-button{font-family:inherit}
-a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
-.mv-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:12px 20px}
-.mv-chips::-webkit-scrollbar{display:none}
-.mv-lift{transition:transform .2s ease,box-shadow .2s ease}
-.mv-lift:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(24,13,50,.12)}
-.mv-sec{scroll-margin-top:76px}
-@keyframes mvpop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
-@keyframes mvbar{0%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:translateY(0)}}
 </style>
 </helmet>
-<div style="width:100%;max-width:480px;margin:0 auto;min-height:100vh;background:#F7F6FA;position:relative">
+<div class="mv-page">
 
-  <header style="position:relative;height:244px;background:#180D32">
+  <header class="rest-cover">
     <div style="position:absolute;inset:0">
       <dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" x="72" hint-size="100%,244px"></dc-import>
     </div>
-    <div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(24,13,50,0.62) 0%,rgba(24,13,50,0) 42%,rgba(24,13,50,0.32) 100%)"></div>
-    <div style="position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between">
-      <a href="Main.dc.html" aria-label="Voltar" style="width:44px;height:44px;border-radius:15px;background:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.20);display:flex;align-items:center;justify-content:center">
-        <dc-import name="Icon" glyph="back" size="22" color="#180D32" hint-size="22px,22px"></dc-import>
-      </a>
-      <button type="button" onClick="{{toggleFav}}" aria-pressed="{{fav}}" aria-label="Guardar nos favoritos" style="width:44px;height:44px;border-radius:15px;border:0;padding:0;cursor:pointer;background:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.20);display:flex;align-items:center;justify-content:center">
-        <dc-import name="Icon" glyph="heart" size="22" color="{{favColor}}" hint-size="22px,22px"></dc-import>
-      </button>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="bar">
+      <div>
+        <a href="Main.dc.html" class="round-btn" aria-label="Voltar"><dc-import name="Icon" glyph="back" size="22" color="#180D32" hint-size="22px,22px"></dc-import></a>
+        <button type="button" class="round-btn" onClick="{{toggleFav}}" aria-pressed="{{fav}}" aria-label="Guardar nos favoritos"><dc-import name="Icon" glyph="heart" size="22" color="{{favColor}}" duo="1" fo="{{favFo}}" hint-size="22px,22px"></dc-import></button>
+      </div>
     </div>
   </header>
 
-  <section aria-label="Informação do restaurante" style="position:relative;margin:-56px 20px 0;padding:0 18px 18px;background:#FFFFFF;border-radius:28px;box-shadow:0 14px 38px rgba(24,13,50,0.12)">
-    <div style="position:absolute;left:18px;top:-30px;width:64px;height:64px;border-radius:20px;background:#5415D9;border:4px solid #FFFFFF;box-sizing:border-box;box-shadow:0 8px 20px rgba(24,13,50,0.18);display:flex;align-items:center;justify-content:center;color:#FFFFFF;font-size:19px;font-weight:800;letter-spacing:-0.03em">{{s.initials}}</div>
-    <div style="padding-top:44px">
+  <div class="mv-shell">
+  <section aria-label="Informação da loja" class="rest-info">
+    <div class="lg">{{s.initials}}</div>
+    <div style="padding-top:46px">
       <div style="display:flex;align-items:center;gap:8px">
-        <h1 style="margin:0;font-size:23px;line-height:1.15;font-weight:800;letter-spacing:-0.03em">{{s.name}}</h1>
+        <h1 style="margin:0;font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-0.03em;color:#180D32">{{s.name}}</h1>
         <sc-if value="{{s.verified}}" hint-placeholder-val="{{ true }}">
-          <span aria-label="Loja verificada" style="display:flex"><dc-import name="Icon" glyph="shield" size="20" color="#5415D9" hint-size="20px,20px"></dc-import></span>
+          <span aria-label="Loja verificada" style="display:flex"><dc-import name="Icon" glyph="shield" size="21" color="#5415D9" duo="1" hint-size="21px,21px"></dc-import></span>
         </sc-if>
       </div>
       <p style="margin:6px 0 0;font-size:13.5px;line-height:1.5;font-weight:500;color:#6B6578">{{s.desc}}</p>
     </div>
     <div style="margin-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-      <div style="background:#F7F6FA;border-radius:16px;padding:12px 6px;text-align:center">
-        <div style="font-size:15px;font-weight:800;letter-spacing:-0.02em">{{etaText}}</div>
-        <div style="margin-top:4px;font-size:11.5px;font-weight:500;color:#6B6578">Entrega</div>
+      <div class="stat">
+        <b style="display:inline-flex;align-items:center;justify-content:center;gap:6px"><dc-import name="Icon" glyph="clock" size="16" color="#5415D9" hint-size="16px,16px"></dc-import>{{etaText}}</b>
+        <span>Entrega</span>
       </div>
-      <div style="background:#F7F6FA;border-radius:16px;padding:12px 6px;text-align:center">
-        <div style="font-size:15px;font-weight:800;letter-spacing:-0.02em;color:{{feeColor}}">{{fee}}</div>
-        <div style="margin-top:4px;font-size:11.5px;font-weight:500;color:#6B6578">Taxa de entrega</div>
+      <div class="stat">
+        <b style="display:inline-flex;align-items:center;justify-content:center;gap:6px;color:{{feeColor}}"><dc-import name="Icon" glyph="bike" size="16" color="{{feeColor}}" hint-size="16px,16px"></dc-import>{{fee}}</b>
+        <span>Taxa de entrega</span>
       </div>
     </div>
-    <div style="margin-top:14px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;font-weight:600;color:#211A2D">
-      <sc-if value="{{s.hours}}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#1F9D55"></span>{{s.hours}}</span></sc-if>
+    <div style="margin-top:14px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;font-weight:600;color:#211A2D">
+      <sc-if value="{{s.hours}}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#1F9D55;box-shadow:0 0 0 3px rgba(31,157,85,.2)"></span>{{s.hours}}</span></sc-if>
       <sc-if value="{{s.address}}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex;align-items:center;gap:4px"><dc-import name="Icon" glyph="pin" size="15" color="#85808E" hint-size="15px,15px"></dc-import>{{s.address}}</span></sc-if>
     </div>
   </section>
 
-  <nav aria-label="Categorias do menu" style="position:sticky;top:0;z-index:15;margin-top:12px;background:rgba(247,246,250,0.94);backdrop-filter:blur(10px)">
-    <div class="mv-chips">
+  <nav aria-label="Categorias do menu" class="menu-nav">
+    <div class="row">
       <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
-        <a href="{{c.href}}" onClick="{{c.pick}}" aria-current="{{c.current}}" style="flex:none;min-height:44px;box-sizing:border-box;padding:0 18px;border-radius:999px;display:flex;align-items:center;font-size:13.5px;font-weight:700;background:{{c.bg}};color:{{c.fg}};box-shadow:{{c.shadow}};transition:all .25s ease">{{c.label}}</a>
+        <a href="{{c.href}}" class="{{c.cls}}" onClick="{{c.pick}}" aria-current="{{c.current}}">{{c.label}}</a>
       </sc-for>
     </div>
   </nav>
 
   <main style="padding:8px 0 {{bottomPad}}px">
     <sc-for list="{{sections}}" as="sec" hint-placeholder-count="3">
-      <section id="{{sec.id}}" class="mv-sec" aria-labelledby="{{sec.hid}}" style="padding:16px 20px 4px">
-        <h2 id="{{sec.hid}}" style="margin:0 0 14px;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em">{{sec.title}}</h2>
-        <div style="display:flex;flex-direction:column;gap:14px">
+      <section id="{{sec.id}}" class="mv-sec mv-px" aria-labelledby="{{sec.hid}}" style="padding-top:16px;padding-bottom:4px">
+        <h2 id="{{sec.hid}}" style="margin:0 0 14px;display:flex;align-items:center;gap:10px;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em;color:#180D32"><span aria-hidden="true" style="width:5px;height:20px;border-radius:3px;background:linear-gradient(180deg,#FF4D5E,#7C55EE)"></span>{{sec.title}}</h2>
+        <div class="menu-grid">
           <sc-for list="{{sec.items}}" as="d" hint-placeholder-count="2">
-            <article class="mv-lift" style="position:relative;background:#FFFFFF;border-radius:24px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
+            <article class="dish mv-lift">
               <sc-if value="{{d.big}}" hint-placeholder-val="{{ false }}">
                 <a href="{{d.href}}" style="display:block">
                   <div style="position:relative;height:176px;border-radius:24px 24px 0 0;overflow:hidden">
                     <dc-import name="Photo" tone="{{d.tone}}" glyph="{{d.glyph}}" img="{{d.img}}" hint-size="100%,176px"></dc-import>
                     <sc-if value="{{d.badge}}" hint-placeholder-val="{{ false }}">
-                      <span style="position:absolute;top:12px;left:12px;background:#FF8A00;color:#180D32;font-size:11.5px;font-weight:800;padding:5px 10px;border-radius:999px;line-height:1.2">{{d.badge}}</span>
+                      <span class="mv-chip red" style="position:absolute;top:12px;left:12px">{{d.badge}}</span>
                     </sc-if>
                   </div>
                   <div style="padding:16px 18px 18px;padding-right:76px">
-                    <div style="font-size:16.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em">{{d.name}}</div>
+                    <div style="font-size:16.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{d.name}}</div>
                     <div style="margin-top:5px;font-size:13px;line-height:1.45;font-weight:500;color:#6B6578">{{d.desc}}</div>
                     <div style="margin-top:12px;display:flex;align-items:baseline;gap:8px">
-                      <span style="font-size:17px;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{d.priceText}}</span>
-                      <sc-if value="{{d.oldText}}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;font-weight:500;color:#6B6578;text-decoration:line-through">{{d.oldText}}</span></sc-if>
+                      <span style="font-size:17px;font-weight:800;letter-spacing:-0.02em;color:#D01C34">{{d.priceText}}</span>
+                      <sc-if value="{{d.oldText}}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;font-weight:500;color:#85808E;text-decoration:line-through">{{d.oldText}}</span></sc-if>
                     </div>
                   </div>
                 </a>
-                <button type="button" onClick="{{d.add}}" aria-label="Adicionar {{d.name}} ao carrinho" style="position:absolute;right:16px;bottom:16px;width:48px;height:48px;border-radius:16px;border:0;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:{{d.btnBg}};box-shadow:0 8px 18px rgba(84,21,217,0.30);animation:{{d.btnAnim}};transition:background .2s ease">
-                  <dc-import name="Icon" glyph="{{d.btnGlyph}}" size="22" color="{{d.btnColor}}" hint-size="22px,22px"></dc-import>
+                <button type="button" class="plus" onClick="{{d.add}}" aria-label="Adicionar {{d.name}} ao carrinho" style="right:16px;bottom:16px;width:48px;height:48px;background:{{d.btnBg}};box-shadow:{{d.btnShadow}};animation:{{d.btnAnim}}">
+                  <dc-import name="Icon" glyph="{{d.btnGlyph}}" size="22" color="#FFFFFF" sw="2.2" hint-size="22px,22px"></dc-import>
                 </button>
               </sc-if>
               <sc-if value="{{d.small}}" hint-placeholder-val="{{ true }}">
                 <a href="{{d.href}}" style="display:flex;align-items:center;gap:14px;padding:12px">
-                  <div style="width:96px;height:96px;flex:none;border-radius:18px;overflow:hidden">
+                  <div style="width:96px;height:96px;flex:none;border-radius:18px;overflow:hidden;box-shadow:0 8px 18px -6px rgba(24,13,50,.3)">
                     <dc-import name="Photo" tone="{{d.tone}}" glyph="{{d.glyph}}" img="{{d.img}}" hint-size="96px,96px"></dc-import>
                   </div>
                   <div style="flex:1;min-width:0;padding-right:50px">
-                    <div style="font-size:15px;line-height:1.25;font-weight:800;letter-spacing:-0.02em">{{d.name}}</div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <span style="font-size:15px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{d.name}}</span>
+                      <sc-if value="{{d.badge}}" hint-placeholder-val="{{ false }}"><span class="mv-chip red" style="padding:3px 8px;font-size:10.5px">{{d.badge}}</span></sc-if>
+                    </div>
                     <div style="margin-top:3px;font-size:12.5px;line-height:1.4;font-weight:500;color:#6B6578;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{d.desc}}</div>
-                    <div style="margin-top:8px;font-size:15.5px;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{d.priceText}}</div>
+                    <div style="margin-top:8px;display:flex;align-items:baseline;gap:8px">
+                      <span style="font-size:15.5px;font-weight:800;letter-spacing:-0.02em;color:#D01C34">{{d.priceText}}</span>
+                      <sc-if value="{{d.oldText}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;font-weight:500;color:#85808E;text-decoration:line-through">{{d.oldText}}</span></sc-if>
+                    </div>
                   </div>
                 </a>
-                <button type="button" onClick="{{d.add}}" aria-label="Adicionar {{d.name}} ao carrinho" style="position:absolute;right:12px;bottom:12px;width:44px;height:44px;border-radius:15px;border:0;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:{{d.btnBg}};box-shadow:0 6px 14px rgba(84,21,217,0.26);animation:{{d.btnAnim}};transition:background .2s ease">
-                  <dc-import name="Icon" glyph="{{d.btnGlyph}}" size="20" color="{{d.btnColor}}" hint-size="20px,20px"></dc-import>
+                <button type="button" class="plus" onClick="{{d.add}}" aria-label="Adicionar {{d.name}} ao carrinho" style="background:{{d.btnBg}};box-shadow:{{d.btnShadow}};animation:{{d.btnAnim}}">
+                  <dc-import name="Icon" glyph="{{d.btnGlyph}}" size="20" color="#FFFFFF" sw="2.2" hint-size="20px,20px"></dc-import>
                 </button>
               </sc-if>
             </article>
@@ -130,21 +125,22 @@ a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2p
       </section>
     </sc-for>
   </main>
+  </div>
 
   <sc-if value="{{hasBar}}" hint-placeholder-val="{{ false }}">
-    <div style="position:sticky;bottom:0;z-index:20;padding:12px 16px 18px;background:linear-gradient(180deg,rgba(247,246,250,0) 0%,#F7F6FA 36%);animation:mvbar .35s ease">
-      <a href="Carrinho.dc.html" style="display:flex;align-items:center;gap:14px;min-height:64px;padding:8px 8px 8px 18px;border-radius:22px;background:#5415D9;color:#FFFFFF;box-shadow:0 16px 36px rgba(84,21,217,0.40)">
+    <div class="cartbar">
+      <a href="Carrinho.dc.html">
         <span style="position:relative;display:flex">
-          <dc-import name="Icon" glyph="bag" size="26" color="#FFFFFF" hint-size="26px,26px"></dc-import>
-          <span style="position:absolute;top:-8px;right:-10px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#FF8A00;color:#180D32;font-size:11.5px;font-weight:800;line-height:20px;text-align:center">{{qty}}</span>
+          <dc-import name="Icon" glyph="bag" size="26" color="#FFFFFF" duo="1" fo="0.2" hint-size="26px,26px"></dc-import>
+          <span style="position:absolute;top:-8px;right:-10px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#FF4D5E,#E5233D);color:#FFFFFF;font-size:11.5px;font-weight:800;line-height:20px;text-align:center;box-shadow:0 0 0 2px #3A12A0">{{qty}}</span>
         </span>
         <span style="flex:1;display:flex;flex-direction:column;gap:2px;padding-left:6px">
           <span style="font-size:11.5px;font-weight:500;color:rgba(255,255,255,0.78)">Total do pedido</span>
           <span style="font-size:16px;font-weight:800;letter-spacing:-0.02em">{{total}}</span>
         </span>
-        <span style="display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;border-radius:16px;background:#FF8A00;color:#180D32;font-size:14px;font-weight:800">
+        <span class="mv-btn" style="min-height:48px;padding:0 18px;border-radius:17px;font-size:14px">
           Ver carrinho
-          <dc-import name="Icon" glyph="next" size="16" color="#180D32" hint-size="16px,16px"></dc-import>
+          <dc-import name="Icon" glyph="next" size="16" color="#FFFFFF" sw="2.2" hint-size="16px,16px"></dc-import>
         </span>
       </a>
     </div>
@@ -187,7 +183,8 @@ class Component extends DCLogic {
         id: p.id, href: p.href, name: p.name, desc: p.desc, tone: p.tone, glyph: p.glyph, img: p.img || '',
         priceText: M.kz(p.price), oldText: p.old ? M.kz(p.old) : '', badge: p.old ? '-' + M.discount(p) + '%' : (p.popular && big ? 'Mais pedido' : ''),
         big: big, small: !big,
-        btnBg: on ? '#FF8A00' : '#5415D9', btnGlyph: on ? 'check' : 'plus', btnColor: on ? '#180D32' : '#FFFFFF',
+        btnBg: on ? 'linear-gradient(135deg,#7C55EE,#5415D9)' : 'linear-gradient(135deg,#FF4D5E,#E5233D 60%,#C3162F)', btnGlyph: on ? 'check' : 'plus',
+        btnShadow: on ? '0 8px 16px -2px rgba(84,21,217,.45)' : '0 8px 16px -2px rgba(229,35,61,.5)',
         btnAnim: on ? 'mvpop .45s cubic-bezier(.2,.9,.3,1.4)' : 'none',
         add: () => this.add(p)
       };
@@ -198,16 +195,15 @@ class Component extends DCLogic {
       s: store,
       etaText: store.eta || '—',
       fee: store.fee === 0 ? 'Grátis' : M.kz(store.fee),
-      feeColor: store.fee === 0 ? '#1F7A47' : '#211A2D',
+      feeColor: store.fee === 0 ? '#14753F' : '#5415D9',
       fav: s.fav,
-      favColor: s.fav ? '#FF8A00' : '#180D32',
+      favColor: s.fav ? '#E5233D' : '#180D32',
+      favFo: s.fav ? '1' : '0.16',
       toggleFav: () => this.setState((x) => ({ fav: !x.fav })),
       chips: order.map((t, i) => ({
         label: t, href: '#sec-' + i,
         current: i === s.sec ? 'true' : undefined,
-        bg: i === s.sec ? '#5415D9' : '#FFFFFF',
-        fg: i === s.sec ? '#FFFFFF' : '#211A2D',
-        shadow: i === s.sec ? '0 8px 18px rgba(84,21,217,0.28)' : '0 2px 10px rgba(24,13,50,0.06)',
+        cls: i === s.sec ? 'menu-chip on' : 'menu-chip',
         pick: () => this.setState({ sec: i })
       })),
       sections: order.map((t, i) => ({

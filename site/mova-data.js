@@ -7,6 +7,10 @@
    Cada ecrã inclui este ficheiro com:
      data-needs="orders,me,payments,notifs"   dados extra, só nos ecrãs que precisam deles
      data-runtime="off"                        não arrancar o motor de ecrãs (páginas simples, como /finalizar)
+     data-fresh="1"                            nunca usar o catálogo guardado: espera pelos dados atuais (usado em /finalizar)
+
+   Velocidade: o catálogo (público) fica guardado no navegador. Os ecrãs abrem logo com a cópia guardada e,
+   em segundo plano, confirmam se algo mudou (ver "catálogo guardado" mais abaixo).
    Sem chaves secretas: só a chave PÚBLICA de /config.js; a proteção está nas políticas RLS. */
 (function () {
   'use strict';
@@ -14,6 +18,7 @@
   var SCRIPT = document.currentScript;
   var NEEDS = ((SCRIPT && SCRIPT.getAttribute('data-needs')) || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
   var RUNTIME = !(SCRIPT && SCRIPT.getAttribute('data-runtime') === 'off');
+  var FRESH = !!(SCRIPT && SCRIPT.getAttribute('data-fresh') === '1');
   var CFG = window.MOVA_CONFIG;
   var G = window.MovaCustomer;
 
@@ -21,19 +26,33 @@
   function num(n) { return String(n).replace('.', ','); }
 
   var tones = {
-    grill:   'linear-gradient(140deg,#4A210C 0%,#A8531A 55%,#F0A04B 100%)',
-    pizza:   'linear-gradient(140deg,#5C130C 0%,#C23B22 55%,#F4A261 100%)',
-    stew:    'linear-gradient(140deg,#4D2410 0%,#9A4A1C 55%,#DDA15E 100%)',
-    fresh:   'linear-gradient(140deg,#143D2A 0%,#2F7D52 55%,#9ACD8E 100%)',
-    pharma:  'linear-gradient(140deg,#10425A 0%,#2380A0 55%,#8ACDDE 100%)',
-    tech:    'linear-gradient(140deg,#180D32 0%,#3C1C96 55%,#7C55EE 100%)',
-    fashion: 'linear-gradient(140deg,#561A41 0%,#A93F77 55%,#F0A6C6 100%)',
-    beauty:  'linear-gradient(140deg,#4B2160 0%,#8E4DB8 55%,#DDB3F0 100%)',
-    home:    'linear-gradient(140deg,#2E2748 0%,#5F5784 55%,#B8B0D8 100%)',
-    drink:   'linear-gradient(140deg,#6E1522 0%,#BF3547 55%,#F5A0A6 100%)',
-    bakery:  'linear-gradient(140deg,#6B4318 0%,#C98F3F 55%,#F5D79A 100%)',
-    night:   'linear-gradient(140deg,#180D32 0%,#2E1A63 55%,#5A3FA8 100%)'
+    grill:   'linear-gradient(140deg,#3A1006 0%,#C2410C 50%,#FFA24C 100%)',
+    pizza:   'linear-gradient(140deg,#4A0A1A 0%,#D1213C 52%,#FF8F6B 100%)',
+    stew:    'linear-gradient(140deg,#4A2208 0%,#B45309 52%,#F5B544 100%)',
+    fresh:   'linear-gradient(140deg,#0B3B27 0%,#16A06A 52%,#8FE3B5 100%)',
+    pharma:  'linear-gradient(140deg,#0B3C58 0%,#0A84C6 52%,#7DD3FC 100%)',
+    tech:    'linear-gradient(140deg,#180D32 0%,#4A14C4 52%,#8B6BFF 100%)',
+    fashion: 'linear-gradient(140deg,#520F3A 0%,#D6317F 52%,#FFA3CF 100%)',
+    beauty:  'linear-gradient(140deg,#3F1559 0%,#9333EA 52%,#E0B4FF 100%)',
+    home:    'linear-gradient(140deg,#1E1B4B 0%,#4F5BD5 52%,#A5B4FC 100%)',
+    drink:   'linear-gradient(140deg,#5E0E26 0%,#D4163F 52%,#FF9AAE 100%)',
+    bakery:  'linear-gradient(140deg,#5B3510 0%,#D97F06 52%,#FBD38A 100%)',
+    night:   'linear-gradient(140deg,#180D32 0%,#3A1A8A 52%,#7C55EE 100%)'
   };
+  /* Cores vivas dos ícones das categorias (azulejos coloridos) */
+  var tileColors = {
+    grill: ['#FFA05C', '#F2541B'], pizza: ['#FF6B6B', '#E5233D'], stew: ['#F8C14F', '#E08A12'],
+    fresh: ['#4BE0A5', '#12A06A'], pharma: ['#4CC3FA', '#0A84C6'], tech: ['#8B6BFF', '#5415D9'],
+    fashion: ['#FF86C0', '#D6317F'], beauty: ['#CC8CFF', '#9333EA'], home: ['#98A2FF', '#4F5BD5'],
+    drink: ['#FF6784', '#C8143C'], bakery: ['#FDCB63', '#D97F06'], night: ['#8B6BFF', '#3A1A8A']
+  };
+  var tileCycle = ['pizza', 'tech', 'fresh', 'pharma', 'fashion', 'grill', 'beauty', 'stew', 'drink', 'home'];
+  function tile(tone, i) {
+    var key = tileColors[tone] && tone !== 'night' ? tone : tileCycle[(i || 0) % tileCycle.length];
+    var c = tileColors[key];
+    return { bg: 'linear-gradient(145deg,' + c[0] + ',' + c[1] + ')', glow: c[1] };
+  }
+
 
   var DEFAULT_TITLES = {
     banners: '', categories: 'Categorias', popular: 'Restaurantes populares', ordered: 'Mais pedidos',
@@ -45,6 +64,7 @@
     kz: kz,
     num: num,
     tones: tones,
+    tile: tile,
     brand: { name: 'Mova', slogan: 'Tudo perto. Tudo chega.' },
     city: 'Huambo',
     user: { name: '', phone: '', email: '', address: '' },
@@ -107,7 +127,9 @@
   }
 
   /* ---------------------------------------------------------------- catálogo */
-  function loadCatalog() {
+  /* Descarrega as 7 listas do catálogo (em paralelo). Devolve { complete, raw }; só guarda no navegador
+     quando veio tudo bem (uma lista opcional em falta não fica gravada como se estivesse vazia). */
+  function fetchRaw() {
     return Promise.all([
       rest('categories?select=id,slug,name,glyph,tone,image_path&is_active=eq.true&order=sort_order.asc,name.asc'),
       rest('stores?select=id,slug,name,category_id,kind,description,tone,glyph,logo_path,cover_path,address,phone,hours_text,delivery_fee,eta_min_minutes,eta_max_minutes,is_verified,is_popular,is_recommended&is_active=eq.true&order=name.asc'),
@@ -117,76 +139,148 @@
       rest('promotions?select=id,title,text,cta_label,tone,glyph,image_path,sort_order,starts_at,ends_at,advertiser,target_store_id,target_product_id,target_category_id,target_url&is_active=eq.true&order=sort_order.asc,created_at.desc'),
       rest('home_sections?select=key,title,is_visible,sort_order')
     ]).then(function (r) {
-      var cats = r[0], stores = r[1], secs = r[2], prods = r[3], groups = r[4], promos = r[5], home = r[6];
-      if (!cats.ok || !stores.ok || !prods.ok) {
-        var e = new Error(cats.error === 'network' || stores.error === 'network' ? 'network' : 'catalog');
-        throw e;
+      if (!r[0].ok || !r[1].ok || !r[3].ok) {
+        throw new Error(r[0].error === 'network' || r[1].error === 'network' ? 'network' : 'catalog');
       }
+      var list = function (x) { return x.ok && Array.isArray(x.data) ? x.data : []; };
+      return {
+        complete: r.every(function (x) { return x.ok; }),
+        raw: { cats: list(r[0]), stores: list(r[1]), secs: list(r[2]), prods: list(r[3]), groups: list(r[4]), promos: list(r[5]), home: list(r[6]) }
+      };
+    });
+  }
 
-      M.categories = (cats.data || []).map(function (c) {
-        return { id: c.id, label: c.name, glyph: c.glyph || 'dots', tone: tones[c.tone] ? c.tone : 'night', img: imgUrl(c.image_path) };
-      });
+  /* Monta o catálogo (M.categories, M.stores, M.products, ...) a partir das listas. */
+  function apply(raw) {
+    var cats = raw.cats, stores = raw.stores, secs = raw.secs, prods = raw.prods, groups = raw.groups, promos = raw.promos, home = raw.home;
 
-      M.stores = (stores.data || []).map(function (s) {
-        return {
-          id: s.id, name: s.name, initials: initialsOf(s.name), cat: s.category_id, kind: s.kind || '',
-          tone: tones[s.tone] ? s.tone : 'grill', glyph: s.glyph || 'utensils',
-          eta: etaText(s.eta_min_minutes, s.eta_max_minutes), fee: Number(s.delivery_fee) || 0,
-          hours: s.hours_text || '', address: s.address || '', phone: s.phone || '',
-          verified: !!s.is_verified, popular: !!s.is_popular, recommended: !!s.is_recommended,
-          desc: s.description || '', img: imgUrl(s.cover_path || s.logo_path), logo: imgUrl(s.logo_path),
-          href: 'Restaurante.dc.html?loja=' + s.id
-        };
-      });
-      var storeIds = {};
-      M.stores.forEach(function (s) { storeIds[s.id] = true; });
+    M.categories = cats.map(function (c, i) {
+      var tl = tile(c.tone, i);
+      return { id: c.id, label: c.name, glyph: c.glyph || 'dots', tone: tones[c.tone] ? c.tone : 'night', img: imgUrl(c.image_path), tileBg: tl.bg, tileGlow: tl.glow };
+    });
 
-      var secInfo = {};
-      (secs.ok && secs.data ? secs.data : []).forEach(function (x) { secInfo[x.id] = x; });
-      var plist = (prods.data || []).filter(function (p) { return storeIds[p.store_id]; }).map(function (p) {
-        var sec = p.section_id && secInfo[p.section_id];
-        return {
-          id: p.id, store: p.store_id, sec: sec ? sec.name : 'Menu', _so: sec ? sec.sort_order : 9999, _po: p.sort_order || 0,
-          name: p.name, desc: p.description || '', price: Number(p.price) || 0, old: p.old_price ? Number(p.old_price) : 0,
-          tone: tones[p.tone] ? p.tone : 'grill', glyph: p.glyph || 'bowl', popular: !!p.is_popular, featured: !!p.is_featured,
-          house: false, img: imgUrl(p.image_path), href: 'Produto.dc.html?produto=' + p.id
-        };
-      });
-      M.products = sortBy(plist, function (p) { return String(1e6 + p._so).slice(1) + '|' + p.sec + '|' + String(1e6 + p._po).slice(1) + '|' + p.name; });
+    M.stores = stores.map(function (s) {
+      return {
+        id: s.id, name: s.name, initials: initialsOf(s.name), cat: s.category_id, kind: s.kind || '',
+        tone: tones[s.tone] ? s.tone : 'grill', glyph: s.glyph || 'utensils',
+        eta: etaText(s.eta_min_minutes, s.eta_max_minutes), fee: Number(s.delivery_fee) || 0,
+        hours: s.hours_text || '', address: s.address || '', phone: s.phone || '',
+        verified: !!s.is_verified, popular: !!s.is_popular, recommended: !!s.is_recommended,
+        desc: s.description || '', img: imgUrl(s.cover_path || s.logo_path), logo: imgUrl(s.logo_path),
+        href: 'Restaurante.dc.html?loja=' + s.id
+      };
+    });
+    var storeIds = {};
+    M.stores.forEach(function (s) { storeIds[s.id] = true; });
 
-      M.options = {};
-      (groups.ok && groups.data ? groups.data : []).forEach(function (g) {
-        var items = sortBy(g.product_options || [], function (o) { return String(1e6 + (o.sort_order || 0)).slice(1) + '|' + o.label; });
-        if (!items.length) { return; }
-        (M.options[g.product_id] = M.options[g.product_id] || []).push({
-          id: g.id, title: g.title, so: g.sort_order || 0,
-          note: g.note || (g.is_required ? (g.is_multiple ? 'Escolhe pelo menos 1' : 'Escolhe 1') : 'Opcional'),
-          required: !!g.is_required, multi: !!g.is_multiple,
-          items: items.map(function (o) { return { id: o.id, label: o.label, price: Number(o.extra_price) || 0 }; })
-        });
-      });
-      Object.keys(M.options).forEach(function (pid) { M.options[pid] = sortBy(M.options[pid], function (g) { return String(1e6 + g.so).slice(1) + '|' + g.title; }); });
+    var secInfo = {};
+    secs.forEach(function (x) { secInfo[x.id] = x; });
+    var plist = prods.filter(function (p) { return storeIds[p.store_id]; }).map(function (p) {
+      var sec = p.section_id && secInfo[p.section_id];
+      return {
+        id: p.id, store: p.store_id, sec: sec ? sec.name : 'Menu', _so: sec ? sec.sort_order : 9999, _po: p.sort_order || 0,
+        name: p.name, desc: p.description || '', price: Number(p.price) || 0, old: p.old_price ? Number(p.old_price) : 0,
+        tone: tones[p.tone] ? p.tone : 'grill', glyph: p.glyph || 'bowl', popular: !!p.is_popular, featured: !!p.is_featured,
+        house: false, img: imgUrl(p.image_path), href: 'Produto.dc.html?produto=' + p.id
+      };
+    });
+    M.products = sortBy(plist, function (p) { return String(1e6 + p._so).slice(1) + '|' + p.sec + '|' + String(1e6 + p._po).slice(1) + '|' + p.name; });
 
-      var nowMs = Date.now();
-      M.banners = (promos.ok && promos.data ? promos.data : []).filter(function (b) {
-        return (!b.starts_at || new Date(b.starts_at).getTime() <= nowMs) && (!b.ends_at || new Date(b.ends_at).getTime() > nowMs);
-      }).map(function (b) {
-        var href = 'Categorias.dc.html', external = false;
-        if (b.target_store_id && storeIds[b.target_store_id]) { href = 'Restaurante.dc.html?loja=' + b.target_store_id; }
-        else if (b.target_product_id && M.product(b.target_product_id)) { href = 'Produto.dc.html?produto=' + b.target_product_id; }
-        else if (b.target_category_id && M.category(b.target_category_id)) { href = 'Categorias.dc.html?cat=' + b.target_category_id; }
-        else if (b.target_url) { href = b.target_url; external = true; }
-        return {
-          id: b.id, title: b.title, text: b.text || '', cta: b.cta_label || '', tone: tones[b.tone] ? b.tone : 'tech',
-          glyph: b.glyph || 'basket', img: imgUrl(b.image_path), advertiser: b.advertiser || '', href: href,
-          hasCta: !!b.cta_label, external: external, rel: external ? 'noopener noreferrer' : '', target: external ? '_blank' : '_self'
-        };
+    M.options = {};
+    groups.forEach(function (g) {
+      var items = sortBy(g.product_options || [], function (o) { return String(1e6 + (o.sort_order || 0)).slice(1) + '|' + o.label; });
+      if (!items.length) { return; }
+      (M.options[g.product_id] = M.options[g.product_id] || []).push({
+        id: g.id, title: g.title, so: g.sort_order || 0,
+        note: g.note || (g.is_required ? (g.is_multiple ? 'Escolhe pelo menos 1' : 'Escolhe 1') : 'Opcional'),
+        required: !!g.is_required, multi: !!g.is_multiple,
+        items: items.map(function (o) { return { id: o.id, label: o.label, price: Number(o.extra_price) || 0 }; })
       });
+    });
+    Object.keys(M.options).forEach(function (pid) { M.options[pid] = sortBy(M.options[pid], function (g) { return String(1e6 + g.so).slice(1) + '|' + g.title; }); });
 
-      (home.ok && home.data ? home.data : []).forEach(function (h) {
-        if (!M.home[h.key]) { return; }
-        M.home[h.key] = { title: h.title || DEFAULT_TITLES[h.key], visible: !!h.is_visible, order: h.sort_order };
-      });
+    var nowMs = Date.now();
+    M.banners = promos.filter(function (b) {
+      return (!b.starts_at || new Date(b.starts_at).getTime() <= nowMs) && (!b.ends_at || new Date(b.ends_at).getTime() > nowMs);
+    }).map(function (b) {
+      var href = 'Categorias.dc.html', external = false;
+      if (b.target_store_id && storeIds[b.target_store_id]) { href = 'Restaurante.dc.html?loja=' + b.target_store_id; }
+      else if (b.target_product_id && M.product(b.target_product_id)) { href = 'Produto.dc.html?produto=' + b.target_product_id; }
+      else if (b.target_category_id && M.category(b.target_category_id)) { href = 'Categorias.dc.html?cat=' + b.target_category_id; }
+      else if (b.target_url) { href = b.target_url; external = true; }
+      return {
+        id: b.id, title: b.title, text: b.text || '', cta: b.cta_label || '', tone: tones[b.tone] ? b.tone : 'tech',
+        glyph: b.glyph || 'basket', img: imgUrl(b.image_path), advertiser: b.advertiser || '', href: href,
+        hasCta: !!b.cta_label, external: external, rel: external ? 'noopener noreferrer' : '', target: external ? '_blank' : '_self'
+      };
+    });
+
+    home.forEach(function (h) {
+      if (!M.home[h.key]) { return; }
+      M.home[h.key] = { title: h.title || DEFAULT_TITLES[h.key], visible: !!h.is_visible, order: h.sort_order };
+    });
+  }
+
+  /* ---------------------------------------------------------------- catálogo guardado (stale-while-revalidate)
+     O catálogo é público, por isso pode ficar guardado no navegador. Cada ecrã é uma página nova; sem isto,
+     cada toque no menu voltava a descarregar tudo. Agora:
+       • cópia com menos de 6 horas: o ecrã abre logo com ela e, passado um pouco, confirma em segundo plano;
+       • se a cópia mudou e o cliente ainda não tocou em nada, o ecrã recarrega uma vez com os dados novos;
+       • cópia mais antiga: espera pelos dados atuais (e usa a cópia só se a rede falhar, até 7 dias);
+       • /finalizar (data-fresh) nunca usa a cópia: preços sempre atuais.
+     O preço final é sempre recalculado no servidor, qualquer que seja a cópia. */
+  var CACHE_KEY = 'mova.catalog.v2';
+  var USE_MS = 6 * 3600 * 1000, MAX_MS = 7 * 24 * 3600 * 1000, CHECK_AFTER_MS = 60 * 1000;
+  function cacheRead() {
+    try {
+      var c = JSON.parse(window.localStorage.getItem(CACHE_KEY));
+      if (c && c.v === 2 && c.u === CFG.supabaseUrl && typeof c.t === 'number' && c.d && Array.isArray(c.d.cats) && Array.isArray(c.d.stores) && Array.isArray(c.d.prods)) { return c; }
+    } catch (e) { /* sem cópia válida */ }
+    return null;
+  }
+  function cacheWrite(raw) {
+    try { window.localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 2, u: CFG.supabaseUrl, t: Date.now(), d: raw })); } catch (e) { /* sem espaço: fica só a rede */ }
+  }
+  var touched = false;
+  ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(function (ev) {
+    window.addEventListener(ev, function () { touched = true; }, { passive: true, once: true });
+  });
+  function refreshIfIdle() {
+    if (touched) { return; }
+    try {
+      var last = parseInt(window.sessionStorage.getItem('mova.refreshed') || '0', 10);
+      if (last && Date.now() - last < 120000) { return; }
+      window.sessionStorage.setItem('mova.refreshed', String(Date.now()));
+    } catch (e) { return; }
+    window.location.reload();
+  }
+  function revalidate(old) {
+    fetchRaw().then(function (r) {
+      if (!r.complete) { return; }
+      var changed = JSON.stringify(r.raw) !== JSON.stringify(old.d);
+      cacheWrite(r.raw);
+      if (changed) { refreshIfIdle(); }
+    }, function () { /* sem rede: fica a cópia */ });
+  }
+  function loadCatalog() {
+    var c = FRESH ? null : cacheRead();
+    var age = c ? Date.now() - c.t : 0;
+    if (c && age < USE_MS) {
+      try {
+        apply(c.d);
+        M.fromCache = true;
+        if (age > CHECK_AFTER_MS) { M.revalidate = function () { revalidate(c); }; }
+        return Promise.resolve();
+      } catch (e) { c = null; }
+    }
+    return fetchRaw().then(function (r) {
+      if (r.complete) { cacheWrite(r.raw); }
+      apply(r.raw);
+    }, function (e) {
+      if (c && age < MAX_MS) {
+        try { apply(c.d); M.fromCache = true; return; } catch (x) { /* cópia inutilizável */ }
+      }
+      throw e;
     });
   }
 
@@ -355,13 +449,13 @@
     var st = document.createElement('style');
     st.textContent =
       'x-dc{display:none!important}' +
-      '#mv-boot{position:fixed;inset:0;z-index:2147483000;background:#180D32;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;box-sizing:border-box;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#FFFFFF;text-align:center}' +
+      '#mv-boot{position:fixed;inset:0;z-index:2147483000;background:linear-gradient(160deg,#180D32 0%,#2A1068 60%,#4A14C4 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;box-sizing:border-box;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#FFFFFF;text-align:center}' +
       '#mv-boot img{width:146px;height:60px;display:block}' +
       '#mv-boot .bar{width:120px;height:4px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden;position:relative}' +
-      '#mv-boot .bar::after{content:"";position:absolute;top:0;bottom:0;width:40%;background:#FF8A00;border-radius:99px;animation:mvboot 1s ease-in-out infinite}' +
+      '#mv-boot .bar::after{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,#FF4D5E,#E5233D);border-radius:99px;animation:mvboot 1s ease-in-out infinite}' +
       '@keyframes mvboot{0%{left:-40%}100%{left:100%}}' +
       '#mv-boot p{margin:0;max-width:300px;font-size:14.5px;line-height:1.45;font-weight:600;color:rgba(255,255,255,.88)}' +
-      '#mv-boot button{min-height:48px;padding:0 26px;border:0;border-radius:999px;background:#FF8A00;color:#180D32;font:800 14.5px inherit;font-family:inherit;cursor:pointer}';
+      '#mv-boot button{min-height:48px;padding:0 26px;border:0;border-radius:999px;background:linear-gradient(135deg,#FF4D5E,#E5233D 55%,#C3162F);color:#FFFFFF;font:800 14.5px inherit;font-family:inherit;cursor:pointer}';
     document.head.appendChild(st);
   }
   var splash = null;
@@ -371,7 +465,7 @@
       splash = document.createElement('div');
       splash.id = 'mv-boot';
       splash.setAttribute('role', 'status');
-      splash.innerHTML = '<img src="/brand/mova-logo.webp" alt="MOVA" width="146" height="60"><div class="bar" aria-hidden="true"></div>';
+      splash.innerHTML = '<img src="/brand/mova-logo-360.webp" alt="MOVA" width="146" height="60"><div class="bar" aria-hidden="true"></div>';
       document.body.appendChild(splash);
     }
     if (document.body) { put(); } else { document.addEventListener('DOMContentLoaded', put); }
@@ -383,7 +477,7 @@
       var msg = kind === 'network'
         ? 'Sem ligação ao servidor. Verifica a internet e tenta de novo.'
         : 'Não foi possível carregar a MOVA agora. Tenta de novo dentro de instantes.';
-      splash.innerHTML = '<img src="/brand/mova-logo.webp" alt="MOVA" width="146" height="60"><p>' + msg + '</p><button type="button" id="mv-retry">Tentar de novo</button>';
+      splash.innerHTML = '<img src="/brand/mova-logo-360.webp" alt="MOVA" width="146" height="60"><p>' + msg + '</p><button type="button" id="mv-retry">Tentar de novo</button>';
       var b = document.getElementById('mv-retry');
       if (b) { b.onclick = function () { window.location.reload(); }; }
     }
@@ -423,6 +517,7 @@
       if (RUNTIME) { mountRuntime(); }
       else { hideSplash(); }
       try { document.dispatchEvent(new CustomEvent('mova:ready')); } catch (e) { /* navegadores muito antigos */ }
+      if (M.revalidate) { window.setTimeout(M.revalidate, 600); } /* depois de o ecrã aparecer */
     }, function (e) {
       fail(e && e.message === 'network' ? 'network' : 'catalog');
       try { document.dispatchEvent(new CustomEvent('mova:error', { detail: e && e.message })); } catch (x) { /* nada */ }

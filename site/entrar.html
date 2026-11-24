@@ -10,52 +10,89 @@
 <link rel="icon" type="image/png" href="/brand/favicon-64.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/mova.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <style>
   *{box-sizing:border-box}
-  body{margin:0;background:#EFEBF8;font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
   button,input{font-family:inherit}
   h1,p{margin:0}
   [hidden]{display:none !important}
-  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
 
-  .shell{width:100%;max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;background:#F7F6FA;display:flex;flex-direction:column}
-  .hero{position:relative;overflow:hidden;background:#180D32;border-radius:0 0 32px 32px;padding:calc(30px + env(safe-area-inset-top,0px)) 24px 78px;color:#FFFFFF}
-  .orb{position:absolute;right:-70px;top:-90px;width:240px;height:240px;border-radius:50%;background:#5415D9;opacity:.38}
-  .logo{position:relative;display:block;width:146px;height:60px}
-  .slogan{position:relative;margin-top:12px;font-size:15px;font-weight:700;letter-spacing:-0.01em;color:rgba(255,255,255,0.86)}
+  .ent{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg)}
+  .hero{position:relative;overflow:hidden;background:var(--grad-hero);border-radius:0 0 36px 36px;padding:calc(30px + env(safe-area-inset-top,0px)) 24px 92px;color:#FFFFFF}
+  .hero::before{content:"";position:absolute;right:-90px;top:-100px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle at 40% 40%,rgba(124,85,238,.8),rgba(124,85,238,0) 68%)}
+  .hero::after{content:"";position:absolute;left:-70px;bottom:-130px;width:290px;height:290px;border-radius:50%;background:radial-gradient(circle,rgba(229,35,61,.45),rgba(229,35,61,0) 68%)}
+  .hero-in{position:relative;z-index:1;max-width:440px;margin:0 auto}
+  .logo{display:block;width:146px;height:60px}
+  .slogan{margin-top:14px;font-size:22px;line-height:1.15;font-weight:800;letter-spacing:-.035em}
+  .lead{margin-top:8px;font-size:14px;line-height:1.5;font-weight:500;color:rgba(255,255,255,.78)}
+  .perks,.art{display:none}
 
-  .panel{position:relative;margin:-46px 16px 0;background:#FFFFFF;border-radius:26px;box-shadow:0 14px 38px rgba(24,13,50,0.12);padding:18px 20px 24px}
-  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:#F1EEF6}
-  .tabs button{min-height:44px;border:0;border-radius:12px;background:transparent;color:#6B6578;font-size:14px;font-weight:800;cursor:pointer}
-  .tabs button[aria-selected="true"]{background:#5415D9;color:#FFFFFF;box-shadow:0 6px 14px rgba(84,21,217,0.28)}
+  .wrap{flex:1;display:flex;flex-direction:column}
+  .panel{position:relative;width:calc(100% - 32px);max-width:440px;margin:-56px auto 0;background:#FFFFFF;border-radius:30px;box-shadow:var(--sh-2);padding:20px 22px 26px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:18px;background:#F1EEF6}
+  .tabs button{min-height:46px;border:0;border-radius:14px;background:transparent;color:#6B6578;font-size:14.5px;font-weight:800;cursor:pointer;transition:all .22s ease}
+  .tabs button[aria-selected="true"]{background:var(--grad-red);color:#FFFFFF;box-shadow:var(--sh-red)}
 
-  h1{margin-top:22px;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-0.03em}
-  .sub{margin-top:4px;font-size:13.5px;color:#6B6578}
-  label{display:block;margin:16px 0 6px;font-size:12.5px;font-weight:700}
-  input{width:100%;height:52px;padding:0 16px;border:1px solid #ECE8F4;border-radius:16px;background:#F1EEF6;color:#211A2D;font-size:16px;font-weight:500}
-  input:focus{outline:2px solid #5415D9;outline-offset:1px;background:#FFFFFF}
+  h1{margin-top:24px;font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.035em;color:var(--ink)}
+  .sub{margin-top:6px;font-size:14px;line-height:1.5;color:var(--muted)}
+  label{display:block;margin:18px 0 7px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
+  label .opt{font-weight:500;color:#85808E}
+  input{width:100%;height:54px;padding:0 16px;border:1.5px solid #ECE8F4;border-radius:17px;background:#F7F5FB;color:var(--ink-2);font-size:16px;font-weight:500;transition:border-color .2s ease,background .2s ease,box-shadow .2s ease}
+  input:focus{outline:0;border-color:var(--brand);background:#FFFFFF;box-shadow:0 0 0 4px rgba(84,21,217,.12)}
+  .phone{display:flex;align-items:stretch;gap:0;border:1.5px solid #ECE8F4;border-radius:17px;background:#F7F5FB;overflow:hidden;transition:border-color .2s ease,background .2s ease,box-shadow .2s ease}
+  .phone:focus-within{border-color:var(--brand);background:#FFFFFF;box-shadow:0 0 0 4px rgba(84,21,217,.12)}
+  .phone .cc{flex:none;display:flex;align-items:center;padding:0 12px 0 16px;font-size:15px;font-weight:800;color:var(--ink);border-right:1.5px solid #ECE8F4}
+  .phone input{height:51px;border:0;border-radius:0;background:transparent;box-shadow:none}
+  .phone input:focus{box-shadow:none;background:transparent}
   .pw{position:relative}
-  .pw input{padding-right:92px}
-  .eye{position:absolute;right:8px;top:8px;height:36px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#5415D9;font-size:13px;font-weight:800;cursor:pointer}
-  .hint{margin-top:14px;font-size:12.5px;line-height:1.5;color:#6B6578}
-  .err{margin-top:14px;padding:11px 14px;border-radius:14px;background:#FDE8E6;color:#B3261E;font-size:13px;font-weight:600}
-  .cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:999px;background:#FF8A00;color:#180D32;font-size:15px;font-weight:800;box-shadow:0 10px 22px rgba(255,138,0,0.3);cursor:pointer}
+  .pw input{padding-right:96px}
+  .eye{position:absolute;right:8px;top:9px;height:36px;padding:0 12px;border:0;border-radius:11px;background:var(--brand-tint);color:var(--brand);font-size:12.5px;font-weight:800;cursor:pointer}
+  .hint{margin-top:14px;font-size:12.5px;line-height:1.55;color:var(--muted)}
+  .err{margin-top:14px;padding:12px 14px;border-radius:14px;background:#FDE8E6;color:#B3261E;font-size:13px;line-height:1.45;font-weight:600}
+  .cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;margin-top:20px;border:0;border-radius:999px;background:var(--grad-red);color:#FFFFFF;font-size:15.5px;font-weight:800;box-shadow:var(--sh-red);cursor:pointer;transition:transform .15s ease,filter .2s ease}
+  .cta:hover{filter:saturate(1.08) brightness(1.03)}
+  .cta:active{transform:scale(.985)}
   .cta[disabled]{opacity:.7;cursor:progress}
-  .alt{margin-top:16px;text-align:center;font-size:13.5px;color:#6B6578}
-  .link{border:0;background:none;padding:6px 4px;color:#5415D9;font-size:13.5px;font-weight:800;cursor:pointer}
+  .alt{margin-top:16px;text-align:center;font-size:13.5px;color:var(--muted)}
+  .link{border:0;background:none;padding:6px 4px;color:var(--brand);font-size:13.5px;font-weight:800;cursor:pointer}
   .foot{padding:22px 16px calc(22px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12.5px;color:#85808E}
   .fatal{margin:18px 0 0;padding:14px;border-radius:14px;background:#FDE8E6;color:#B3261E;font-size:13.5px;font-weight:600}
+  .safe{margin-top:18px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:600;color:#6B6578}
+
+  @media (min-width:900px){
+    .ent{flex-direction:row}
+    .hero{flex:1 1 52%;min-height:100vh;border-radius:0 44px 44px 0;padding:56px 56px 56px;display:flex;align-items:center}
+    .hero-in{max-width:520px;margin:0}
+    .logo{width:190px;height:78px}
+    .slogan{margin-top:30px;font-size:46px;line-height:1.04}
+    .lead{margin-top:16px;font-size:17px;max-width:440px}
+    .perks{display:flex;flex-direction:column;gap:14px;margin:34px 0 0;padding:0;list-style:none}
+    .perks li{display:flex;align-items:center;gap:14px;font-size:15px;font-weight:700}
+    .perks i{width:44px;height:44px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+    .wrap{flex:1 1 48%;justify-content:center;align-items:center;padding:32px}
+    .panel{margin:0;width:100%;max-width:460px;padding:26px 28px 30px}
+    .foot{padding-top:18px}
+  }
 </style>
 </head>
 <body>
-<div class="shell">
+<div class="ent">
   <header class="hero">
-    <span class="orb" aria-hidden="true"></span>
-    <img class="logo" src="/brand/mova-logo.webp" alt="MOVA" width="146" height="60" decoding="async">
-    <p class="slogan">Tudo perto. Tudo chega.</p>
+    <div class="hero-in">
+      <img class="logo" src="/brand/mova-logo-360.webp" alt="MOVA" width="146" height="60" decoding="async">
+      <p class="slogan">Tudo perto.<br>Tudo chega.</p>
+      <p class="lead">Entra com o teu número de telemóvel e pede o que precisas, do teu bairro para a tua porta.</p>
+      <ul class="perks" aria-hidden="true">
+        <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF8F9C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h5l-2.5-7H6M15 6h3l.5 3M11.5 10 15 17"/></svg></i>Entrega rápida no Huambo</li>
+        <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9A2FF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 5 6v5.5c0 4.200 2.900 7.300 7 9 4.100-1.700 7-4.800 7-9V6l-7-2.500Z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg></i>Pagamento confirmado pela MOVA</li>
+        <li><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7DE3AE" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.500-5.700-6.500-11A6.500 6.500 0 0 1 18.500 10c0 5.300-6.500 11-6.500 11Z"/><circle cx="12" cy="10" r="2.400"/></svg></i>Lojas perto de ti</li>
+      </ul>
+    </div>
   </header>
 
+  <div class="wrap">
   <main class="panel">
     <div class="tabs" role="tablist" aria-label="Entrar ou criar conta">
       <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login-form">Entrar</button>
@@ -63,10 +100,13 @@
     </div>
 
     <form id="login-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
-      <h1>Entra na tua conta</h1>
-      <p class="sub">Usa o Gmail com que criaste a conta.</p>
-      <label for="lg-email">Gmail</label>
-      <input id="lg-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nome@gmail.com" required>
+      <h1>Bem-vindo de volta</h1>
+      <p class="sub">Entra com o teu número de telemóvel.</p>
+      <label for="lg-phone">Número de telemóvel</label>
+      <div class="phone">
+        <span class="cc" aria-hidden="true">+244</span>
+        <input id="lg-phone" name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="923 000 000" required>
+      </div>
       <label for="lg-pass">Palavra-passe</label>
       <div class="pw">
         <input id="lg-pass" name="password" type="password" autocomplete="current-password" required>
@@ -74,22 +114,26 @@
       </div>
       <p class="err" id="lg-error" role="alert" hidden></p>
       <button class="cta" id="lg-submit" type="submit">Entrar</button>
+      <p class="safe">A sessão fica guardada neste dispositivo.</p>
       <p class="alt">Ainda não tens conta? <button type="button" class="link" data-go="signup">Criar conta</button></p>
     </form>
 
     <form id="signup-form" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
       <h1>Cria a tua conta</h1>
-      <p class="sub">É rápido: Gmail, número de telemóvel e palavra-passe.</p>
-      <label for="su-email">Gmail</label>
-      <input id="su-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nome@gmail.com" required>
+      <p class="sub">É rápido: só o teu número e uma palavra-passe.</p>
+      <label for="su-name">Nome <span class="opt">(opcional)</span></label>
+      <input id="su-name" name="name" type="text" autocomplete="name" placeholder="Como te chamas?" maxlength="80">
       <label for="su-phone">Número de telemóvel</label>
-      <input id="su-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="923 000 000" required>
+      <div class="phone">
+        <span class="cc" aria-hidden="true">+244</span>
+        <input id="su-phone" name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="923 000 000" required>
+      </div>
       <label for="su-pass">Palavra-passe</label>
       <div class="pw">
         <input id="su-pass" name="new-password" type="password" autocomplete="new-password" minlength="8" required>
         <button type="button" class="eye" data-for="su-pass" aria-pressed="false" aria-label="Mostrar a palavra-passe">Mostrar</button>
       </div>
-      <p class="hint">Mínimo de 8 caracteres. Sem confirmação por e-mail ou SMS. Guarda bem a palavra-passe: por agora não há recuperação.</p>
+      <p class="hint">Mínimo de 8 caracteres. Sem Gmail, sem SMS. Guarda bem a palavra-passe: por agora não há recuperação.</p>
       <p class="err" id="su-error" role="alert" hidden></p>
       <button class="cta" id="su-submit" type="submit">Criar conta e entrar</button>
       <p class="alt">Já tens conta? <button type="button" class="link" data-go="login">Entrar</button></p>
@@ -98,8 +142,8 @@
     <noscript><p class="fatal">Esta página precisa de JavaScript para funcionar.</p></noscript>
     <p class="fatal" id="fatal" role="alert" hidden></p>
   </main>
-
   <p class="foot">A MOVA começa no Huambo.</p>
+  </div>
 </div>
 <script src="/config.js"></script>
 <script src="/entrar.js"></script>

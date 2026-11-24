@@ -2,8 +2,13 @@
 <html lang="pt-AO">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#180D32">
 <title>MOVA — Categorias</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/mova.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-data.js"></script>
@@ -11,116 +16,162 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#EFEBF8;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-.sc-host[data-sc-name="Photo"]{display:block;width:100%;height:100%}
-button,input{font-family:inherit}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
-input::placeholder{color:#756F82;opacity:1}
-.mv-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 20px 12px}
-.mv-chips::-webkit-scrollbar{display:none}
-.mv-lift{transition:transform .2s ease,box-shadow .2s ease}
-.mv-lift:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(24,13,50,.12)}
 @keyframes mvin{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:translateY(0)}}
 </style>
 </helmet>
-<div style="width:100%;max-width:480px;margin:0 auto;min-height:100vh;background:#F7F6FA;display:flex;flex-direction:column;position:relative">
+<div class="mv-page">
+
+  <header class="mv-hero">
+    <div class="mv-hero-in slim">
+      <div class="sub-top">
+        <sc-if value="{{showBack}}" hint-placeholder-val="{{ false }}">
+          <button type="button" class="back-btn" onClick="{{backToGrid}}" aria-label="Voltar às categorias"><dc-import name="Icon" glyph="back" size="22" color="#FFFFFF" hint-size="22px,22px"></dc-import></button>
+        </sc-if>
+        <div style="min-width:0">
+          <h1>{{title}}</h1>
+          <p>{{subtitle}}</p>
+        </div>
+      </div>
+      <form class="hero-search" role="search" onSubmit="{{noSubmit}}" style="margin-top:18px">
+        <dc-import name="Icon" glyph="search" size="21" color="#5415D9" hint-size="21px,21px"></dc-import>
+        <label for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pesquisar lojas e produtos</label>
+        <input id="q" name="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Pesquisar lojas e produtos" onInput="{{onQuery}}">
+        <button type="submit" class="go" aria-label="Pesquisar"><dc-import name="Icon" glyph="search" size="18" color="#FFFFFF" sw="2.2" hint-size="18px,18px"></dc-import></button>
+      </form>
+      <sc-if value="{{isList}}" hint-placeholder-val="{{ false }}">
+        <nav aria-label="Filtrar categoria">
+          <div class="chips">
+            <sc-for list="{{chips}}" as="c" hint-placeholder-count="5">
+              <button type="button" class="{{c.cls}}" onClick="{{c.open}}" aria-pressed="{{c.on}}">{{c.label}}</button>
+            </sc-for>
+          </div>
+        </nav>
+      </sc-if>
+    </div>
+  </header>
+
+  <div class="mv-shell">
 
   <sc-if value="{{isGrid}}" hint-placeholder-val="{{ true }}">
-    <header style="padding:22px 20px 6px">
-      <h1 style="margin:0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-0.035em">Categorias</h1>
-      <p style="margin:8px 0 0;font-size:14px;line-height:1.5;font-weight:500;color:#6B6578">Tudo perto. Escolhe por onde começar.</p>
-      <label style="margin-top:18px;display:flex;align-items:center;gap:12px;height:52px;padding:0 18px;box-sizing:border-box;background:#FFFFFF;border-radius:18px;box-shadow:0 6px 20px rgba(24,13,50,0.07)">
-        <dc-import name="Icon" glyph="search" size="20" color="#5415D9" hint-size="20px,20px"></dc-import>
-        <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pesquisar categorias</span>
-        <input type="search" placeholder="O que procuras hoje?" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:15px;font-weight:500;color:#211A2D">
-      </label>
-    </header>
-    <main style="flex:1;padding:18px 20px 28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-content:start">
-      <sc-for list="{{tiles}}" as="c" hint-placeholder-count="6">
-        <button type="button" onClick="{{c.open}}" class="mv-lift" style="position:relative;min-height:132px;border:0;padding:16px;box-sizing:border-box;border-radius:24px;background:#FFFFFF;box-shadow:0 6px 24px rgba(24,13,50,0.07);cursor:pointer;text-align:left;display:flex;flex-direction:column;justify-content:space-between;color:#211A2D">
-          <span style="width:52px;height:52px;border-radius:17px;background:#EFE8FD;display:flex;align-items:center;justify-content:center">
-            <dc-import name="Icon" glyph="{{c.glyph}}" size="26" color="#5415D9" hint-size="26px,26px"></dc-import>
-          </span>
-          <span>
-            <span style="display:block;font-size:15.5px;line-height:1.2;font-weight:800;letter-spacing:-0.02em">{{c.label}}</span>
-            <span style="display:block;margin-top:3px;font-size:12px;font-weight:500;color:#6B6578">{{c.countText}}</span>
-          </span>
-        </button>
-      </sc-for>
+    <main style="flex:1;padding:26px 0 36px;animation:mvin .3s ease">
+      <div class="cat-grid">
+        <sc-for list="{{tiles}}" as="c" hint-placeholder-count="6">
+          <button type="button" onClick="{{c.open}}" class="cat-card mv-lift" style="background:{{c.tileBg}};box-shadow:0 18px 30px -14px {{c.tileGlow}}">
+            <span class="ic"><dc-import name="Icon" glyph="{{c.glyph}}" size="28" color="#FFFFFF" duo="1" fo="0.3" hint-size="28px,28px"></dc-import></span>
+            <span class="tx">
+              <span class="nm">{{c.label}}</span>
+              <span class="ct">{{c.countText}}</span>
+            </span>
+          </button>
+        </sc-for>
+      </div>
+    </main>
+  </sc-if>
+
+  <sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
+    <main style="flex:1;padding:24px 0 36px;display:flex;flex-direction:column;gap:26px;animation:mvin .3s ease">
+      <sc-if value="{{hasFoundStores}}" hint-placeholder-val="{{ true }}">
+        <section aria-label="Lojas encontradas">
+          <h2 class="res-h">Lojas · {{foundStoresCount}}</h2>
+          <div class="mv-grid-2">
+            <sc-for list="{{foundStores}}" as="s" hint-placeholder-count="2">
+              <a class="mv-lift" href="{{s.href}}" style="display:flex;align-items:center;gap:14px;padding:12px;background:#FFFFFF;border-radius:22px;box-shadow:var(--sh-1)">
+                <div style="width:76px;height:76px;flex:none;border-radius:18px;overflow:hidden"><dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="76px,76px"></dc-import></div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:15.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#180D32">{{s.name}}</div>
+                  <div style="margin-top:2px;font-size:12.5px;font-weight:500;color:#6B6578">{{s.kind}}</div>
+                  <div style="margin-top:8px;font-size:12px;font-weight:700;color:#5415D9">{{s.eta}} · {{s.feeText}}</div>
+                </div>
+                <dc-import name="Icon" glyph="chevr" size="18" color="#B3AEC0" hint-size="18px,18px"></dc-import>
+              </a>
+            </sc-for>
+          </div>
+        </section>
+      </sc-if>
+      <sc-if value="{{hasFoundProducts}}" hint-placeholder-val="{{ true }}">
+        <section aria-label="Produtos encontrados">
+          <h2 class="res-h">Produtos · {{foundProductsCount}}</h2>
+          <div class="mv-grid-prod">
+            <sc-for list="{{foundProducts}}" as="it" hint-placeholder-count="4">
+              <dc-import name="ProductCard" item="{{it}}" hint-size="100%,250px"></dc-import>
+            </sc-for>
+          </div>
+        </section>
+      </sc-if>
+      <sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}">
+        <div class="empty">
+          <div class="art" aria-hidden="true">
+            <span style="position:absolute;inset:0;border-radius:50%;background:#EFE8FD"></span>
+            <span style="position:absolute;inset:20px;border-radius:50%;background:#FFFFFF;box-shadow:0 12px 28px rgba(84,21,217,0.16)"></span>
+            <span style="position:relative;display:flex"><dc-import name="Icon" glyph="search" size="44" color="#5415D9" duo="1" hint-size="44px,44px"></dc-import></span>
+            <span style="position:absolute;right:12px;top:12px;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#FF4D5E,#E5233D)"></span>
+          </div>
+          <h2>Nada encontrado para “{{q}}”</h2>
+          <p>Experimenta outra palavra ou explora as categorias para ver o que há perto de ti.</p>
+        </div>
+      </sc-if>
     </main>
   </sc-if>
 
   <sc-if value="{{isList}}" hint-placeholder-val="{{ false }}">
-    <header style="display:flex;align-items:center;gap:14px;padding:18px 20px 12px">
-      <button type="button" onClick="{{backToGrid}}" aria-label="Voltar às categorias" style="width:44px;height:44px;border:0;padding:0;cursor:pointer;border-radius:15px;background:#FFFFFF;box-shadow:0 4px 14px rgba(24,13,50,0.08);display:flex;align-items:center;justify-content:center">
-        <dc-import name="Icon" glyph="back" size="22" color="#180D32" hint-size="22px,22px"></dc-import>
-      </button>
-      <div>
-        <h1 style="margin:0;font-size:22px;line-height:1.15;font-weight:800;letter-spacing:-0.03em">{{selLabel}}</h1>
-        <div style="margin-top:3px;font-size:12.5px;font-weight:500;color:#6B6578">{{selCount}} · {{city}}</div>
-      </div>
-    </header>
-    <nav aria-label="Filtrar categoria">
-      <div class="mv-chips">
-        <sc-for list="{{chips}}" as="c" hint-placeholder-count="5">
-          <button type="button" onClick="{{c.open}}" aria-pressed="{{c.on}}" style="flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:0;cursor:pointer;font-size:13.5px;font-weight:700;background:{{c.bg}};color:{{c.fg}};box-shadow:{{c.shadow}};transition:all .25s ease">{{c.label}}</button>
-        </sc-for>
-      </div>
-    </nav>
-
     <sc-if value="{{hasStores}}" hint-placeholder-val="{{ true }}">
-      <main style="flex:1;padding:6px 20px 28px;display:flex;flex-direction:column;gap:14px;animation:mvin .3s ease">
-        <sc-for list="{{stores}}" as="s" hint-placeholder-count="3">
-          <a class="mv-lift" href="{{s.href}}" style="display:block;background:#FFFFFF;border-radius:26px;box-shadow:0 6px 24px rgba(24,13,50,0.07)">
-            <div style="position:relative;height:132px;border-radius:26px 26px 0 0">
-              <div style="position:absolute;inset:0;border-radius:26px 26px 0 0;overflow:hidden">
-                <dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="100%,132px"></dc-import>
+      <main style="flex:1;padding:24px 0 36px;animation:mvin .3s ease">
+        <div class="mv-grid-2">
+          <sc-for list="{{stores}}" as="s" hint-placeholder-count="3">
+            <a class="store-card mv-lift" href="{{s.href}}">
+              <div class="cover">
+                <div class="ph"><dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="100%,148px"></dc-import></div>
+                <sc-if value="{{s.verified}}" hint-placeholder-val="{{ true }}">
+                  <span class="badge-ver"><dc-import name="Icon" glyph="shield" size="13" color="#5415D9" duo="1" hint-size="13px,13px"></dc-import>Verificada</span>
+                </sc-if>
+                <sc-if value="{{s.free}}" hint-placeholder-val="{{ false }}">
+                  <span class="badge-free">Entrega grátis</span>
+                </sc-if>
+                <span class="logo">{{s.initials}}</span>
               </div>
-              <sc-if value="{{s.verified}}" hint-placeholder-val="{{ true }}">
-                <span style="position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:4px;background:#FFFFFF;border-radius:999px;padding:5px 10px 5px 8px;font-size:12px;line-height:1;font-weight:800;color:#180D32">
-                  <dc-import name="Icon" glyph="shield" size="13" color="#5415D9" hint-size="13px,13px"></dc-import>Verificada
-                </span>
-              </sc-if>
-              <sc-if value="{{s.free}}" hint-placeholder-val="{{ false }}">
-                <span style="position:absolute;top:12px;right:12px;background:#FF8A00;color:#180D32;border-radius:999px;padding:5px 10px;font-size:11px;line-height:1;font-weight:800">Entrega grátis</span>
-              </sc-if>
-              <span style="position:absolute;left:16px;bottom:-22px;width:48px;height:48px;border-radius:16px;background:#FFFFFF;box-shadow:0 8px 20px rgba(24,13,50,0.16);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;letter-spacing:-0.03em;color:#5415D9">{{s.initials}}</span>
-            </div>
-            <div style="padding:32px 16px 16px;display:flex;justify-content:space-between;gap:12px;align-items:flex-end">
-              <div style="min-width:0">
-                <div style="font-size:16px;line-height:1.25;font-weight:800;letter-spacing:-0.02em">{{s.name}}</div>
+              <div style="padding:34px 16px 16px">
+                <div style="font-size:16.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{s.name}}</div>
                 <div style="margin-top:3px;font-size:12.5px;font-weight:500;color:#6B6578">{{s.kind}}</div>
+                <div class="meta">
+                  <sc-if value="{{s.eta}}" hint-placeholder-val="{{ true }}"><span><dc-import name="Icon" glyph="clock" size="15" color="#5415D9" hint-size="15px,15px"></dc-import>{{s.eta}}</span></sc-if>
+                  <span class="{{s.feeClass}}"><dc-import name="Icon" glyph="bike" size="15" color="{{s.feeColor}}" hint-size="15px,15px"></dc-import>{{s.feeText}}</span>
+                </div>
               </div>
-              <div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:12px;font-weight:600">
-                <sc-if value="{{s.eta}}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="clock" size="14" color="#85808E" hint-size="14px,14px"></dc-import>{{s.eta}}</span></sc-if>
-                <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="bike" size="14" color="#85808E" hint-size="14px,14px"></dc-import>{{s.feeText}}</span>
-              </div>
-            </div>
-          </a>
-        </sc-for>
+            </a>
+          </sc-for>
+        </div>
       </main>
     </sc-if>
 
     <sc-if value="{{noStores}}" hint-placeholder-val="{{ false }}">
-      <main style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 36px 48px;animation:mvin .3s ease">
-        <div aria-hidden="true" style="position:relative;width:128px;height:128px;display:flex;align-items:center;justify-content:center">
+      <main class="empty" style="flex:1;justify-content:center;animation:mvin .3s ease">
+        <div class="art" aria-hidden="true">
           <span style="position:absolute;inset:0;border-radius:50%;background:#EFE8FD"></span>
           <span style="position:absolute;inset:20px;border-radius:50%;background:#FFFFFF;box-shadow:0 12px 28px rgba(84,21,217,0.16)"></span>
-          <span style="position:relative;display:flex"><dc-import name="Icon" glyph="{{selGlyph}}" size="44" color="#5415D9" hint-size="44px,44px"></dc-import></span>
-          <span style="position:absolute;right:12px;top:12px;width:16px;height:16px;border-radius:50%;background:#FF8A00"></span>
+          <span style="position:relative;display:flex"><dc-import name="Icon" glyph="{{selGlyph}}" size="44" color="#5415D9" duo="1" hint-size="44px,44px"></dc-import></span>
+          <span style="position:absolute;right:12px;top:12px;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#FF4D5E,#E5233D)"></span>
         </div>
-        <h2 style="margin:24px 0 0;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-0.03em">Ainda sem lojas em {{selLabel}}</h2>
-        <p style="margin:10px 0 0;font-size:14px;line-height:1.55;font-weight:500;color:#6B6578">Estamos a juntar as melhores lojas do {{city}}. Volta em breve ou explora outra categoria.</p>
-        <button type="button" onClick="{{backToGrid}}" style="margin-top:24px;min-height:52px;padding:0 26px;border:0;border-radius:999px;background:#5415D9;color:#FFFFFF;font-size:14.5px;font-weight:800;cursor:pointer;box-shadow:0 12px 26px rgba(84,21,217,0.34)">Ver categorias</button>
+        <h2>Ainda sem lojas em {{selLabel}}</h2>
+        <p>Estamos a juntar as melhores lojas do {{city}}. Volta em breve ou explora outra categoria.</p>
+        <button type="button" class="mv-btn" onClick="{{backToGrid}}" style="margin-top:24px">Ver categorias</button>
       </main>
     </sc-if>
   </sc-if>
 
-  <div style="position:sticky;bottom:0;z-index:20">
+  </div>
+
+  <div class="mv-navwrap">
+    <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="position:absolute;left:16px;right:16px;bottom:calc(100% + 12px);max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:20px;background:#180D32;color:#FFFFFF;box-shadow:0 18px 40px rgba(24,13,50,0.4);animation:mvtoast .35s ease">
+        <span style="width:34px;height:34px;flex:none;border-radius:50%;background:linear-gradient(135deg,#4BE0A5,#12A06A);display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="check" size="18" color="#FFFFFF" sw="2.4" hint-size="18px,18px"></dc-import></span>
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+          <span style="font-size:14px;font-weight:800;line-height:1.2">Adicionado ao carrinho</span>
+          <span style="font-size:12px;font-weight:500;color:rgba(255,255,255,0.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{toast}}</span>
+        </span>
+        <a href="Carrinho.dc.html" style="font-size:13px;font-weight:800;color:#FF8F9C;padding:10px 4px">Ver carrinho</a>
+      </div>
+    </sc-if>
     <dc-import name="Nav" active="categories" count="{{count}}" hint-size="100%,92px"></dc-import>
   </div>
 
@@ -130,36 +181,73 @@ input::placeholder{color:#756F82;opacity:1}
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    const want = new URLSearchParams(window.location.search).get('cat') || this.props.initial || '';
-    this.state = { sel: window.MOVA.category(want) ? want : '' };
+    const sp = new URLSearchParams(window.location.search);
+    const want = sp.get('cat') || this.props.initial || '';
+    this.state = { sel: window.MOVA.category(want) ? want : '', q: (sp.get('q') || '').trim(), added: {}, toast: '', count: window.MOVA.cartCount() };
+    this.timers = [];
+  }
+  componentDidMount() {
+    try { const el = document.getElementById('q'); if (el && this.state.q) { el.value = this.state.q; } } catch (e) { /* sem pesquisa inicial */ }
+  }
+  componentWillUnmount() { this.timers.forEach((t) => clearTimeout(t)); }
+  add(p) {
+    const M = window.MOVA;
+    if (M.needsChoice(p.id)) { window.location.href = p.href; return; }
+    if (!M.cartAdd(p.id, 1, [], '')) { return; }
+    this.setState((s) => ({ added: Object.assign({}, s.added, { [p.id]: true }), count: M.cartCount(), toast: p.name }));
+    this.timers.push(setTimeout(() => this.setState((s) => ({ added: Object.assign({}, s.added, { [p.id]: false }) })), 1500));
+    this.timers.push(setTimeout(() => this.setState({ toast: '' }), 2800));
   }
   renderVals() {
     const M = window.MOVA;
     const s = this.state;
+    const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const n = (id) => M.stores.filter((x) => x.cat === id).length;
     const word = (k) => k === 0 ? 'Em breve' : (k === 1 ? '1 loja' : k + ' lojas');
-    const open = (id) => () => this.setState({ sel: id });
+    const open = (id) => () => this.setState({ sel: id, q: '' });
     const cat = M.category(s.sel) || M.categories[0] || { label: '', glyph: 'dots' };
     const list = s.sel ? M.stores.filter((x) => x.cat === s.sel) : [];
+    const fee = (x) => Object.assign({}, x, { feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? '#14753F' : '#5415D9' });
+    const q = norm(s.q);
+    const isSearch = q.length > 0;
+    const words = q.split(/\s+/).filter(Boolean);
+    const hit = (txt) => { const t = norm(txt); return words.every((w) => t.indexOf(w) > -1); };
+    const foundStores = isSearch ? M.stores.filter((x) => hit(x.name + ' ' + x.kind + ' ' + x.desc)).map(fee) : [];
+    const foundProducts = isSearch ? M.products.filter((x) => hit(x.name + ' ' + x.desc + ' ' + ((M.store(x.store) || {}).name || ''))).slice(0, 40).map((p) => Object.assign({}, p, { added: !!s.added[p.id], add: () => this.add(p) })) : [];
+    const isList = !!s.sel && !isSearch;
+    const isGrid = !s.sel && !isSearch;
     return {
-      isGrid: !s.sel,
-      isList: !!s.sel,
+      isGrid: isGrid,
+      isList: isList,
+      isSearch: isSearch,
+      showBack: !!s.sel || isSearch,
+      title: isSearch ? 'Pesquisa' : (s.sel ? cat.label : 'Categorias'),
+      subtitle: isSearch ? ((foundStores.length + foundProducts.length) + ' resultados para “' + s.q + '”') : (s.sel ? ((list.length === 0 ? 'Em breve' : word(list.length)) + ' · ' + M.city) : 'Tudo perto. Escolhe por onde começar.'),
+      q: s.q,
       city: M.city,
-      count: M.cartCount(),
-      tiles: M.categories.map((c) => ({ label: c.label, glyph: c.glyph, countText: word(n(c.id)), open: open(c.id) })),
-      chips: M.categories.map((c) => ({
-        label: c.label, on: c.id === s.sel, open: open(c.id),
-        bg: c.id === s.sel ? '#5415D9' : '#FFFFFF',
-        fg: c.id === s.sel ? '#FFFFFF' : '#211A2D',
-        shadow: c.id === s.sel ? '0 8px 18px rgba(84,21,217,0.28)' : '0 2px 10px rgba(24,13,50,0.06)'
-      })),
-      backToGrid: () => this.setState({ sel: '' }),
+      count: s.count,
+      toast: s.toast,
+      hasToast: !!s.toast,
+      noSubmit: (e) => { if (e && e.preventDefault) { e.preventDefault(); } },
+      onQuery: (e) => { const v = e && e.target ? e.target.value : ''; this.setState({ q: String(v || '').trim() }); },
+      tiles: M.categories.map((c) => ({ label: c.label, glyph: c.glyph, tileBg: c.tileBg, tileGlow: c.tileGlow, countText: word(n(c.id)), open: open(c.id) })),
+      chips: M.categories.map((c) => ({ label: c.label, on: c.id === s.sel, cls: c.id === s.sel ? 'chip-b on' : 'chip-b', open: open(c.id) })),
+      backToGrid: () => {
+        const el = document.getElementById('q'); if (el) { el.value = ''; }
+        this.setState({ sel: '', q: '' });
+      },
       selLabel: cat.label,
       selGlyph: cat.glyph,
-      selCount: list.length === 0 ? 'Em breve' : (list.length === 1 ? '1 loja' : list.length + ' lojas'),
       hasStores: list.length > 0,
       noStores: list.length === 0,
-      stores: list.map((x) => Object.assign({}, x, { feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0 }))
+      stores: list.map(fee),
+      foundStores: foundStores,
+      hasFoundStores: foundStores.length > 0,
+      foundStoresCount: foundStores.length,
+      foundProducts: foundProducts,
+      hasFoundProducts: foundProducts.length > 0,
+      foundProductsCount: foundProducts.length,
+      noResults: isSearch && foundStores.length === 0 && foundProducts.length === 0
     };
   }
 }

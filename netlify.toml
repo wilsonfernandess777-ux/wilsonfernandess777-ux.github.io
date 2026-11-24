@@ -29,6 +29,36 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
 
+# Cache. Scripts, estilos e componentes têm o hash do conteúdo no nome (pastas /a/ e /c/, geradas por
+# scripts/build.mjs): quando mudam, o nome muda. Por isso o navegador pode guardá-los 1 ano sem voltar a
+# perguntar ao servidor. As páginas (.html) não têm regra: ficam com a predefinição do Netlify
+# (rever sempre, mas só descarrega de novo se mudou), por isso uma publicação chega logo aos clientes.
+[[headers]]
+  for = "/a/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/c/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Logótipo e ícones: raramente mudam. 1 semana e, depois, mostra o que tem enquanto confirma em segundo plano.
+[[headers]]
+  for = "/brand/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
+
+[[headers]]
+  for = "/favicon.ico"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
+
+[[headers]]
+  for = "/apple-touch-icon.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
+
 # Painel administrativo: sem enquadramento em outros sites, sem indexação e com política de
 # conteúdo restrita (só scripts do próprio site e ligações ao Supabase).
 [[headers]]

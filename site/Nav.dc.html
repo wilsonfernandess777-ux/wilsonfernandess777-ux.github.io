@@ -9,23 +9,32 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
+.mv-nav{background:#FFFFFF;border-radius:26px 26px 0 0;box-shadow:0 -10px 32px rgba(24,13,50,0.10);padding:12px 10px calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+.mv-nav a{position:relative;flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .mv-nav a:focus-visible{outline:2px solid #5415D9;outline-offset:2px;border-radius:14px}
+.mv-nav .pill{position:relative;width:56px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;transition:background .25s ease,transform .2s ease}
+.mv-nav a:active .pill{transform:scale(.94)}
+.mv-nav .on-pill{background:linear-gradient(135deg,#EFE8FD,#FFE9EC)}
+.mv-nav .bar{position:absolute;top:-12px;left:50%;margin-left:-13px;width:26px;height:4px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,#FF4D5E,#E5233D)}
+.mv-nav .badge{position:absolute;top:-6px;right:3px;min-width:19px;height:19px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#FF4D5E,#E5233D);color:#FFFFFF;font-size:11px;font-weight:800;line-height:19px;text-align:center;box-shadow:0 0 0 2px #FFFFFF,0 4px 10px rgba(229,35,61,.45)}
+@media (min-width:700px){
+  .mv-nav{max-width:540px;margin:0 auto 16px;border-radius:28px;padding-bottom:12px;box-shadow:0 20px 48px rgba(24,13,50,0.24),0 0 0 1px rgba(24,13,50,0.04)}
+  .mv-nav .bar{top:-12px}
+}
 </style>
 </helmet>
-<nav class="mv-nav" aria-label="Navegação principal" style="background:#FFFFFF;border-radius:26px 26px 0 0;box-shadow:0 -10px 32px rgba(24,13,50,0.10);padding:12px 10px 14px;display:flex;justify-content:space-between;font-family:'Plus Jakarta Sans',system-ui,sans-serif">
+<nav class="mv-nav" aria-label="Navegação principal">
   <sc-for list="{{items}}" as="it" hint-placeholder-count="5">
-    <a href="{{it.href}}" aria-current="{{it.current}}" style="position:relative;flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-decoration:none">
+    <a href="{{it.href}}" aria-current="{{it.current}}">
       <sc-if value="{{it.active}}" hint-placeholder-val="{{ false }}">
-        <span aria-hidden="true" style="position:absolute;top:-12px;left:50%;margin-left:-11px;width:22px;height:3px;border-radius:0 0 4px 4px;background:#FF8A00"></span>
+        <span aria-hidden="true" class="bar"></span>
       </sc-if>
-      <span style="position:relative;width:56px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:{{it.pill}};transition:background .25s ease">
-        <dc-import name="Icon" glyph="{{it.glyph}}" size="23" color="{{it.iconColor}}" hint-size="23px,23px"></dc-import>
+      <span class="{{it.pillClass}}">
+        <dc-import name="Icon" glyph="{{it.glyph}}" size="23" color="{{it.iconColor}}" duo="{{it.duo}}" fo="0.18" sw="{{it.sw}}" hint-size="23px,23px"></dc-import>
         <sc-if value="{{it.badge}}" hint-placeholder-val="{{ false }}">
-          <span aria-label="{{it.count}} no carrinho" style="position:absolute;top:-5px;right:5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#FF8A00;color:#180D32;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 0 0 2px #FFFFFF">{{it.count}}</span>
+          <span class="badge" aria-label="{{it.count}} no carrinho">{{it.count}}</span>
         </sc-if>
       </span>
       <span style="font-size:11px;line-height:1;font-weight:{{it.weight}};color:{{it.textColor}};letter-spacing:0.01em">{{it.label}}</span>
@@ -54,8 +63,10 @@ class Component extends DCLogic {
           href: d.href,
           active: on,
           current: on ? 'page' : undefined,
-          pill: on ? '#EFE8FD' : 'transparent',
-          iconColor: on ? '#5415D9' : '#85808E',
+          pillClass: on ? 'pill on-pill' : 'pill',
+          duo: on ? '1' : '',
+          sw: on ? '2' : '1.8',
+          iconColor: on ? '#5415D9' : '#7A7487',
           textColor: on ? '#5415D9' : '#6B6578',
           weight: on ? 800 : 600,
           badge: d.id === 'cart' && count > 0,

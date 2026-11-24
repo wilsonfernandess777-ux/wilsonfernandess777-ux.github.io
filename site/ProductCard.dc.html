@@ -9,38 +9,36 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-.sc-host[data-sc-name="Photo"]{display:block;width:100%;height:100%}
-@keyframes mvpop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
-.mv-card{transition:transform .2s ease,box-shadow .2s ease}
-.mv-card:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(24,13,50,.12)}
+.mv-card{position:relative;width:100%;box-sizing:border-box;background:#FFFFFF;border-radius:22px;box-shadow:0 1px 2px rgba(24,13,50,.04),0 8px 24px rgba(24,13,50,0.07);font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D;transition:transform .22s ease,box-shadow .22s ease}
+.mv-card:hover{transform:translateY(-3px);box-shadow:0 2px 6px rgba(24,13,50,.06),0 18px 42px rgba(24,13,50,.14)}
 .mv-card a:focus-visible,.mv-card button:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
+.mv-card .add{position:absolute;right:12px;top:102px;width:42px;height:42px;border-radius:15px;border:3px solid #FFFFFF;box-sizing:border-box;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .15s ease,background .2s ease}
+.mv-card .add:active{transform:scale(.92)}
 </style>
 </helmet>
-<article class="mv-card" style="position:relative;width:100%;box-sizing:border-box;background:#FFFFFF;border-radius:22px;box-shadow:0 6px 24px rgba(24,13,50,0.07);font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#211A2D">
-  <a href="Produto.dc.html" style="display:block;color:inherit;text-decoration:none">
+<article class="mv-card">
+  <a href="{{href}}" style="display:block;color:inherit;text-decoration:none">
     <div style="position:relative;height:132px;border-radius:22px 22px 0 0;overflow:hidden">
       <dc-import name="Photo" tone="{{p.tone}}" glyph="{{p.glyph}}" img="{{p.img}}" hint-size="100%,132px"></dc-import>
       <sc-if value="{{badge}}" hint-placeholder-val="{{ false }}">
-        <span style="position:absolute;top:10px;left:10px;background:#FF8A00;color:#180D32;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;line-height:1.2">{{badge}}</span>
+        <span style="position:absolute;top:10px;left:10px;background:linear-gradient(135deg,#FF4D5E,#E5233D);color:#FFFFFF;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;line-height:1.2;box-shadow:0 6px 14px -4px rgba(229,35,61,.55)">{{badge}}</span>
       </sc-if>
     </div>
     <div style="padding:16px 14px 14px">
       <div style="font-size:14px;line-height:1.3;font-weight:700;letter-spacing:-0.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px">{{p.name}}</div>
       <div style="margin-top:4px;font-size:12px;line-height:1.3;font-weight:500;color:#6B6578;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{storeName}}</div>
       <div style="margin-top:10px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
-        <span style="font-size:16px;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{price}}</span>
+        <span style="font-size:16px;font-weight:800;letter-spacing:-0.02em;color:#D01C34">{{price}}</span>
         <sc-if value="{{old}}" hint-placeholder-val="{{ false }}">
-          <span style="font-size:12px;font-weight:500;color:#6B6578;text-decoration:line-through">{{old}}</span>
+          <span style="font-size:12px;font-weight:500;color:#85808E;text-decoration:line-through">{{old}}</span>
         </sc-if>
       </div>
     </div>
   </a>
-  <button type="button" onClick="{{p.add}}" aria-label="Adicionar {{p.name}} ao carrinho" style="position:absolute;right:12px;top:102px;width:40px;height:40px;border-radius:14px;border:3px solid #FFFFFF;box-sizing:border-box;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:{{btnBg}};box-shadow:0 6px 14px rgba(84,21,217,0.28);animation:{{btnAnim}};transition:background .2s ease">
-    <dc-import name="Icon" glyph="{{btnGlyph}}" size="18" color="{{btnColor}}" hint-size="18px,18px"></dc-import>
+  <button type="button" class="add" onClick="{{p.add}}" aria-label="Adicionar {{p.name}} ao carrinho" style="background:{{btnBg}};box-shadow:{{btnShadow}};animation:{{btnAnim}}">
+    <dc-import name="Icon" glyph="{{btnGlyph}}" size="18" color="#FFFFFF" sw="2.2" hint-size="18px,18px"></dc-import>
   </button>
 </article>
 </x-dc>
@@ -57,9 +55,10 @@ class Component extends DCLogic {
       price: M.kz(p.price),
       old: p.old ? M.kz(p.old) : '',
       badge: p.old ? '-' + M.discount(p) + '%' : '',
-      btnBg: added ? '#FF8A00' : '#5415D9',
+      btnBg: added ? 'linear-gradient(135deg,#7C55EE,#5415D9)' : 'linear-gradient(135deg,#FF4D5E,#E5233D 60%,#C3162F)',
+      btnShadow: added ? '0 8px 16px -2px rgba(84,21,217,.45)' : '0 8px 16px -2px rgba(229,35,61,.5)',
+      href: p.href || 'Produto.dc.html?produto=' + p.id,
       btnGlyph: added ? 'check' : 'plus',
-      btnColor: added ? '#180D32' : '#FFFFFF',
       btnAnim: added ? 'mvpop .45s cubic-bezier(.2,.9,.3,1.4)' : 'none'
     };
   }

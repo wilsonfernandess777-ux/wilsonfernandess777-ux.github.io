@@ -588,7 +588,7 @@
         body = emptyCard('inbox', OF.status ? 'Nenhuma encomenda neste estado' : 'Ainda não há encomendas', OF.status ? 'Escolhe outro filtro para ver as restantes.' : 'Quando os clientes fizerem pedidos, aparecem aqui por ordem de chegada.');
       } else {
         body = '<ul class="lst">' + items.map(function (o) {
-          var c = o.customers || {}, who = c.full_name || c.email || 'Cliente';
+          var c = o.customers || {}, who = c.full_name || c.phone || c.email || 'Cliente';
           return '<li><a class="li li-link li-order" href="#encomendas/' + esc(o.id) + '"><div class="li-body"><div class="li-title">' + esc(o.code) + ' · ' + esc((o.stores && o.stores.name) || 'Loja') + '</div>' +
             '<div class="li-meta">' + esc(who) + ' · ' + esc(fmtDate(o.created_at)) + (o.couriers ? ' · Entregador: ' + esc(o.couriers.full_name) : '') + '</div>' +
             (needsReview(o.payments) ? '<div class="li-tags">' + tag('Comprovativo por rever', 'brand') + '</div>' : '') + '</div>' +
@@ -677,7 +677,7 @@
     el.innerHTML = backLink('#encomendas', 'Voltar às encomendas') +
       '<section class="card" aria-labelledby="h-o"><div class="card-head"><div><h2 class="card-title" id="h-o">Encomenda ' + esc(o.code) + '</h2><p class="card-sub">' + esc(fmtDate(o.created_at)) + '</p></div>' + orderChip(o.status) + '</div>' +
       '<div class="dgrid"><div><h3 class="sec">Cliente e entrega</h3><div class="kv"><span>Nome</span><strong>' + esc(who) + '</strong></div>' +
-      '<div class="kv"><span>Gmail</span><strong>' + esc(c.email || '—') + '</strong></div>' +
+      (c.email ? '<div class="kv"><span>Gmail (conta antiga)</span><strong>' + esc(c.email) + '</strong></div>' : '') +
       '<div class="kv"><span>Telemóvel</span><strong>' + (phone ? '<a href="' + telHref(phone) + '">' + esc(phone) + '</a>' : '—') + '</strong></div>' +
       '<div class="kv"><span>Entregar em</span><strong>' + esc(o.delivery_address || c.address || '—') + '</strong></div>' +
       (o.delivery_reference ? '<div class="kv"><span>Referência</span><strong>' + esc(o.delivery_reference) + '</strong></div>' : '') +
