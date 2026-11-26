@@ -2,7 +2,8 @@
    Categorias, Lojas, Produtos e menus, Encomendas (com confirmação de pagamentos), Entregadores,
    Página inicial (banners e secções), Pagamentos e Configurações (métodos de pagamento e webhook).
    Regras:
-   - Nada se apaga. As listas só ativam/desativam (a base de dados guarda tudo).
+   - Desativar esconde da app e guarda tudo. «Remover» apaga de vez, mas só depois de confirmar, e recusa-se quando há
+     encomendas ligadas (a loja nesse caso fica arquivada) para o histórico nunca se perder.
    - Cada pedido leva a sessão do administrador; quem manda é o RLS do Supabase, não este ecrã.
    - Imagens: reduzidas no navegador e enviadas para o bucket público "catalog" (só administradores escrevem). */
 (function () {
@@ -126,6 +127,49 @@
     });
   }
 
+  /* Biblioteca de imagens da MOVA (/media/library.json): fotos de restaurantes, lojas, perfumarias, comida… para escolher sem enviar ficheiros. */
+  var LIB = null;
+  function loadLibrary() {
+    if (LIB) { return Promise.resolve(LIB); }
+    return fetch('/media/library.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      LIB = j && Array.isArray(j.groups) ? j : { groups: [] };
+      return LIB;
+    }, function () { return { groups: [] }; });
+  }
+  function openLibrary(onPick) {
+    var prev = document.activeElement, ov = document.createElement('div');
+    ov.className = 'lib-ov';
+    ov.innerHTML = '<div class="lib" role="dialog" aria-modal="true" aria-label="Biblioteca de imagens"><div class="lib-head"><strong>Biblioteca de imagens</strong>' +
+      '<button class="alert-x" type="button" data-lib-close aria-label="Fechar">' + ic('x', 18) + '</button></div><div class="lib-tabs" role="tablist"></div><div class="lib-grid" role="list"></div>' +
+      '<p class="fhint">Fotos gratuitas do Unsplash. Escolhe uma; podes trocá-la quando quiseres.</p></div>';
+    document.body.appendChild(ov);
+    var tabs = ov.querySelector('.lib-tabs'), grid = ov.querySelector('.lib-grid'), groups = [];
+    function close() { if (ov.parentNode) { ov.parentNode.removeChild(ov); } document.removeEventListener('keydown', onKey); if (prev && prev.focus) { prev.focus(); } }
+    function onKey(e) { if (e.key === 'Escape') { close(); } }
+    function show(i) {
+      all(tabs, 'button').forEach(function (b, k) { b.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
+      grid.innerHTML = (groups[i].items || []).map(function (it, k) {
+        return '<button class="lib-item" type="button" role="listitem" data-k="' + k + '"><img src="' + esc(A.publicUrl(it.thumb || it.path)) + '" alt="" loading="lazy" decoding="async"><span>' + esc(it.label || '') + '</span></button>';
+      }).join('') || '<p class="muted">Sem imagens neste grupo.</p>';
+    }
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov || (e.target.closest && e.target.closest('[data-lib-close]'))) { close(); return; }
+      var t = e.target.closest ? e.target.closest('[data-g]') : null;
+      if (t) { show(Number(t.getAttribute('data-g'))); return; }
+      var b = e.target.closest ? e.target.closest('.lib-item') : null;
+      if (b) { var it = groups[Number(tabs.querySelector('[aria-selected=true]').getAttribute('data-g'))].items[Number(b.getAttribute('data-k'))]; close(); onPick(it); }
+    });
+    document.addEventListener('keydown', onKey);
+    grid.innerHTML = '<p class="muted" role="status">A carregar…</p>';
+    loadLibrary().then(function (lib) {
+      groups = lib.groups.filter(function (g) { return g.items && g.items.length; });
+      if (!groups.length) { grid.innerHTML = '<p class="muted">A biblioteca ainda está vazia.</p>'; return; }
+      tabs.innerHTML = groups.map(function (g, i) { return '<button type="button" role="tab" data-g="' + i + '" aria-selected="false">' + esc(g.label) + '</button>'; }).join('');
+      show(0);
+      var first = ov.querySelector('.lib-item') || ov.querySelector('[data-lib-close]'); if (first) { first.focus(); }
+    });
+  }
+
   /* ---------------------------------------------------------------- formulários */
   function optionsHtml(f, v) {
     var out = f.blank !== undefined ? '<option value="">' + esc(f.blank) + '</option>' : '', i, o, seen = false;
@@ -149,7 +193,8 @@
         '<div class="imgf-row"><span class="imgf-prev" id="' + id + '-prev">' + thumb(st.path, f.tone, true) + '</span><div class="imgf-ctl">' +
         '<input class="file-in" type="file" id="' + id + '" accept="image/jpeg,image/png,image/webp" aria-labelledby="' + id + '-l">' +
         '<div class="file-row"><label class="mini" for="' + id + '">' + ic('plus', 16) + 'Escolher imagem</label><span class="file-name" id="' + id + '-name">' + (st.path ? 'Imagem atual' : 'Nenhuma imagem escolhida') + '</span></div>' +
-        '<button type="button" class="mini" data-img-clear="' + f.key + '"' + (st.path ? '' : ' hidden') + '>Remover imagem</button>' +
+        '<div class="imgf-btns"><button type="button" class="mini" data-img-lib="' + f.key + '" hidden>' + ic('image', 16) + 'Escolher da biblioteca</button>' +
+        '<button type="button" class="mini" data-img-clear="' + f.key + '"' + (st.path ? '' : ' hidden') + '>Remover imagem</button></div>' +
         '<p class="fhint">JPG, PNG ou WebP. É reduzida automaticamente antes de enviar.</p></div></div></div>';
     }
     lab = '<label class="gate-label" for="' + id + '">' + esc(f.label) + req + '</label>';
@@ -211,7 +256,19 @@
       var d = cfg.renderItem(it), t = cfg.toggle, on = it[t.key];
       return '<li class="li"><div class="li-thumb">' + d.thumb + '</div><div class="li-body"><div class="li-title">' + esc(d.title) + '</div><div class="li-meta">' + d.meta + '</div>' +
         '<div class="li-tags">' + d.tags + '</div></div><div class="li-act"><a class="mini" href="#' + cfg.route + '/' + it.id + '">' + ic('edit', 16) + 'Editar</a>' +
-        '<button class="mini" type="button" data-toggle="' + it.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(on ? t.on : t.off) + '</button></div></li>';
+        '<button class="mini" type="button" data-toggle="' + it.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(on ? t.on : t.off) + '</button>' +
+        ((cfg.removable || cfg.remove) ? '<button class="mini mini-danger" type="button" data-remove="' + it.id + '">' + ic('trash', 16) + 'Remover</button>' : '') + '</div></li>';
+    }
+
+    /* Remover de vez. Com registos ligados (encomendas…) a base de dados recusa e o ecrã explica; a loja fica arquivada. */
+    function removeItem(it) {
+      if (cfg.remove) { return cfg.remove(it); }
+      return api('DELETE', '/rest/v1/' + cfg.table + '?id=eq.' + encodeURIComponent(it.id), { prefer: 'return=representation' }).then(function (r) {
+        if (r.ok && r.data && r.data.length) { return { ok: true, msg: 'Removido.' }; }
+        if (r.ok) { return { ok: false, error: 'Não foi possível remover (sem permissão ou já não existe).' }; }
+        if (r.data && r.data.code === '23503') { return { ok: false, error: 'Não pode ser removido porque está ligado a encomendas ou a outros registos. Usa «' + cfg.toggle.on + '» para o esconder da app.' }; }
+        return { ok: false, error: r.error || 'Não foi possível remover. Tenta de novo.' };
+      });
     }
 
     function drawList(el, items) {
@@ -234,6 +291,31 @@
       el.querySelector('#mq').oninput = function () { S.q = this.value; paint(); };
       if (cfg.bindToolbar) { cfg.bindToolbar(el, S, function () { listView(el); }); }
       el.querySelector('#lst').onclick = function (e) {
+        var rm = e.target.closest ? e.target.closest('[data-remove],[data-remove-yes],[data-remove-no]') : null;
+        if (rm) {
+          var li = rm.closest('li'), act = li.querySelector('.li-act'), rid = rm.getAttribute('data-remove') || rm.getAttribute('data-remove-yes') || rm.getAttribute('data-remove-no');
+          var rit = items.filter(function (x) { return x.id === rid; })[0];
+          if (!rit) { return; }
+          if (rm.hasAttribute('data-remove')) {
+            li.setAttribute('data-act-html', act.innerHTML);
+            act.innerHTML = '<span class="rm-ask">Remover «' + esc(cfg.renderItem(rit).title) + '» para sempre?</span><button class="mini mini-danger" type="button" data-remove-yes="' + rid + '">Sim, remover</button><button class="mini" type="button" data-remove-no="' + rid + '">Não</button>';
+            act.querySelector('[data-remove-no]').focus();
+          } else if (rm.hasAttribute('data-remove-no')) {
+            act.innerHTML = li.getAttribute('data-act-html') || ''; li.removeAttribute('data-act-html');
+          } else {
+            act.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+            removeItem(rit).then(function (res) {
+              if (!alive(el)) { return; }
+              if (!res.ok) { act.innerHTML = li.getAttribute('data-act-html') || ''; toast(res.error); return; }
+              if (res.archived) { rit[cfg.toggle.key] = false; } else { items.splice(items.indexOf(rit), 1); }
+              toast(res.msg || 'Removido.');
+              var pos0 = window.pageYOffset;
+              if (!items.length) { drawList(el, items); } else { paint(); }
+              window.scrollTo(0, pos0);
+            });
+          }
+          return;
+        }
         var b = e.target.closest ? e.target.closest('[data-toggle]') : null;
         if (!b || b.disabled) { return; }
         var id = b.getAttribute('data-toggle'), it = items.filter(function (x) { return x.id === id; })[0], body = {};
@@ -311,8 +393,27 @@
         wrap.querySelector('.imgf-prev').innerHTML = thumb(null, fdef.tone, true);
         b.hidden = true;
       });
+      form.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-img-lib]') : null;
+        if (!b) { return; }
+        var key = b.getAttribute('data-img-lib'), fdef = fields.filter(function (x) { return x.key === key; })[0], wrap = form.querySelector('[data-img="' + key + '"]');
+        openLibrary(function (it) {
+          if (!alive(el)) { return; }
+          if (imgs[key].url) { URL.revokeObjectURL(imgs[key].url); imgs[key].url = null; }
+          imgs[key].blob = null; imgs[key].cleared = false; imgs[key].path = it.path;
+          wrap.querySelector('input[type=file]').value = '';
+          wrap.querySelector('.imgf-prev').innerHTML = thumb(it.path, fdef.tone, true);
+          wrap.querySelector('.file-name').textContent = 'Da biblioteca: ' + (it.label || 'imagem');
+          wrap.querySelector('[data-img-clear]').hidden = false;
+          errBox.hidden = true;
+        });
+      });
       form.addEventListener('input', function (e) { if (e.target && e.target.removeAttribute) { e.target.removeAttribute('aria-invalid'); } });
       form.addEventListener('change', function (e) { if (e.target && e.target.removeAttribute) { e.target.removeAttribute('aria-invalid'); } });
+      /* O botão da biblioteca só aparece quando a biblioteca tem imagens. */
+      loadLibrary().then(function (lib) {
+        if (alive(el) && lib.groups.some(function (g) { return g.items && g.items.length; })) { all(form, '[data-img-lib]').forEach(function (b) { b.hidden = false; }); }
+      });
       if (cfg.afterRender) { cfg.afterRender(form, data, item); }
 
       form.onsubmit = function (e) {
@@ -371,7 +472,7 @@
 
   /* ---------------------------------------------------------------- Categorias */
   A.register('categorias', makeModule({
-    route: 'categorias', table: 'categories', title: 'Categorias', sub: 'Agrupam as lojas no marketplace (restaurantes, farmácias…).', singular: 'categoria',
+    route: 'categorias', removable: true, table: 'categories', title: 'Categorias', sub: 'Agrupam as lojas no marketplace (restaurantes, farmácias…).', singular: 'categoria',
     newLabel: 'Adicionar categoria', createdMsg: 'Categoria adicionada.', slug: true, imageFolder: 'categories',
     listPath: function () { return '/rest/v1/categories?select=*&order=sort_order.asc,name.asc'; },
     search: function (c) { return c.name + ' ' + c.slug; },
@@ -399,7 +500,14 @@
 
   /* ---------------------------------------------------------------- Lojas */
   A.register('lojas', makeModule({
-    route: 'lojas', table: 'stores', title: 'Lojas', sub: 'Lojas e restaurantes que vendem na MOVA.', singular: 'loja', formSub: 'Os campos com * são obrigatórios.',
+    route: 'lojas', table: 'stores',
+    remove: function (it) {
+      return api('POST', '/rest/v1/rpc/admin_remove_store', { body: { p_id: it.id } }).then(function (r) {
+        if (!r.ok) { return { ok: false, error: r.error || 'Não foi possível remover a loja.' }; }
+        if (r.data && r.data.action === 'archived') { return { ok: true, archived: true, msg: 'Esta loja tem ' + r.data.orders + ' encomenda(s), por isso foi arquivada: já não aparece na app e o histórico ficou guardado.' }; }
+        return { ok: true, msg: 'Loja removida, com os seus menus e produtos.' };
+      });
+    }, title: 'Lojas', sub: 'Lojas e restaurantes que vendem na MOVA.', singular: 'loja', formSub: 'Os campos com * são obrigatórios.',
     newLabel: 'Adicionar loja', createdMsg: 'Loja adicionada.', slug: true, imageFolder: 'stores',
     listPath: function () { return '/rest/v1/stores?select=*,categories(name)&order=created_at.desc&limit=500'; },
     search: function (s) { return s.name + ' ' + (s.kind || '') + ' ' + ((s.categories && s.categories.name) || '') + ' ' + (s.address || ''); },
@@ -446,7 +554,7 @@
   /* ---------------------------------------------------------------- Produtos e menus */
   var PS = { store: '' }; /* loja escolhida no filtro da lista */
   A.register('produtos-e-menus', makeModule({
-    route: 'produtos-e-menus', table: 'products', title: 'Produtos e menus', sub: 'Produtos de cada loja, organizados por secções do menu.', singular: 'produto', formSub: 'Os campos com * são obrigatórios.',
+    route: 'produtos-e-menus', removable: true, table: 'products', title: 'Produtos e menus', sub: 'Produtos de cada loja, organizados por secções do menu.', singular: 'produto', formSub: 'Os campos com * são obrigatórios.',
     newLabel: 'Adicionar produto', createdMsg: 'Produto adicionado.', imageFolder: 'products',
     hasFilter: function () { return !!PS.store; },
     listPrepare: function () {
@@ -533,7 +641,7 @@
 
   /* ---------------------------------------------------------------- Entregadores */
   A.register('entregadores', makeModule({
-    route: 'entregadores', table: 'couriers', title: 'Entregadores', sub: 'Quem faz as entregas da MOVA.', singular: 'entregador', formSub: 'Os campos com * são obrigatórios.',
+    route: 'entregadores', removable: true, table: 'couriers', title: 'Entregadores', sub: 'Quem faz as entregas da MOVA.', singular: 'entregador', formSub: 'Os campos com * são obrigatórios.',
     newLabel: 'Cadastrar entregador', createdMsg: 'Entregador cadastrado.',
     listPath: function () { return '/rest/v1/couriers?select=*&order=created_at.desc&limit=500'; },
     search: function (c) { return c.full_name + ' ' + (c.phone || '') + ' ' + (c.vehicle || ''); },
@@ -673,8 +781,10 @@
       '<div class="o-actions"><button class="btn btn-sm btn-danger" type="button" id="o-cancel-yes">Sim, cancelar</button><button class="btn btn-sm btn-ghost" type="button" id="o-cancel-no">Não</button></div></div>';
 
     var who = o.contact_name || c.full_name || '—', phone = o.contact_phone || c.phone;
+    var recvHtml = o.received_answer === 'yes' ? '<div class="banner-ok" role="status">' + ic('check', 20) + '<span><strong>O cliente confirmou que recebeu a encomenda.</strong>' + (o.received_at ? ' ' + esc(fmtDate(o.received_at)) : '') + '</span></div>' :
+      (o.received_answer === 'no' ? '<div class="banner-warn" role="alert">' + ic('alert', 20) + '<span><strong>O cliente diz que NÃO recebeu esta encomenda.</strong> ' + (o.received_at ? esc(fmtDate(o.received_at)) + '. ' : '') + (phone ? 'Liga-lhe: <a href="' + telHref(phone) + '">' + esc(phone) + '</a>.' : '') + '</span></div>' : '');
     var hasGeo = o.delivery_lat != null && o.delivery_lng != null;
-    el.innerHTML = backLink('#encomendas', 'Voltar às encomendas') +
+    el.innerHTML = backLink('#encomendas', 'Voltar às encomendas') + recvHtml +
       '<section class="card" aria-labelledby="h-o"><div class="card-head"><div><h2 class="card-title" id="h-o">Encomenda ' + esc(o.code) + '</h2><p class="card-sub">' + esc(fmtDate(o.created_at)) + '</p></div>' + orderChip(o.status) + '</div>' +
       '<div class="dgrid"><div><h3 class="sec">Cliente e entrega</h3><div class="kv"><span>Nome</span><strong>' + esc(who) + '</strong></div>' +
       (c.email ? '<div class="kv"><span>Gmail (conta antiga)</span><strong>' + esc(c.email) + '</strong></div>' : '') +
@@ -940,7 +1050,8 @@
         '<div class="li-act"><button class="mini" type="button" data-bup aria-label="Subir ' + esc(b.title) + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
         '<button class="mini" type="button" data-bdown aria-label="Descer ' + esc(b.title) + '"' + (i === n - 1 ? ' disabled' : '') + '>▼</button>' +
         '<a class="mini" href="#pagina-inicial/' + esc(b.id) + '">' + ic('edit', 16) + 'Editar</a>' +
-        '<button class="mini" type="button" data-btoggle aria-pressed="' + (b.is_active ? 'true' : 'false') + '">' + (b.is_active ? 'Desativar' : 'Ativar') + '</button></div></li>';
+        '<button class="mini" type="button" data-btoggle aria-pressed="' + (b.is_active ? 'true' : 'false') + '">' + (b.is_active ? 'Desativar' : 'Ativar') + '</button>' +
+        '<button class="mini mini-danger" type="button" data-bremove>' + ic('trash', 16) + 'Remover</button></div></li>';
     }
     function paintSections() {
       el.querySelector('#hs-list').innerHTML = rest.map(function (s, i) { return sectionRow(s, i, rest.length); }).join('');
@@ -975,7 +1086,15 @@
       var b = e.target.closest ? e.target.closest('button') : null, li = e.target.closest ? e.target.closest('li[data-id]') : null;
       if (!b || !li || b.disabled) { return; }
       var id = li.getAttribute('data-id'), idx = banners.map(function (x) { return x.id; }).indexOf(id), it = banners[idx];
-      if (b.hasAttribute('data-btoggle')) {
+      if (b.hasAttribute('data-bremove')) {
+        if (!b.hasAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = 'Confirmar remoção'; window.setTimeout(function () { if (b.parentNode) { b.removeAttribute('data-sure'); b.innerHTML = ic('trash', 16) + 'Remover'; } }, 5000); return; }
+        b.disabled = true;
+        api('DELETE', '/rest/v1/promotions?id=eq.' + encodeURIComponent(id), { prefer: 'return=representation' }).then(function (r) {
+          if (!alive(el)) { return; }
+          if (!r.ok || !r.data || !r.data.length) { b.disabled = false; toast(r.error || 'Não foi possível remover o banner.'); return; }
+          banners.splice(idx, 1); toast('Banner removido.'); paintBanners();
+        });
+      } else if (b.hasAttribute('data-btoggle')) {
         b.disabled = true;
         api('PATCH', '/rest/v1/promotions?id=eq.' + encodeURIComponent(id), { body: { is_active: !it.is_active }, prefer: 'return=representation' }).then(function (r) {
           if (!alive(el)) { return; }
@@ -1044,7 +1163,7 @@
   A.register('pagina-inicial', { mount: function (el, sub) { if (sub) { bannerForm.mount(el, sub); } else { homeView(el); } } });
 
   /* ---------------------------------------------------------------- Configurações (métodos de pagamento e webhook) */
-  var KINDS = [['transfer', 'Transferência bancária'], ['mobile', 'Pagamento móvel (Multicaixa Express…)'], ['cash', 'Dinheiro na entrega']];
+  var KINDS = [['transfer', 'Transferência bancária'], ['mobile', 'Pagamento móvel (Multicaixa Express…)'], ['reference', 'Pagamento por referência (entidade + referência)'], ['cash', 'Dinheiro na entrega']];
   var KIND_NAME = { transfer: 'Transferência bancária', mobile: 'Pagamento móvel', cash: 'Dinheiro na entrega' };
 
   var methodForm = makeModule({
@@ -1063,6 +1182,7 @@
         { key: 'account_holder', label: 'Titular da conta', type: 'text', max: 100, placeholder: 'Nome que aparece na conta' },
         { key: 'account_details', label: 'Dados para pagar', type: 'textarea', max: 300, full: true, hint: 'IBAN, número de conta ou número do Multicaixa Express. Obrigatório para ativar transferência ou pagamento móvel.' },
         { key: 'instructions', label: 'Instruções para o cliente', type: 'textarea', max: 500, full: true, hint: 'Ex.: Faz a transferência e envia o comprovativo.' },
+        { key: 'logo_url', label: 'Logótipo na escolha do cliente', type: 'select', blank: 'Sem logótipo', options: [['/art/pay-express.webp', 'Multicaixa Express'], ['/art/pay-multicaixa.webp', 'Multicaixa (referência)']] },
         { key: 'sort_order', label: 'Ordem na lista', type: 'whole', hint: 'Números menores aparecem primeiro.' },
         { key: 'is_active', label: 'Método ativo (os clientes podem escolher)', type: 'check' }
       ];

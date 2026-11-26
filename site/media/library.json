@@ -1,0 +1,4 @@
+{
+  "_nota": "Biblioteca de imagens para o painel. Cada grupo tem itens { path, label, thumb }. path começa por / (ficheiro do site) ou https://. Vazia até haver fotos.",
+  "groups": []
+}

@@ -118,14 +118,14 @@
     { id: 'produtos-e-menus', label: 'Produtos e menus', icon: 'box', text: 'Gestão de produtos e menus das lojas.' },
     { id: 'encomendas', label: 'Encomendas', icon: 'receipt', text: 'Acompanhamento das encomendas.' },
     { id: 'pagamentos', label: 'Pagamentos', icon: 'wallet', text: 'Controlo de pagamentos.' },
-    { id: 'clientes', label: 'Clientes', icon: 'users', text: 'Consulta de clientes.' },
+    { id: 'clientes', label: 'Clientes', icon: 'users', text: 'Clientes, melhores clientes, editar, bloquear e remover.' },
     { id: 'entregadores', label: 'Entregadores', icon: 'bike', text: 'Gestão de entregadores.' },
     { id: 'promocoes', label: 'Promoções', icon: 'percent', text: 'Gestão de descontos e campanhas.' },
     { id: 'relatorios', label: 'Relatórios', icon: 'chart', text: 'Estatísticas e relatórios.' },
     { id: 'configuracoes', label: 'Configurações', icon: 'sliders', text: 'Pagamentos, webhook e outras configurações.' }
   ];
 
-  var REAL = { orders: 0, pending: 0, stores: 0, customers: 0, revenue: 0, paid: 0, couriers: 0, recent: [], activity: [], week: [0, 0, 0, 0, 0, 0, 0], avgTime: '' };
+  var REAL = { orders: 0, pending: 0, stores: 0, customers: 0, revenue: 0, paid: 0, couriers: 0, recent: [], top: [], activity: [], week: [0, 0, 0, 0, 0, 0, 0], avgTime: '' };
   var DEMO = {
     orders: 128, pending: 9, stores: 14, customers: 342, revenue: 1184500, paid: 128, couriers: 11, avgTime: '34 min',
     week: [12, 18, 15, 22, 19, 27, 15],
@@ -225,7 +225,13 @@
       }, function () { return { ok: false, error: 'Sem ligação ao servidor. Verifica a internet e tenta de novo.' }; });
     });
   }
-  function publicUrl(path) { return path ? CFG.supabaseUrl + '/storage/v1/object/public/catalog/' + path : ''; }
+  /* Caminho do bucket "catalog", ou imagem da biblioteca da MOVA (/media/…), ou endereço https completo. */
+  function publicUrl(path) {
+    if (!path) { return ''; }
+    if (/^https:\/\//i.test(path) || path.charAt(0) === '/') { return path; }
+    return CFG.supabaseUrl + '/storage/v1/object/public/catalog/' + path;
+  }
+  function avatarUrl(path) { return path ? CFG.supabaseUrl + '/storage/v1/object/public/avatars/' + path : ''; }
 
   /* Ficheiros do bucket privado (comprovativos): endereço assinado, válido 5 minutos. */
   function signedUrl(bucket, path) {
@@ -236,8 +242,10 @@
     });
   }
 
-  /* Sino: notificações do administrador (encomenda nova, comprovativo recebido…). Atualiza de minuto a minuto. */
-  var Bell = { items: [], timer: null, busy: false };
+  /* Sino: notificações do administrador (encomenda nova, comprovativo recebido…). Atualiza de 15 em 15 segundos.
+     Cada notificação nova aparece também num aviso em baixo, com som; tocar nela abre a encomenda. */
+  var Bell = { items: [], timer: null, busy: false, seen: null };
+  var KIND_ICON = { new_order: 'receipt', proof: 'image', payment_ok: 'wallet', delivered: 'check', on_the_way: 'bike', preparing: 'clock' };
   function bellUser() { var s = Auth.load(); return s && s.user && s.user.id; }
   function bellRender() {
     var unread = Bell.items.filter(function (n) { return !n.is_read; }).length, dot = $('bell-dot'), body = $('bell-body');
@@ -249,18 +257,92 @@
       return;
     }
     body.innerHTML = '<ul class="pop-list">' + Bell.items.map(function (n) {
-      var inner = '<span class="pop-item-t">' + (n.is_read ? '' : '<i class="pop-unread" aria-label="Por ler"></i>') + esc(n.title) + '</span>' +
-        (n.body ? '<span class="pop-item-b">' + esc(n.body) + '</span>' : '') + '<span class="pop-item-w">' + esc(whenText(n.created_at)) + '</span>';
-      return '<li>' + (n.order_id ? '<a class="pop-item" href="#encomendas/' + esc(n.order_id) + '" data-n="' + esc(n.id) + '">' + inner + '</a>' : '<div class="pop-item" data-n="' + esc(n.id) + '">' + inner + '</div>') + '</li>';
+      var inner = '<span class="pop-item-ico">' + ic(KIND_ICON[n.kind] || 'bell', 18) + '</span><span class="pop-item-txt"><span class="pop-item-t">' + (n.is_read ? '' : '<i class="pop-unread" aria-label="Por ler"></i>') + esc(n.title) + '</span>' +
+        (n.body ? '<span class="pop-item-b">' + esc(n.body) + '</span>' : '') + '<span class="pop-item-w">' + esc(whenText(n.created_at)) + (n.order_id ? ' · Abrir encomenda' : '') + '</span></span>';
+      return '<li>' + (n.order_id ? '<a class="pop-item" href="#encomendas/' + esc(n.order_id) + '" data-n="' + esc(n.id) + '" data-order="' + esc(n.order_id) + '">' + inner + '</a>' : '<div class="pop-item" data-n="' + esc(n.id) + '">' + inner + '</div>') + '</li>';
     }).join('') + '</ul>' + (unread ? '<button class="mini pop-all" type="button" id="bell-read">Marcar todas como lidas</button>' : '');
+  }
+  /* Abre a encomenda mesmo que o endereço já seja esse (nesse caso volta a carregá-la). */
+  function openOrder(orderId, notifId) {
+    if (notifId) { bellMark('&id=eq.' + encodeURIComponent(notifId)); }
+    var target = '#encomendas/' + orderId;
+    if (window.location.hash === target) { onRoute(true); } else { window.location.hash = target; }
+  }
+  function alertSound(kind) {
+    if (!window.MovaSound) { return; }
+    window.MovaSound.play(kind === 'new_order' ? 'newOrder' : (kind === 'proof' ? 'bell' : 'pay'));
+  }
+  function dismissAlert(box) { if (box && box.parentNode) { box.parentNode.removeChild(box); } }
+  /* Aviso em baixo: "Novo pedido" / "Comprovativo recebido", com Ver, Aprovar e Recusar. */
+  function showAlert(n) {
+    var host = $('alerts');
+    if (!host) { return; }
+    while (host.children.length >= 3) { host.removeChild(host.firstChild); }
+    var box = document.createElement('div'), actionable = !!n.order_id && (n.kind === 'new_order' || n.kind === 'proof');
+    box.className = 'alert-card kind-' + (n.kind || 'info');
+    box.setAttribute('role', 'status');
+    box.innerHTML = '<span class="alert-ico">' + ic(KIND_ICON[n.kind] || 'bell', 22) + '</span><div class="alert-main"><strong>' + esc(n.title) + '</strong>' + (n.body ? '<span class="alert-b">' + esc(n.body) + '</span>' : '') +
+      '<div class="alert-actions">' + (n.order_id ? '<button class="btn btn-sm" type="button" data-a="open">Ver encomenda</button>' : '') + '</div>' +
+      '<div class="alert-reject" hidden><input class="gate-input" type="text" maxlength="200" placeholder="Motivo da recusa (o cliente vê)" aria-label="Motivo da recusa"><button class="btn btn-sm btn-danger" type="button" data-a="no-send">Recusar pagamento</button></div>' +
+      '<div class="alert-err" role="alert" hidden></div></div><button class="alert-x" type="button" data-a="close" aria-label="Fechar aviso">' + ic('x', 18) + '</button>';
+    host.appendChild(box);
+    var acts = box.querySelector('.alert-actions'), err = box.querySelector('.alert-err');
+    function fail(msg) { err.textContent = msg; err.hidden = false; box.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); }
+    function review(decision, note) {
+      box.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); err.hidden = true;
+      api('POST', '/rest/v1/rpc/review_payment', { body: { p_order: n.order_id, p_decision: decision, p_note: note || null } }).then(function (r) {
+        if (!r.ok) { fail(r.error || 'Não foi possível guardar a decisão.'); return; }
+        toast(decision === 'confirmed' ? 'Pagamento aprovado. O cliente foi avisado.' : 'Pagamento recusado. O cliente foi avisado.');
+        bellMark('&id=eq.' + encodeURIComponent(n.id));
+        dismissAlert(box);
+        if (state.route === 'encomendas' && state.sub === n.order_id) { onRoute(false); }
+      });
+    }
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-a]') : null;
+      if (!b) { return; }
+      var a = b.getAttribute('data-a');
+      if (a === 'close') { dismissAlert(box); }
+      else if (a === 'open') { openOrder(n.order_id, n.id); dismissAlert(box); }
+      else if (a === 'ok') { review('confirmed', null); }
+      else if (a === 'no') { box.querySelector('.alert-reject').hidden = false; acts.hidden = true; box.querySelector('.alert-reject input').focus(); }
+      else if (a === 'no-send') {
+        var note = box.querySelector('.alert-reject input').value.trim();
+        if (!note) { fail('Escreve o motivo da recusa para o cliente saber o que corrigir.'); return; }
+        review('rejected', note);
+      }
+    });
+    if (actionable) {
+      /* Só oferece Aprovar/Recusar quando já há comprovativo para ver. */
+      api('GET', '/rest/v1/payments?select=status,proof_path&order_id=eq.' + encodeURIComponent(n.order_id) + '&order=created_at.desc&limit=1').then(function (r) {
+        var p = r.ok && r.data && r.data[0];
+        if (!p || !box.parentNode) { return; }
+        if (p.status === 'confirmed') { acts.insertAdjacentHTML('beforeend', '<span class="alert-note">Pagamento já aprovado</span>'); }
+        else if (p.proof_path) { acts.insertAdjacentHTML('beforeend', '<button class="btn btn-sm btn-ok" type="button" data-a="ok">Aprovar</button><button class="btn btn-sm btn-danger" type="button" data-a="no">Recusar</button>'); }
+        else { acts.insertAdjacentHTML('beforeend', '<span class="alert-note">À espera do comprovativo</span>'); }
+      });
+    } else {
+      window.setTimeout(function () { dismissAlert(box); }, 12000);
+    }
   }
   function bellLoad() {
     var uid = bellUser();
     if (!uid || Bell.busy) { return Promise.resolve(); }
     Bell.busy = true;
-    return api('GET', '/rest/v1/notifications?select=id,title,body,is_read,created_at,order_id&user_id=eq.' + encodeURIComponent(uid) + '&order=created_at.desc&limit=15').then(function (r) {
+    return api('GET', '/rest/v1/notifications?select=id,title,body,is_read,created_at,order_id,kind&user_id=eq.' + encodeURIComponent(uid) + '&order=created_at.desc&limit=15').then(function (r) {
       Bell.busy = false;
-      if (r.ok && Array.isArray(r.data)) { Bell.items = r.data; bellRender(); }
+      if (!r.ok || !Array.isArray(r.data)) { return; }
+      var first = Bell.seen === null, fresh = [];
+      if (first) { Bell.seen = {}; }
+      r.data.forEach(function (n) { if (!Bell.seen[n.id]) { Bell.seen[n.id] = 1; if (!first && !n.is_read) { fresh.push(n); } } });
+      Bell.items = r.data; bellRender();
+      if (fresh.length) {
+        fresh.reverse();
+        fresh.slice(-3).forEach(showAlert);
+        var top = fresh.filter(function (n) { return n.kind === 'new_order'; })[0] || fresh[fresh.length - 1];
+        alertSound(top.kind);
+        if (state.route === 'visao-geral' && !state.demo) { overview.status = 'idle'; loadOverview(); }
+      }
     });
   }
   function bellMark(filter) {
@@ -270,18 +352,29 @@
   }
   function bellStart() {
     bellStop(); bellLoad();
-    Bell.timer = window.setInterval(function () { if (!document.hidden) { bellLoad(); } }, 60000);
+    Bell.timer = window.setInterval(function () { if (!document.hidden) { bellLoad(); } }, 15000);
   }
   function bellStop() {
     if (Bell.timer) { window.clearInterval(Bell.timer); Bell.timer = null; }
-    Bell.items = []; Bell.busy = false;
+    Bell.items = []; Bell.busy = false; Bell.seen = null;
+    var host = $('alerts'); if (host) { host.innerHTML = ''; }
     if ($('bell-dot')) { bellRender(); }
+  }
+  /* Botão do som (ligado por defeito; a escolha fica guardada neste navegador). */
+  function soundBtnRender() {
+    var b = $('sound-btn');
+    if (!b || !window.MovaSound) { return; }
+    var on = window.MovaSound.enabled();
+    b.hidden = false;
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.setAttribute('aria-label', on ? 'Som das notificações: ligado' : 'Som das notificações: desligado');
+    b.innerHTML = ic(on ? 'volume' : 'volume-off', 22);
   }
 
   /* Ponte para os módulos (admin/modules.js). Um módulo regista-se e recebe o elemento da página. */
   var MODULES = {};
   window.MovaAdmin = {
-    esc: esc, ic: ic, kz: kz, int: int, toast: toast, api: api, uploadImage: uploadImage, publicUrl: publicUrl,
+    esc: esc, ic: ic, kz: kz, int: int, toast: toast, api: api, uploadImage: uploadImage, publicUrl: publicUrl, avatarUrl: avatarUrl, whenText: whenText,
     session: function () { return Auth.load(); },
     signedUrl: signedUrl, refreshBell: function () { bellLoad(); },
     register: function (id, mod) { MODULES[id] = mod; if (started && state.route === id) { render(); } },
@@ -304,9 +397,11 @@
     overview.status = 'loading';
     Promise.all([
       api('POST', '/rest/v1/rpc/admin_overview', { body: {} }),
-      api('GET', '/rest/v1/orders?select=code,total,status,created_at,customers(full_name,phone,email),stores(name)&order=created_at.desc&limit=6')
+      api('GET', '/rest/v1/orders?select=code,total,status,created_at,customers(full_name,phone,email),stores(name)&order=created_at.desc&limit=6'),
+      api('POST', '/rest/v1/rpc/admin_customers', { body: { p_search: null, p_sort: 'top', p_limit: 5, p_offset: 0 } })
     ]).then(function (res) {
-      var o = res[0], rec = res[1];
+      var o = res[0], rec = res[1], top = res[2];
+      REAL.top = (top && top.ok && Array.isArray(top.data) ? top.data : []).filter(function (c) { return Number(c.paid_total) > 0; });
       if (!o.ok || !o.data) {
         overview.status = 'error'; overview.error = o.error || 'Não foi possível ler os valores da base de dados.';
       } else {
@@ -394,6 +489,17 @@
     }
     return '<section class="card" aria-labelledby="h-orders"><div class="card-head"><div><h2 class="card-title" id="h-orders">Encomendas recentes</h2></div>' + (state.demo ? '<span class="tag tag-demo">Demonstração</span>' : '') + '</div>' + body + '</section>';
   }
+  function topCustomersHtml(D) {
+    var list = state.demo ? [{ full_name: 'Ana Paula', orders_count: 14, paid_total: 128500 }, { full_name: 'Carlos Mendes', orders_count: 11, paid_total: 96000 }, { full_name: 'Joana Kiala', orders_count: 8, paid_total: 71300 }] : (D.top || []), body;
+    if (!list.length) {
+      body = emptyHtml('star', 'Ainda sem clientes que pagaram', 'Os clientes que mais pagam aparecem aqui, assim que houver pagamentos confirmados.');
+    } else {
+      body = '<ol class="top-list">' + list.map(function (c, i) {
+        return '<li><span class="top-rank">' + (i + 1) + '</span><span class="top-name">' + esc(c.full_name || c.phone || 'Cliente') + '<small>' + esc(int(c.orders_count)) + (Number(c.orders_count) === 1 ? ' encomenda' : ' encomendas') + '</small></span><strong class="num">' + kz(Number(c.paid_total)) + '</strong></li>';
+      }).join('') + '</ol>' + (state.demo ? '' : '<a class="mini pop-all" href="#clientes">Ver todos os clientes</a>');
+    }
+    return '<section class="card" aria-labelledby="h-top"><div class="card-head"><div><h2 class="card-title" id="h-top">Melhores clientes</h2><p class="card-sub">Quem mais pagou até agora.</p></div>' + (state.demo ? '<span class="tag tag-demo">Demonstração</span>' : '') + '</div>' + body + '</section>';
+  }
   function activityHtml(D) {
     var body;
     if (!D.activity.length) {
@@ -448,7 +554,7 @@
   }
   function overviewHtml() {
     var D = DataSource.overview(state.demo);
-    return noticeHtml() + kpisHtml(D) + ordersHtml(D) + '<div class="row">' + activityHtml(D) + summaryHtml(D) + '</div>' + quickHtml();
+    return noticeHtml() + kpisHtml(D) + ordersHtml(D) + '<div class="row">' + topCustomersHtml(D) + summaryHtml(D) + '</div>' + (state.demo ? '<div class="row">' + activityHtml(D) + '</div>' : '') + quickHtml();
   }
   function moduleHtml(n) {
     return '<section class="card module" aria-labelledby="h-mod"><span class="empty-ico">' + ic(n.icon, 40) + '</span><span class="tag tag-demo">Próxima etapa</span><h2 id="h-mod">' + esc(n.label) + '</h2><p>' + esc(n.text) + ' Este módulo ainda não está disponível e será desenvolvido numa próxima etapa.</p><a class="btn" href="#visao-geral">' + ic('arrow', 18) + 'Voltar à visão geral</a></section>';
@@ -498,8 +604,15 @@
   bellPop.addEventListener('click', function (e) {
     var all = e.target.closest ? e.target.closest('#bell-read') : null, one = e.target.closest ? e.target.closest('[data-n]') : null;
     if (all) { bellMark(''); return; }
+    if (one && one.getAttribute('data-order')) { e.preventDefault(); setBell(false); openOrder(one.getAttribute('data-order'), one.getAttribute('data-n')); return; }
     if (one) { bellMark('&id=eq.' + encodeURIComponent(one.getAttribute('data-n'))); setBell(false); }
   });
+  $('sound-btn').onclick = function () {
+    if (!window.MovaSound) { return; }
+    var on = !window.MovaSound.enabled();
+    window.MovaSound.setEnabled(on); soundBtnRender();
+    if (on) { window.MovaSound.play('tap'); }
+  };
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' || e.keyCode === 27) {
       if (!bellPop.hidden) { setBell(false); bell.focus(); }
@@ -537,7 +650,7 @@
     gate.hidden = true; appEl.hidden = false;
     $('me-email').textContent = session.user.email || 'Administração MOVA';
     if (!started) { started = true; onRoute(false); }
-    bellStart();
+    bellStart(); soundBtnRender();
   }
   function fatal(msg) {
     appEl.hidden = true; gate.hidden = false; gateLoading.hidden = true; loginForm.hidden = true; setupForm.hidden = true;

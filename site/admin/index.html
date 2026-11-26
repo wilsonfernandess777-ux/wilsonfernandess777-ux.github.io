@@ -44,6 +44,15 @@
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3.5 13.5 6 5h12l2.5 8.5"/><path d="M3.5 13.5V19h17v-5.5h-5a3.5 3.5 0 0 1-7 0h-5Z"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.5M12 17.2h.01"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path d="m16 9.5 4.5 5M20.5 9.5l-4.5 5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15.5 15.5 0 0 1 4.5 5.5a2 2 0 0 1 2-2Z"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-lock-open" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.8-1.2"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8L12 3.5Z"/></symbol>
 </svg>
 
 <!-- Entrada: só aparece o painel depois de iniciar sessão com uma conta registada como administrador. -->
@@ -139,6 +148,7 @@
         </form>
 
         <div class="tools">
+          <button class="icon-btn" id="sound-btn" type="button" aria-label="Som das notificações" aria-pressed="true" hidden></button>
           <div class="pop-wrap">
             <button class="icon-btn" id="bell" type="button" aria-label="Notificações" aria-haspopup="true" aria-expanded="false" aria-controls="bell-pop">
               <svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-bell" xlink:href="#i-bell"/></svg>
@@ -164,11 +174,14 @@
   </div>
 </div>
 
+<div class="alerts" id="alerts" aria-label="Avisos de novas notificações"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <noscript><p style="padding:24px;font-family:system-ui,sans-serif">Este painel precisa de JavaScript ativo.</p></noscript>
 <script src="/config.js"></script>
+<script src="/mova-sound.js"></script>
 <script src="admin.js"></script>
 <script src="modules.js"></script>
+<script src="clientes.js"></script>
 </body>
 </html>
