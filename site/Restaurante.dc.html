@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
-<script src="/mova-data.js"></script>
+<script src="/mova-sound.js"></script>
+<script src="/mova-data.js" data-needs="favs"></script>
 </head>
 <body>
 <x-dc>
@@ -196,10 +197,10 @@ class Component extends DCLogic {
       etaText: store.eta || '—',
       fee: store.fee === 0 ? 'Grátis' : M.kz(store.fee),
       feeColor: store.fee === 0 ? '#14753F' : '#5415D9',
-      fav: s.fav,
-      favColor: s.fav ? '#E5233D' : '#180D32',
-      favFo: s.fav ? '1' : '0.16',
-      toggleFav: () => this.setState((x) => ({ fav: !x.fav })),
+      fav: M.isFav('store', store.id),
+      favColor: M.isFav('store', store.id) ? '#E5233D' : '#180D32',
+      favFo: M.isFav('store', store.id) ? '1' : '0.16',
+      toggleFav: () => { if (!store.id) { return; } M.toggleFav('store', store.id).then((r) => { if (r.ok && r.on && window.MovaSound) { window.MovaSound.play('tap'); } this.setState({ favTick: Date.now() }); }); this.setState({ favTick: Date.now() }); },
       chips: order.map((t, i) => ({
         label: t, href: '#sec-' + i,
         current: i === s.sec ? 'true' : undefined,

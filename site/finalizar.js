@@ -1,5 +1,6 @@
 /* MOVA · Finalizar compra.
-   1) Dados do cliente (nome, telemóvel, morada, ponto de referência) e método de pagamento.
+   1) Compra curta: localização exata (GPS, opcional), ponto de referência, nome e telemóvel (ficam guardados para a próxima vez).
+      Ao tocar em "Pagar" abre uma folha para escolher Multicaixa Express ou Pagamento por Referência.
    2) A localização (GPS) é pedida UMA vez, só quando o cliente toca no botão, e serve apenas para o entregador
       saber onde entregar: guardamos uma única coordenada na encomenda. Não há seguimento nem localização contínua.
    3) O servidor (função place_order) confirma produtos, calcula preços e cria as encomendas. Aqui nada se calcula "à confiança".
@@ -68,22 +69,28 @@
     return out;
   }
 
-  /* ------------------------------------------------------------------ 1. formulário */
+  function sound(name) { if (window.MovaSound) { window.MovaSound.play(name); } }
+  var pollTimer = null;
+  function stopPoll() { if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; } }
+
+  /* ------------------------------------------------------------------ 1. formulário curto */
   function showForm() {
+    stopPoll();
     var gs = groups();
     if (!gs.length) {
       head('Finalizar compra', 'O carrinho está vazio.', '/');
-      app.innerHTML = '<section class="card hero-ok"><h2>O carrinho está vazio</h2><p class="codes">Adiciona produtos de uma loja para finalizar a compra.</p>' +
+      app.innerHTML = '<section class="card hero-ok"><img class="art-hero art-pop" src="/art/vazio.webp" alt="" width="150" height="150"><h2>O carrinho está vazio</h2><p class="codes">Adiciona produtos de uma loja para finalizar a compra.</p>' +
         '<div class="actions" style="margin-top:18px"><a class="cta" href="/">Explorar lojas</a></div></section>';
       return;
     }
-    head('Finalizar compra', 'Confirma os dados e escolhe como pagar.', '/Carrinho.dc.html');
+    head('Finalizar compra', 'Só o essencial: onde entregar e quem és.', '/Carrinho.dc.html');
 
-    var sub = 0, fees = 0;
+    var sub = 0, fees = 0, nItems = 0;
     var summary = gs.map(function (g) {
       sub += g.sub; fees += g.store.fee;
       return '<div class="store"><div class="store-name">' + esc(g.store.name) + '</div>' +
         g.lines.map(function (x) {
+          nItems += x.l.qty;
           var det = [x.l.summary, x.l.note].filter(Boolean).join(' · ');
           return '<div class="line"><div class="what"><div class="nm">' + x.l.qty + '× ' + esc(x.p.name) + '</div>' +
             (det ? '<div class="dt">' + esc(det) + '</div>' : '') + '</div><div class="pr">' + M.kz(x.l.unit * x.l.qty) + '</div></div>';
@@ -92,52 +99,39 @@
     }).join('');
     var total = sub + fees;
 
-    var methods = M.paymentMethods;
-    var pmHtml = methods.length ? methods.map(function (m, i) {
-      return '<label class="pm"><input type="radio" name="pm" value="' + esc(m.id) + '"' + (i === 0 ? ' checked' : '') + '>' +
-        '<span><span class="nm">' + esc(m.name) + '</span><span class="dt" style="display:block">' + esc(m.instructions) + '</span></span></label>';
-    }).join('') : '<p class="note">De momento não há métodos de pagamento disponíveis. Tenta de novo mais tarde.</p>';
+    var u = M.user || {};
+    if (!geo && u.lat != null && u.lng != null) { geo = { lat: u.lat, lng: u.lng, accuracy: u.accuracy || 0, saved: true }; }
+    var chev = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6578" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
     app.innerHTML =
-      '<section class="card" aria-labelledby="h-res"><h2 id="h-res">O teu pedido</h2>' +
-        (gs.length > 1 ? '<p class="lead">Vais receber ' + gs.length + ' encomendas, uma por loja, com taxa de entrega em cada.</p>' : '') +
-        summary +
+      '<section class="card" aria-label="O teu pedido"><details class="sum"><summary><span>O teu pedido<small>' + nItems + (nItems === 1 ? ' item' : ' itens') + (gs.length > 1 ? ' · ' + gs.length + ' lojas' : ' · ' + esc(gs[0].store.name)) + '</small></span>' + chev + '</summary>' +
+        (gs.length > 1 ? '<p class="lead">Vais receber ' + gs.length + ' encomendas, uma por loja, com taxa de entrega em cada.</p>' : '') + summary + '</details>' +
         '<div class="totals"><div class="row"><span>Produtos</span><span>' + M.kz(sub) + '</span></div>' +
         '<div class="row"><span>Taxa de entrega</span><span>' + (fees === 0 ? 'Grátis' : M.kz(fees)) + '</span></div>' +
         '<div class="row big"><span>Total</span><span>' + M.kz(total) + '</span></div></div></section>' +
 
       '<form id="co" novalidate>' +
-      '<section class="card" aria-labelledby="h-dados"><h2 id="h-dados">Os teus dados</h2>' +
-        '<p class="lead">O entregador usa estes dados para te encontrar.</p>' +
-        '<label for="f-name">Nome completo</label>' +
-        '<input id="f-name" type="text" autocomplete="name" maxlength="100" value="' + esc(M.user.name) + '" required>' +
-        '<label for="f-phone">Telemóvel</label>' +
-        '<input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="' + esc(M.user.phone) + '" required>' +
-        '<p class="help">O entregador pode ligar para este número.</p>' +
-        '<label for="f-addr">Morada de entrega</label>' +
-        '<textarea id="f-addr" autocomplete="street-address" maxlength="300" placeholder="Rua, bairro, número da casa" required>' + esc(M.user.address) + '</textarea>' +
-        '<label for="f-ref">Ponto de referência <span class="opt">(opcional)</span></label>' +
-        '<input id="f-ref" type="text" maxlength="200" placeholder="Ex.: ao lado da farmácia, portão azul">' +
-        '<div class="geo"><div class="t">Marcar o ponto de entrega no mapa <span class="opt" style="font-weight:500;color:#6B6578">(opcional)</span></div>' +
-          '<p class="d">Usamos a localização uma única vez, agora, só para o entregador saber onde entregar. Não seguimos o teu movimento nem a guardamos além desta encomenda.</p>' +
+      '<section class="card" aria-labelledby="h-dados"><h2 id="h-dados">Onde entregamos</h2>' +
+        '<p class="lead">O entregador usa isto para te encontrar. Guardamos para a próxima compra.</p>' +
+        '<div class="geo"><div class="t">Localização exata</div>' +
+          '<p class="d">Pedimos a localização uma única vez, agora, só para o entregador chegar ao sítio certo. Não seguimos o teu movimento.</p>' +
           '<div id="geo-box"></div></div>' +
-        '<label for="f-notes">Notas para a encomenda <span class="opt">(opcional)</span></label>' +
-        '<textarea id="f-notes" maxlength="300" placeholder="Ex.: tocar à campainha, sem picante"></textarea>' +
+        '<label for="f-ref">Ponto de referência</label>' +
+        '<input id="f-ref" type="text" maxlength="200" autocomplete="street-address" placeholder="Ex.: Bairro Académico, casa azul ao lado da farmácia" value="' + esc(u.reference || u.address || '') + '" required>' +
+        '<label for="f-name">O teu nome</label>' +
+        '<input id="f-name" type="text" autocomplete="name" maxlength="100" value="' + esc(u.name) + '" required>' +
+        '<label for="f-phone">Telemóvel</label>' +
+        '<input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="' + esc(u.phone) + '" required>' +
+        '<details class="more"><summary>Adicionar uma nota para o entregador</summary><textarea id="f-notes" maxlength="300" placeholder="Ex.: tocar à campainha, sem picante"></textarea></details>' +
       '</section>' +
-
-      '<section class="card" aria-labelledby="h-pag"><h2 id="h-pag">Método de pagamento</h2>' +
-        '<p class="lead">O pagamento é confirmado pela MOVA depois de enviares o comprovativo. Os dados para pagar aparecem a seguir.</p>' +
-        pmHtml +
-      '</section>' +
-
       '<p class="err" id="co-err" role="alert" hidden></p>' +
-      '<button type="submit" class="cta" id="co-go"' + (methods.length ? '' : ' disabled') + '>Confirmar encomenda · ' + M.kz(total) + '</button>' +
-      '<p class="fine">Ao confirmar, a MOVA recebe o teu pedido e prepara-o assim que o pagamento estiver confirmado.</p>' +
+      '<button type="submit" class="cta" id="co-go">Pagar · ' + M.kz(total) + '</button>' +
+      '<p class="fine">Na etapa seguinte escolhes como pagar: Multicaixa Express ou Pagamento por Referência.</p>' +
       '</form>';
 
-    renderGeo('idle');
-    $('co').addEventListener('submit', function (e) { e.preventDefault(); submitOrder(gs, total); });
-    ['f-name', 'f-phone', 'f-addr'].forEach(function (id) {
+    renderGeo(geo ? 'ok' : 'idle');
+    $('co').addEventListener('submit', function (e) { e.preventDefault(); validateAndPay(gs, total); });
+    ['f-name', 'f-phone', 'f-ref'].forEach(function (id) {
       $(id).addEventListener('input', function () { this.removeAttribute('aria-invalid'); });
     });
   }
@@ -147,10 +141,13 @@
     var box = $('geo-box');
     if (!box) { return; }
     if (state === 'ok' && geo) {
-      box.innerHTML = '<div class="geo-ok"><span>✓ Ponto marcado' + (geo.accuracy ? ' (precisão de cerca de ' + geo.accuracy + ' m)' : '') + '</span>' +
+      box.innerHTML = '<div class="geo-ok"><span>✓ ' + (geo.saved ? 'Localização guardada' : 'Ponto marcado') + (geo.accuracy ? ' (precisão de cerca de ' + geo.accuracy + ' m)' : '') + '</span>' +
         '<span><a href="https://www.openstreetmap.org/?mlat=' + geo.lat + '&amp;mlon=' + geo.lng + '#map=17/' + geo.lat + '/' + geo.lng + '" target="_blank" rel="noopener noreferrer">Ver no mapa</a> ' +
-        '<button type="button" id="geo-clear">Remover</button></span></div>';
+        '<button type="button" id="geo-clear">Remover</button></span></div>' +
+        (geo.saved ? '<button type="button" class="btn-line" id="geo-go">Estou noutro sítio: atualizar</button>' : '');
       $('geo-clear').addEventListener('click', function () { geo = null; renderGeo('idle'); });
+      var up = $('geo-go');
+      if (up) { up.addEventListener('click', askGeo); }
       return;
     }
     box.innerHTML = '<button type="button" class="btn-line" id="geo-go"' + (state === 'busy' ? ' disabled' : '') + '>' +
@@ -161,26 +158,27 @@
   }
   function askGeo() {
     if (!navigator.geolocation) {
-      renderGeo('idle', 'Este navegador não consegue obter a localização. Escreve a morada com o máximo de detalhe.');
+      renderGeo('idle', 'Este navegador não consegue obter a localização. Escreve o ponto de referência com o máximo de detalhe.');
       return;
     }
     renderGeo('busy');
     // Pedido único (getCurrentPosition). Nunca usamos watchPosition: não há seguimento.
     navigator.geolocation.getCurrentPosition(function (pos) {
-      geo = { lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)), accuracy: Math.round(pos.coords.accuracy || 0) };
+      geo = { lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)), accuracy: Math.round(pos.coords.accuracy || 0), saved: false };
+      sound('tap');
       renderGeo('ok');
     }, function (err) {
       geo = null;
       var m = err && err.code === 1
-        ? 'Sem permissão para a localização. Podes ativá-la nas definições do navegador ou continuar só com a morada.'
+        ? 'Sem permissão para a localização. Podes ativá-la nas definições do navegador ou continuar só com o ponto de referência.'
         : (err && err.code === 3
-          ? 'Demorou demasiado a obter a localização. Tenta de novo ou continua só com a morada.'
-          : 'Não foi possível obter a localização agora. Podes continuar só com a morada.');
+          ? 'Demorou demasiado a obter a localização. Tenta de novo ou continua só com o ponto de referência.'
+          : 'Não foi possível obter a localização agora. Podes continuar só com o ponto de referência.');
       renderGeo('idle', m);
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }
 
-  /* ------------------------------------------------------------------ enviar a encomenda */
+  /* ------------------------------------------------------------------ validar e escolher como pagar */
   function formError(msg, fieldId) {
     var e = $('co-err');
     e.textContent = msg;
@@ -188,54 +186,114 @@
     if (fieldId && $(fieldId)) { $(fieldId).setAttribute('aria-invalid', 'true'); $(fieldId).focus(); }
     else { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }
-  function submitOrder(gs, total) {
+  function validateAndPay(gs, total) {
     if (submitting) { return; }
     $('co-err').hidden = true;
-    ['f-name', 'f-phone', 'f-addr'].forEach(function (id) { $(id).removeAttribute('aria-invalid'); });
+    ['f-name', 'f-phone', 'f-ref'].forEach(function (id) { $(id).removeAttribute('aria-invalid'); });
     var name = $('f-name').value.trim();
     var phone = $('f-phone').value.replace(/[\s().-]/g, '');
-    var addr = $('f-addr').value.trim();
     var ref = $('f-ref').value.trim();
-    var notes = $('f-notes').value.trim();
-    var pmEl = document.querySelector('input[name="pm"]:checked');
+    var notes = $('f-notes') ? $('f-notes').value.trim() : '';
+    if (ref.length < 5) { return formError('Escreve um ponto de referência (bairro e algo fácil de ver).', 'f-ref'); }
     if (name.length < 2) { return formError('Indica o teu nome.', 'f-name'); }
     if (!/^\+?[0-9]{9,15}$/.test(phone)) { return formError('Indica um número de telemóvel válido.', 'f-phone'); }
-    if (addr.length < 5) { return formError('Indica a morada de entrega (rua, bairro e casa).', 'f-addr'); }
-    if (!pmEl) { return formError('Escolhe um método de pagamento.'); }
+    if (!M.paymentMethods.length) { return formError('De momento não há métodos de pagamento disponíveis. Tenta de novo mais tarde.'); }
+    openSheet({ gs: gs, total: total, name: name, phone: phone, ref: ref, notes: notes });
+  }
 
-    submitting = true;
-    var btn = $('co-go');
-    btn.disabled = true;
-    btn.textContent = 'A enviar a encomenda…';
+  /* Folha de baixo: "Como queres pagar?" */
+  function methodHint(m) {
+    if (m.kind === 'mobile') { return 'Paga com a app Multicaixa Express'; }
+    if (m.kind === 'reference') { return 'Paga com entidade e referência no Multicaixa'; }
+    if (m.kind === 'cash') { return 'Pagas ao entregador quando receberes'; }
+    return 'Transferência bancária';
+  }
+  function logoHtml(m) {
+    return m.logo ? '<img src="' + esc(m.logo) + '" alt="" width="64" height="48" loading="lazy">' : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5415D9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 10h18"/></svg>';
+  }
+  function openSheet(ctx) {
+    var prevFocus = document.activeElement, ov = document.createElement('div');
+    ov.className = 'sheet-ov';
+    ov.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="grab" aria-hidden="true"></div>' +
+      '<h2 id="sh-t">Como queres pagar?</h2><p class="lead">Total <b>' + M.kz(ctx.total) + '</b>. Escolhe e vê já os dados para pagar.</p>' +
+      M.paymentMethods.map(function (m, i) {
+        return '<button type="button" class="pick" data-i="' + i + '"><span class="lg">' + logoHtml(m) + '</span><span class="tx"><span class="nm">' + esc(m.name) + '</span><span class="dt" style="display:block">' + esc(methodHint(m)) + '</span></span>' +
+          '<svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B3AEC0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
+      }).join('') +
+      '<p class="err" id="sh-err" role="alert" hidden style="margin-top:12px"></p><button type="button" class="cancel" id="sh-x">Voltar</button></div>';
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+    sound('tap');
+    function close() {
+      if (submitting) { return; }
+      if (ov.parentNode) { ov.parentNode.removeChild(ov); }
+      document.body.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+      if (prevFocus && prevFocus.focus) { prevFocus.focus(); }
+    }
+    function onKey(e) { if (e.key === 'Escape') { close(); } }
+    document.addEventListener('keydown', onKey);
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov || e.target.id === 'sh-x') { close(); return; }
+      var b = e.target.closest ? e.target.closest('.pick') : null;
+      if (!b || submitting) { return; }
+      var m = M.paymentMethods[Number(b.getAttribute('data-i'))];
+      if (!m) { return; }
+      submitting = true;
+      Array.prototype.forEach.call(ov.querySelectorAll('.pick'), function (x) { x.disabled = true; });
+      b.querySelector('.dt').textContent = 'A criar o teu pedido…';
+      $('sh-err').hidden = true;
+      placeOrder(ctx, m).then(function (res) {
+        submitting = false;
+        if (res.ok) { document.removeEventListener('keydown', onKey); if (ov.parentNode) { ov.parentNode.removeChild(ov); } document.body.style.overflow = ''; return; }
+        Array.prototype.forEach.call(ov.querySelectorAll('.pick'), function (x) { x.disabled = false; });
+        b.querySelector('.dt').textContent = methodHint(m);
+        var er = $('sh-err'); er.textContent = res.error; er.hidden = false;
+      });
+    });
+    var first = ov.querySelector('.pick'); if (first) { first.focus(); }
+  }
 
+  /* ------------------------------------------------------------------ criar a encomenda */
+  function placeOrder(ctx, m) {
     var items = M.cart.map(function (l) { return { product_id: l.pid, quantity: l.qty, options: l.opts || [], note: l.note || '' }; });
-    G.rpc('place_order', {
+    return G.rpc('place_order', {
       p_request_key: requestKey(),
       p_items: items,
-      p_customer: { full_name: name, phone: phone, address: addr, reference: ref, notes: notes },
-      p_payment_method: pmEl.value,
+      p_customer: { full_name: ctx.name, phone: ctx.phone, address: ctx.ref, reference: '', notes: ctx.notes },
+      p_payment_method: m.id,
       p_location: geo ? { lat: geo.lat, lng: geo.lng, accuracy: geo.accuracy } : null
     }).then(function (r) {
-      submitting = false;
       if (!r.ok || !r.data || !r.data.checkout_id) {
-        btn.disabled = false;
-        btn.textContent = 'Confirmar encomenda · ' + M.kz(total);
-        var m = netMsg(r);
-        if (/já não está disponível|já não existe|Escolha uma opção|Só pode escolher/.test(m)) { m += ' Volta ao carrinho para rever o pedido.'; }
-        return formError(m);
+        var msg = netMsg(r);
+        if (/já não está disponível|já não existe|Escolha uma opção|Só pode escolher/.test(msg)) { msg += ' Volta ao carrinho para rever o pedido.'; }
+        return { ok: false, error: msg };
       }
       M.cartClear();
       clearRequestKey();
+      saveDelivery(ctx);
       try { window.history.replaceState(null, '', '/finalizar?compra=' + r.data.checkout_id); } catch (e) { /* nada */ }
+      sound('processing');
       showPay(r.data.checkout_id, { fresh: true, data: r.data });
+      return { ok: true };
+    });
+  }
+  /* Guarda o ponto de entrega no perfil para a próxima compra (o cliente só consegue alterar a sua ficha). */
+  function saveDelivery(ctx) {
+    var s = G.session(), uid = s && s.user && s.user.id;
+    if (!uid) { return; }
+    var body = { delivery_reference: ctx.ref, delivery_lat: geo ? geo.lat : null, delivery_lng: geo ? geo.lng : null, delivery_accuracy_m: geo ? geo.accuracy : null };
+    G.api('PATCH', '/rest/v1/customers?id=eq.' + uid, { body: body, prefer: 'return=minimal' }).then(function (r) {
+      if (r.ok && M.user) { M.user.reference = ctx.ref; M.user.lat = body.delivery_lat; M.user.lng = body.delivery_lng; M.user.accuracy = body.delivery_accuracy_m; M.user.name = ctx.name; }
     });
   }
 
   /* ------------------------------------------------------------------ 2. pagamento e comprovativo */
   function showPay(checkoutId, ctx) {
     ctx = ctx || {};
-    head(ctx.fresh ? 'Encomenda recebida' : 'Pagamento', ctx.fresh ? 'Falta só o pagamento.' : 'Envia o comprovativo do teu pagamento.', '/Pedidos.dc.html');
-    app.innerHTML = '<div class="spin">A carregar…</div>';
+    stopPoll();
+    head(ctx.fresh ? 'Encomenda recebida' : 'Pagamento', ctx.fresh ? 'Falta só o pagamento.' : 'Paga e envia o comprovativo.', '/Pedidos.dc.html');
+    if (!ctx.quiet) { app.innerHTML = '<div class="spin">A carregar…</div>'; }
     G.api('GET', '/rest/v1/orders?select=id,code,total,status,stores(name),payments(id,method,status,amount,proof_path,review_note,payment_method_id)&checkout_id=eq.' + checkoutId + '&order=code.asc').then(function (r) {
       var orders = r.ok && Array.isArray(r.data) ? r.data : null;
       if ((!orders || !orders.length) && ctx.fresh && ctx.data) {
@@ -250,7 +308,18 @@
           '<div class="actions" style="margin-top:18px"><a class="cta" href="/Pedidos.dc.html">Ver os meus pedidos</a></div></section>';
         return;
       }
-      renderPay(checkoutId, orders, ctx);
+      var ps = renderPay(checkoutId, orders, ctx);
+      // Enquanto espera pela MOVA, a página atualiza sozinha e avisa com um som quando o pagamento é aprovado ou recusado.
+      if (ps.state === 'review') {
+        pollTimer = window.setInterval(function () {
+          if (document.hidden) { return; }
+          G.api('GET', '/rest/v1/payments?select=status&checkout_id=eq.' + checkoutId).then(function (pr) {
+            var st = pr.ok && Array.isArray(pr.data) ? pr.data.map(function (x) { return x.status; }) : [];
+            if (st.length && st.every(function (x) { return x === 'confirmed'; })) { sound('success'); showPay(checkoutId, { quiet: true, justConfirmed: true }); }
+            else if (st.indexOf('rejected') > -1) { sound('error'); showPay(checkoutId, { quiet: true }); }
+          });
+        }, 10000);
+      }
     });
   }
 
@@ -271,22 +340,35 @@
     return { state: st, pm: pm, method: first.method || '', toPay: toPay, note: note };
   }
 
+  /* "Entidade: 10116" → { label: 'Entidade', value: '10116' }. Sem rótulo, usa o nome certo para o tipo de método. */
+  function detailRows(pm) {
+    var lines = String(pm.details || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return lines.map(function (ln) {
+      var m = /^([^:]{1,30}):\s*(.+)$/.exec(ln);
+      if (m) { return { label: m[1], value: m[2] }; }
+      return { label: pm.kind === 'mobile' ? 'Número Multicaixa Express' : 'Dados para pagar', value: ln };
+    });
+  }
+
   function renderPay(checkoutId, orders, ctx) {
     var ps = payState(orders);
     var codes = orders.map(function (o) { return o.code; }).join(', ');
     var html = '';
+    if (!ctx.fresh) {
+      stepsEl.textContent = { confirmed: 'Pagamento aprovado.', review: 'A MOVA está a confirmar o pagamento.', cash: 'Pagas ao entregador quando receberes.', rejected: 'Envia um novo comprovativo.', awaiting: 'Paga e envia o comprovativo.' }[ps.state] || '';
+    } else if (ps.state !== 'awaiting') { stepsEl.textContent = 'Tudo registado.'; }
 
     if (ctx.fresh) {
-      html += '<section class="card hero-ok"><div class="tick"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1A6B3F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
+      html += '<section class="card hero-ok"><img class="art-hero art-pop" src="/art/recebida.webp" alt="" width="150" height="150">' +
         '<h2>Encomenda recebida!</h2><p class="codes">' + (orders.length > 1 ? 'Encomendas ' : 'Encomenda ') + esc(codes) + '</p></section>';
     }
 
     html += '<section class="card" aria-labelledby="h-st"><h2 id="h-st">' + ({
-      confirmed: 'Pagamento confirmado',
+      confirmed: 'Pagamento aprovado',
       review: 'Comprovativo enviado',
       cash: 'Pagamento na entrega',
       rejected: 'O comprovativo foi recusado',
-      awaiting: 'Pagamento'
+      awaiting: 'Paga e envia o comprovativo'
     }[ps.state]) + '</h2>';
 
     orders.forEach(function (o) {
@@ -294,9 +376,10 @@
     });
 
     if (ps.state === 'confirmed') {
-      html += '<p class="ok" style="margin-top:14px">O pagamento está confirmado. Podes acompanhar a encomenda em "Pedidos".</p>';
+      html += '<div class="state-banner"><img class="art-pop" src="/art/pago.webp" alt="" width="84" height="84"><div><div class="t">Pagamento aprovado</div><div class="d">A MOVA vai preparar a tua encomenda. Acompanha tudo em "Pedidos".</div></div></div>';
     } else if (ps.state === 'review') {
-      html += '<p class="ok" style="margin-top:14px">Recebemos o teu comprovativo. A MOVA vai confirmar o pagamento e avisa-te aqui na app.</p>';
+      html += '<div class="state-banner" role="status"><img class="art-work" src="/art/a-processar.webp" alt="" width="84" height="84"><div><div class="t">A tua encomenda está a ser processada</div>' +
+        '<div class="d">Recebemos o comprovativo e a MOVA está a confirmar o pagamento. Podes sair: avisamos-te aqui e em "Pedidos" assim que for aprovado.</div></div></div>';
     } else if (ps.state === 'cash') {
       html += '<div class="pay-total"><span class="l">A pagar na entrega</span><span class="v">' + M.kz(ps.toPay) + '</span></div>' +
         '<p class="help" style="margin-top:10px">' + esc((ps.pm && ps.pm.instructions) || 'Paga em dinheiro ao entregador quando receberes a encomenda.') + '</p>';
@@ -306,9 +389,11 @@
       }
       html += '<div class="pay-total"><span class="l">Valor a pagar</span><span class="v">' + M.kz(ps.toPay) + '</span></div>';
       if (ps.pm) {
-        html += '<div class="kv"><div class="k">Método</div><div class="v"><span>' + esc(ps.pm.name) + '</span></div></div>';
+        html += '<div class="pay-head"><span class="lg">' + logoHtml(ps.pm) + '</span><span class="nm">' + esc(ps.pm.name) + '</span></div>';
+        detailRows(ps.pm).forEach(function (d, i) {
+          html += '<div class="kv"><div class="k">' + esc(d.label) + '</div><div class="v"><span id="dv-' + i + '">' + esc(d.value) + '</span><button type="button" data-copy="dv-' + i + '">Copiar</button></div></div>';
+        });
         if (ps.pm.holder) { html += '<div class="kv"><div class="k">Titular</div><div class="v"><span>' + esc(ps.pm.holder) + '</span></div></div>'; }
-        if (ps.pm.details) { html += '<div class="kv"><div class="k">Dados para pagar</div><div class="v"><span id="pm-details">' + esc(ps.pm.details) + '</span><button type="button" id="copy">Copiar</button></div></div>'; }
         if (ps.pm.instructions) { html += '<p class="help" style="margin-top:12px">' + esc(ps.pm.instructions) + '</p>'; }
       } else {
         html += '<p class="note">Não conseguimos mostrar os dados de pagamento deste método agora. Fala com a MOVA para os receberes.</p>';
@@ -327,17 +412,17 @@
       '<a class="cta alt" href="/">Voltar ao início</a></div>';
     app.innerHTML = html;
     bindPay(checkoutId);
+    return ps;
   }
 
   function bindPay(checkoutId) {
-    var copy = $('copy');
-    if (copy) {
+    Array.prototype.forEach.call(app.querySelectorAll('[data-copy]'), function (copy) {
       copy.addEventListener('click', function () {
-        var txt = $('pm-details').textContent;
-        var done = function () { copy.textContent = 'Copiado'; setTimeout(function () { copy.textContent = 'Copiar'; }, 1800); };
+        var txt = $(copy.getAttribute('data-copy')).textContent;
+        var done = function () { copy.textContent = 'Copiado'; sound('tap'); setTimeout(function () { copy.textContent = 'Copiar'; }, 1800); };
         if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, done); } else { done(); }
       });
-    }
+    });
     var pick = $('pick'), file = $('proof-file'), send = $('send');
     if (!pick || !file || !send) { return; }
     pick.addEventListener('click', function () { file.click(); });
@@ -357,12 +442,14 @@
       send.disabled = true; pick.disabled = true;
       send.textContent = 'A enviar…';
       uploadProof(f, checkoutId).then(function () {
-        showPay(checkoutId, {});
+        sound('pay');
+        showPay(checkoutId, { quiet: true, justSent: true });
       }, function (e) {
         err.textContent = (e && e.message) || 'Não foi possível enviar o comprovativo. Tenta de novo.';
         err.hidden = false;
         send.disabled = false; pick.disabled = false;
         send.textContent = 'Enviar comprovativo';
+        sound('error');
       });
     });
   }

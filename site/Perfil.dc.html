@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
-<script src="/mova-data.js" data-needs="me"></script>
+<script src="/mova-sound.js"></script>
+<script src="/mova-data.js" data-needs="me,favs"></script>
 </head>
 <body>
 <x-dc>
@@ -25,12 +26,18 @@
     <div class="mv-hero-in narrow" style="padding-bottom:70px">
       <div class="sub-top"><div><h1>Perfil</h1></div></div>
       <div style="margin-top:22px;display:flex;align-items:center;gap:16px">
-        <span aria-hidden="true" style="width:72px;height:72px;flex:none;border-radius:26px;background:linear-gradient(135deg,#FF6B6B,#E5233D 55%,#B3197F);color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;letter-spacing:-0.03em;box-shadow:0 16px 30px -8px rgba(229,35,61,.6),inset 0 0 0 2px rgba(255,255,255,.3)">{{initials}}</span>
+        <label class="avatar-pick" style="position:relative;width:72px;height:72px;flex:none;border-radius:26px;overflow:hidden;cursor:pointer;display:block;background:linear-gradient(135deg,#FF6B6B,#E5233D 55%,#B3197F);box-shadow:0 16px 30px -8px rgba(229,35,61,.6),inset 0 0 0 2px rgba(255,255,255,.3)" aria-label="Mudar a foto de perfil">
+          <sc-if value="{{hasAvatar}}" hint-placeholder-val="{{ false }}"><img src="{{avatar}}" alt="" width="72" height="72" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></sc-if>
+          <sc-if value="{{noAvatar}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#FFFFFF;font-size:26px;font-weight:800;letter-spacing:-0.03em">{{initials}}</span></sc-if>
+          <span aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;padding:3px 0 4px;background:rgba(24,13,50,.62);color:#FFFFFF;font-size:10.5px;font-weight:800;text-align:center">{{photoLabel}}</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange="{{onPhoto}}" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+        </label>
         <div style="min-width:0">
           <div style="font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-0.025em;overflow-wrap:anywhere">{{u.name}}</div>
           <div style="margin-top:6px;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:rgba(255,255,255,0.82)">
             <dc-import name="Icon" glyph="phone" size="15" color="#FF8F9C" duo="1" hint-size="15px,15px"></dc-import>{{u.phone}}
           </div>
+          <sc-if value="{{photoMsg}}" hint-placeholder-val="{{ false }}"><div role="status" style="margin-top:6px;font-size:12px;font-weight:700;color:#FFE1E4">{{photoMsg}}</div></sc-if>
         </div>
       </div>
     </div>
@@ -73,6 +80,37 @@
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { busy: false, msg: '' }; }
+  /* Foto de perfil: reduz a imagem no telemóvel (lado maior 512 px), envia para o bucket "avatars" (pasta do próprio cliente) e guarda o caminho. */
+  onPhotoFn(e) {
+    const f = e && e.target && e.target.files && e.target.files[0];
+    if (!f) { return; }
+    const M = window.MOVA, G = window.MovaCustomer, uid = G.session() && G.session().user && G.session().user.id;
+    if (!uid || !/^image\/(jpeg|png|webp)$/.test(f.type)) { this.setState({ msg: 'Escolhe uma foto JPG, PNG ou WebP.' }); return; }
+    this.setState({ busy: true, msg: '' });
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onerror = () => { URL.revokeObjectURL(url); this.setState({ busy: false, msg: 'Não foi possível ler essa foto.' }); };
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const side = Math.min(img.naturalWidth, img.naturalHeight), k = Math.min(1, 512 / side);
+      const c = document.createElement('canvas'); c.width = c.height = Math.max(1, Math.round(side * k));
+      c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, c.width, c.height);
+      c.toBlob((b) => {
+        if (!b) { this.setState({ busy: false, msg: 'Não foi possível preparar a foto.' }); return; }
+        const ext = b.type === 'image/webp' ? 'webp' : 'jpg', path = uid + '/foto-' + Date.now() + '.' + ext;
+        G.api('POST', '/storage/v1/object/avatars/' + path, { raw: true, body: b, headers: { 'Content-Type': b.type, 'x-upsert': 'false' } }).then((up) => {
+          if (!up.ok) { this.setState({ busy: false, msg: 'Não foi possível enviar a foto. Tenta de novo.' }); return; }
+          return G.api('PATCH', '/rest/v1/customers?id=eq.' + uid, { body: { avatar_path: path }, prefer: 'return=minimal' }).then((r) => {
+            if (!r.ok) { this.setState({ busy: false, msg: 'A foto foi enviada mas não ficou guardada. Tenta de novo.' }); return; }
+            M.user.avatarPath = path; M.user.avatar = M.avatarUrl(path);
+            if (window.MovaSound) { window.MovaSound.play('success'); }
+            this.setState({ busy: false, msg: 'Foto atualizada.' });
+          });
+        });
+      }, 'image/webp', 0.85);
+    };
+    img.src = url;
+  }
   renderVals() {
     const M = window.MOVA;
     // Conta real do cliente (guardada neste navegador ao entrar). Nada de dados de exemplo aqui.
@@ -84,14 +122,16 @@ class Component extends DCLogic {
     const none = () => {};
     const rows = [
       { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html', act: none, bg: 'linear-gradient(135deg,#8B6BFF,#5415D9)', go: true },
-      { glyph: 'pin', label: 'Morada de entrega', note: M.user.address || 'Guardamos a morada na tua primeira compra', href: '#', act: none, bg: 'linear-gradient(135deg,#FF6B6B,#E5233D)', go: false },
-      { glyph: 'heart', label: 'Favoritos', note: 'Lojas e produtos guardados', href: '#', act: none, bg: 'linear-gradient(135deg,#FF86C0,#D6317F)', soon: true },
+      { glyph: 'pin', label: 'Onde entregamos', note: M.user.reference || M.user.address || 'Guardamos o ponto de entrega na tua primeira compra', href: '#', act: none, bg: 'linear-gradient(135deg,#FF6B6B,#E5233D)', go: false },
+      { glyph: 'heart', label: 'Favoritos', note: (M.favorites.products.length + M.favorites.stores.length) ? (M.favorites.stores.length + ' lojas · ' + M.favorites.products.length + ' produtos') : 'Lojas e produtos guardados', href: 'favoritos.html', act: none, bg: 'linear-gradient(135deg,#FF86C0,#D6317F)', go: true },
       { glyph: 'help', label: 'Ajuda', note: 'Perguntas e contacto', href: '#', act: none, bg: 'linear-gradient(135deg,#4CC3FA,#0A84C6)', soon: true },
       { glyph: 'logout', label: 'Terminar sessão', note: 'Sair desta conta neste dispositivo', href: '#', act: logout, bg: 'linear-gradient(135deg,#7A7487,#4A4457)', go: true }
     ];
     return {
       u: { name: nameRaw || 'A tua conta', phone: user.phone || M.user.phone || 'Número não disponível' },
       initials: (nameRaw ? initialsOf(nameRaw) : 'M') || 'M',
+      hasAvatar: !!M.user.avatar, noAvatar: !M.user.avatar, avatar: M.user.avatar || '', photoLabel: this.state.busy ? 'A enviar…' : 'Foto', photoMsg: this.state.msg,
+      onPhoto: (e) => this.onPhotoFn(e),
       rows: rows.map((r, i) => Object.assign({ soon: false, go: false }, r, { divider: i === 0 ? 'none' : '1px solid #F1EEF6' })),
       slogan: M.brand.slogan,
       city: M.city,

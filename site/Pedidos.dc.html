@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
-<script src="/mova-data.js" data-needs="orders,notifs"></script>
+<script src="/mova-sound.js"></script>
+<script src="/mova-data.js" data-needs="orders,notifs" data-fresh="1"></script>
 </head>
 <body>
 <x-dc>
@@ -20,6 +21,10 @@
 @keyframes mvpulse{0%{box-shadow:0 0 0 0 rgba(229,35,61,.55)}70%{box-shadow:0 0 0 10px rgba(229,35,61,0)}100%{box-shadow:0 0 0 0 rgba(229,35,61,0)}}
 @keyframes mvin{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:translateY(0)}}
 @keyframes mvfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes mvpop{0%{opacity:0;transform:scale(.6) rotate(-6deg)}60%{opacity:1;transform:scale(1.08) rotate(2deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+@keyframes mvwork{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.03)}}
+@keyframes mvdrive{0%{transform:translateX(-14px)}50%{transform:translateX(10px)}100%{transform:translateX(-14px)}}
+@media (prefers-reduced-motion:reduce){[data-art]{animation:none!important}}
 </style>
 </helmet>
 <div class="mv-page">
@@ -39,6 +44,23 @@
 
   <sc-if value="{{showActive}}" hint-placeholder-val="{{ true }}">
     <main style="flex:1;padding:22px var(--gx) 28px;display:flex;flex-direction:column;gap:22px;animation:mvin .3s ease">
+
+      <sc-for list="{{ask}}" as="q" hint-placeholder-count="1">
+        <section aria-label="Confirmar receção" class="white-card" style="padding:16px 18px;display:flex;flex-direction:column;gap:12px;border:1.5px solid #E9E1FA">
+          <div style="display:flex;align-items:center;gap:14px">
+            <img data-art="1" src="/art/entregue.webp" alt="" width="64" height="64" style="width:64px;height:64px;flex:none;object-fit:contain;animation:mvpop .6s ease both">
+            <div style="min-width:0">
+              <div style="font-size:15px;line-height:1.25;font-weight:800;letter-spacing:-0.02em">Já recebeste a encomenda {{q.id}}?</div>
+              <div style="margin-top:3px;font-size:12.5px;line-height:1.4;font-weight:500;color:#6B6578">{{q.storeName}} · diz-nos se chegou bem.</div>
+            </div>
+          </div>
+          <sc-if value="{{q.err}}" hint-placeholder-val="{{ false }}"><div role="alert" style="font-size:12.5px;font-weight:600;color:#B3261E">{{q.err}}</div></sc-if>
+          <div style="display:flex;gap:10px">
+            <button type="button" class="mv-btn" style="flex:1;min-height:48px;border-radius:16px;font-size:14px" aria-busy="{{q.busy}}" onClick="{{q.yes}}">Sim, recebi</button>
+            <button type="button" class="mv-btn" style="flex:1;min-height:48px;border-radius:16px;font-size:14px;background:#FFFFFF;color:#B3261E;border:1.5px solid #F2C6C1;box-shadow:none" aria-busy="{{q.busy}}" onClick="{{q.no}}">Não recebi</button>
+          </div>
+        </section>
+      </sc-for>
 
       <sc-if value="{{hasNews}}" hint-placeholder-val="{{ false }}">
         <section aria-label="Novidades" class="white-card" style="padding:16px 18px 6px">
@@ -72,6 +94,14 @@
                 <div style="font-size:15px;font-weight:800;letter-spacing:-0.02em">{{a.storeName}}</div>
                 <div style="margin-top:2px;font-size:12px;font-weight:500;color:rgba(255,255,255,0.72)">Pedido {{a.id}}</div>
               </div>
+            </div>
+          </section>
+
+          <section aria-label="Estado da encomenda" class="white-card" style="padding:14px 18px;display:flex;align-items:center;gap:14px">
+            <img data-art="1" src="{{a.art}}" alt="" width="84" height="84" style="width:84px;height:84px;flex:none;object-fit:contain;animation:{{a.artAnim}}">
+            <div style="min-width:0">
+              <div style="font-size:15.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em">{{a.bannerTitle}}</div>
+              <div style="margin-top:4px;font-size:12.5px;line-height:1.45;font-weight:500;color:#6B6578">{{a.bannerText}}</div>
             </div>
           </section>
 
@@ -150,11 +180,7 @@
 
   <sc-if value="{{showEmpty}}" hint-placeholder-val="{{ false }}">
     <main class="empty" style="flex:1;justify-content:center">
-      <div aria-hidden="true" style="position:relative;width:128px;height:128px;display:flex;align-items:center;justify-content:center;animation:mvfloat 3.6s ease-in-out infinite">
-        <span style="position:absolute;inset:0;border-radius:50%;background:#EFE8FD"></span>
-        <span style="position:absolute;inset:20px;border-radius:50%;background:#FFFFFF;box-shadow:0 12px 28px rgba(84,21,217,0.16)"></span>
-        <span style="position:relative;display:flex"><dc-import name="Icon" glyph="receipt" size="44" color="#5415D9" duo="1" hint-size="44px,44px"></dc-import></span>
-      </div>
+      <img data-art="1" src="/art/vazio.webp" alt="" width="168" height="168" style="width:168px;height:168px;object-fit:contain;animation:mvfloat 3.6s ease-in-out infinite">
       <h2 style="margin:24px 0 0;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-0.03em">Sem pedidos em curso</h2>
       <p style="margin:10px 0 0;font-size:14px;line-height:1.55;font-weight:500;color:#6B6578">Quando fizeres um pedido, podes acompanhá-lo aqui, passo a passo.</p>
       <a href="Main.dc.html" class="mv-btn" style="margin-top:24px">Explorar lojas</a>
@@ -173,11 +199,49 @@
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { tab: 'active' };
+    this.state = { tab: 'active', asked: {} };
+  }
+  /* Resumo do que o cliente já viu de cada pedido; quando muda, toca o som certo. */
+  snapshot() {
+    const M = window.MOVA, snap = {};
+    M.orders.active.concat(M.orders.past).forEach((o) => { snap[o.uuid] = o.status + '|' + (o.payment && o.payment.state); });
+    return snap;
   }
   componentDidMount() {
+    const M = window.MOVA;
     // Ao ver os pedidos, as novidades ficam marcadas como lidas.
-    window.MOVA.markNotificationsRead();
+    M.markNotificationsRead();
+    this.snap = this.snapshot();
+    // Atualiza sozinho de 20 em 20 s e toca um som quando o estado muda (pagamento confirmado, a preparar, a caminho, entregue).
+    this.timer = window.setInterval(() => {
+      if (document.hidden) { return; }
+      Promise.all([M.reloadOrders(), M.reloadNotifs()]).then(() => {
+        const next = this.snapshot(), S = window.MovaSound;
+        let sound = '';
+        Object.keys(next).forEach((id) => {
+          if (this.snap[id] === undefined || this.snap[id] === next[id]) { return; }
+          const [st, pay] = next[id].split('|'), [ost, opay] = this.snap[id].split('|');
+          if (st !== ost) { sound = st === 'delivered' ? 'delivered' : (st === 'cancelled' ? 'error' : 'processing'); }
+          else if (pay !== opay) { sound = pay === 'confirmed' ? 'success' : (pay === 'rejected' ? 'error' : sound); }
+        });
+        this.snap = next;
+        if (sound && S) { S.play(sound); }
+        this.setState({ tick: Date.now() });
+      });
+    }, 20000);
+  }
+  componentWillUnmount() { if (this.timer) { window.clearInterval(this.timer); } }
+  answer(o, received) {
+    const M = window.MOVA, G = window.MovaCustomer;
+    const mark = (patch) => this.setState((st) => ({ asked: Object.assign({}, st.asked, { [o.uuid]: Object.assign({}, st.asked[o.uuid], patch) }) }));
+    if ((this.state.asked[o.uuid] || {}).busy) { return; }
+    mark({ busy: true, err: '' });
+    G.rpc('confirm_receipt', { p_order: o.uuid, p_received: received }).then((r) => {
+      if (!r.ok) { mark({ busy: false, err: (r.error && r.error !== 'network') ? r.error : 'Sem ligação ao servidor. Tenta de novo.' }); return; }
+      o.received = received ? 'yes' : 'no';
+      if (window.MovaSound) { window.MovaSound.play(received ? 'success' : 'tap'); }
+      this.setState({ tick: Date.now() });
+    });
   }
   renderVals() {
     const M = window.MOVA;
@@ -200,7 +264,16 @@ class Component extends DCLogic {
         };
       });
       const pay = act.payment;
+      /* Ilustração e texto do estado: o que está a acontecer agora com este pedido. */
+      let art = '/art/recebida.webp', artAnim = 'mvpop .6s ease both', bannerTitle = 'Encomenda recebida', bannerText = 'A MOVA recebeu o teu pedido.';
+      if (pay.state === 'awaiting' || pay.state === 'rejected') { art = '/art/recebida.webp'; bannerTitle = pay.state === 'rejected' ? 'Falta corrigir o pagamento' : 'Falta só o pagamento'; bannerText = pay.state === 'rejected' ? 'Envia um novo comprovativo para avançarmos.' : 'Paga e envia o comprovativo para a MOVA começar.'; }
+      else if (act.status === 'pending' && pay.state === 'review') { art = '/art/a-processar.webp'; artAnim = 'mvwork 2.4s ease-in-out infinite'; bannerTitle = 'A tua encomenda está a ser processada'; bannerText = 'A MOVA está a confirmar o teu pagamento. Avisamos-te aqui.'; }
+      else if (act.status === 'pending' && pay.state === 'confirmed') { art = '/art/pago.webp'; bannerTitle = 'Pagamento confirmado'; bannerText = 'Já vamos começar a preparar a tua encomenda.'; }
+      else if (act.status === 'pending') { art = '/art/recebida.webp'; bannerTitle = 'Encomenda recebida'; bannerText = pay.state === 'cash' ? 'Pagas em dinheiro quando receberes.' : 'A MOVA já viu o teu pedido.'; }
+      else if (act.status === 'preparing') { art = '/art/processar.webp'; artAnim = 'mvwork 2.4s ease-in-out infinite'; bannerTitle = 'A preparar a tua encomenda'; bannerText = act.storeName + ' está a preparar o teu pedido.'; }
+      else if (act.status === 'on_the_way') { art = '/art/caminho.webp'; artAnim = 'mvdrive 2.8s ease-in-out infinite'; bannerTitle = 'A caminho!'; bannerText = 'O entregador já saiu com a tua encomenda.'; }
       return {
+        art: art, artAnim: artAnim, bannerTitle: bannerTitle, bannerText: bannerText,
         eta: act.eta || 'A caminho em breve', etaSize: act.eta ? 30 : 20, stage: act.steps[act.step].label, initials: act.initials, storeName: act.storeName,
         id: act.id, items: act.items, total: M.kz(act.total), steps: steps,
         hasPay: pay.state !== 'none', payText: pay.text, payMethod: pay.method, payNote: pay.note, payDot: PAY_DOT[pay.state] || '#C9C4D3',
@@ -209,15 +282,20 @@ class Component extends DCLogic {
       };
     });
     const news = M.notifications.slice(0, 5);
+    const ask = M.orders.past.filter((o) => o.status === 'delivered' && !o.received).slice(0, 2).map((o) => {
+      const st = this.state.asked[o.uuid] || {};
+      return { id: o.id, storeName: o.storeName, busy: !!st.busy, err: st.err || '', yes: () => this.answer(o, true), no: () => this.answer(o, false) };
+    });
     return {
+      ask: ask,
       count: M.cartCount(),
       tabs: tabDef.map((t) => ({
         label: t.label, on: s.tab === t.id,
         cls: s.tab === t.id ? 'on' : '',
         pick: () => this.setState({ tab: t.id })
       })),
-      showActive: s.tab === 'active' && (active.length > 0 || news.length > 0),
-      showEmpty: s.tab === 'active' && active.length === 0 && news.length === 0,
+      showActive: s.tab === 'active' && (active.length > 0 || news.length > 0 || ask.length > 0),
+      showEmpty: s.tab === 'active' && active.length === 0 && news.length === 0 && ask.length === 0,
       showPast: s.tab === 'past',
       hasNews: news.length > 0,
       news: news,

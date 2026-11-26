@@ -154,6 +154,18 @@ Em `/admin`: **Página inicial**, **Categorias**, **Lojas**, **Produtos e menus*
 - Funções: `place_order`, `attach_payment_proofs`, `review_payment`, `send_test_webhook`, `webhook_result`
   (`SECURITY DEFINER`, `search_path` vazio; auxiliares no esquema `private`, não exposto).
 
+### Etapa 5: compra curta, pagamentos Express/Referência, estados, favoritos e administração
+
+- **Compra curta** (`site/finalizar.js`): só localização exata (GPS, opcional), ponto de referência, nome e telemóvel. Ficam guardados no perfil (`customers.delivery_*`) para a próxima compra. «Pagar» abre uma folha para escolher o método; só depois a encomenda é criada (`place_order`).
+- **Métodos de pagamento** (tabela `payment_methods`, editável no painel em Configurações): Multicaixa Express e Pagamento por Referência (entidade + referência), cada um com logótipo (`logo_url`: `/art/pay-express.webp`, `/art/pay-multicaixa.webp`) e dados com botão «Copiar».
+- **Estados com ilustração** (`site/art/*.webp`, transparentes): encomenda recebida, a processar, pagamento aprovado, a preparar, a caminho, entregue, carrinho/favoritos vazios. As páginas Pedidos e Pagamento atualizam sozinhas (20 s / 10 s) e tocam um som quando o estado muda.
+- **Sons** (`site/mova-sound.js`): gerados no navegador (Web Audio, sem ficheiros). O cliente pode silenciar; o administrador tem o botão do altifalante.
+- **Receção** (`confirm_receipt`): depois de «Entregue», o cliente responde «Sim, recebi» ou «Não recebi»; o administrador vê a resposta na encomenda.
+- **Perfil**: foto (bucket `avatars`, pasta do próprio cliente) e **Favoritos** (`favorites`, corações nas páginas da loja e do produto, lista em `favoritos.html`).
+- **Painel**: notificações clicáveis que abrem a encomenda; aviso em baixo com som para «Nova encomenda» e «Comprovativo recebido» (Aprovar/Recusar sem sair do ecrã); **Remover** em categorias, lojas (arquiva se houver encomendas), produtos, entregadores e banners; módulo **Clientes** (melhores clientes, editar, bloquear, remover); biblioteca de imagens (`site/media/library.json`, vazia até haver fotos).
+- **Remover/bloquear clientes** usa a Edge Function `admin-users` (a única que usa a chave de serviço, injetada pelo Supabase; nunca está no código). Recusa remover clientes com encomendas.
+- **Ainda não feito**: e-mails (precisam de um domínio verificado no Resend ou de outro serviço de envio, e de recolher o e-mail do cliente), importação de pastas do Google Drive, notificações push (OneSignal sem canais ativos) e fotos do Unsplash (conta do conector por confirmar).
+
 ## Design
 
 Roxo MOVA como identidade (`#180D32` fundo escuro, `#5415D9` marca) e **vermelho vivo `#E5233D`** para ações, preços,

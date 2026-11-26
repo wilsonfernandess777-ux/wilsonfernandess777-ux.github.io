@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOVA — Favoritos</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#180D32">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/brand/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/mova.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<script src="/config.js"></script>
+<script src="/customer-guard.js"></script>
+<script src="/mova-sound.js"></script>
+<script src="/mova-data.js" data-runtime="off" data-fresh="1" data-needs="favs"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F7F6FA}
+  button{font-family:inherit}
+  h1,h2,h3,p{margin:0}
+  a{color:inherit;text-decoration:none}
+  [hidden]{display:none !important}
+  a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
+  .top{padding-bottom:64px !important}
+  .bar{position:relative;display:flex;align-items:center;gap:14px}
+  .back{width:46px;height:46px;flex:none;border-radius:16px;background:rgba(255,255,255,0.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center}
+  .bar h1{font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-0.03em}
+  .steps{position:relative;margin-top:12px;font-size:13.5px;font-weight:500;color:rgba(255,255,255,0.8)}
+  #app{margin-top:-40px}
+  main{flex:1;padding:0 var(--gx) 32px;display:flex;flex-direction:column;gap:16px;position:relative}
+  .card{position:relative;background:#FFFFFF;border-radius:26px;box-shadow:var(--sh-2);padding:18px}
+  .card h2{font-size:16px;font-weight:800;letter-spacing:-0.02em;margin-bottom:6px}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #F1EEF6}
+  .row:first-of-type{border-top:0}
+  .row a.go{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+  .ini{width:52px;height:52px;flex:none;border-radius:16px;background:#EFE8FD;color:#5415D9;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;overflow:hidden}
+  .ini img{width:100%;height:100%;object-fit:cover;display:block}
+  .tx{min-width:0}
+  .nm{font-size:14.5px;line-height:1.25;font-weight:800;letter-spacing:-0.01em;overflow-wrap:anywhere}
+  .dt{margin-top:2px;font-size:12.5px;font-weight:500;color:#6B6578}
+  .pr{font-size:13.5px;font-weight:800;color:#D01C34;margin-top:2px}
+  .heart{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:#FFE9EC;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s ease}
+  .heart:active{transform:scale(.9)}
+  .empty-fav{text-align:center;padding:30px 18px}
+  .empty-fav img{width:160px;height:160px;object-fit:contain;animation:float 3.6s ease-in-out infinite}
+  .empty-fav p{margin-top:8px;font-size:14px;line-height:1.55;color:#6B6578}
+  .cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:18px;border:0;border-radius:999px;background:var(--grad-red);color:#FFFFFF;font-size:15px;font-weight:800;box-shadow:var(--sh-red)}
+  .spin{display:flex;align-items:center;justify-content:center;min-height:200px;font-size:14px;font-weight:600;color:#6B6578}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  @media (prefers-reduced-motion:reduce){.empty-fav img{animation:none}}
+</style>
+</head>
+<body>
+<div class="mv-page">
+  <header class="top mv-hero">
+   <div class="mv-hero-in slim narrow" style="padding-bottom:64px">
+    <div class="bar">
+      <a class="back" href="/Perfil.dc.html" aria-label="Voltar ao perfil">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      </a>
+      <h1>Favoritos</h1>
+    </div>
+    <p class="steps" id="steps">As lojas e os produtos de que mais gostas.</p>
+   </div>
+  </header>
+  <main id="app" class="mv-shell narrow" aria-live="polite"><div class="spin">A carregar…</div></main>
+</div>
+<script src="/favoritos.js"></script>
+</body>
+</html>

@@ -67,7 +67,8 @@
     tile: tile,
     brand: { name: 'Mova', slogan: 'Tudo perto. Tudo chega.' },
     city: 'Huambo',
-    user: { name: '', phone: '', email: '', address: '' },
+    user: { name: '', phone: '', email: '', address: '', reference: '', lat: null, lng: null, accuracy: null, avatarPath: '', avatar: '' },
+    favorites: { products: [], stores: [] },
     categories: [],
     banners: [],
     stores: [],
@@ -93,7 +94,13 @@
   M.discount = function (p) { return p.old ? Math.round((1 - p.price / p.old) * 100) : 0; };
   M.cartCount = function () { var n = 0; for (var i = 0; i < M.cart.length; i++) { n += M.cart[i].qty; } return n; };
 
-  function imgUrl(path) { return path && CFG ? CFG.supabaseUrl + '/storage/v1/object/public/catalog/' + path : ''; }
+  /* Caminho do bucket "catalog", ficheiro do próprio site (/art/…, /media/…) ou endereço https completo. */
+  function imgUrl(path) {
+    if (!path || !CFG) { return ''; }
+    if (/^https:\/\//i.test(path) || path.charAt(0) === '/') { return path; }
+    return CFG.supabaseUrl + '/storage/v1/object/public/catalog/' + path;
+  }
+  function avatarUrl(path) { return path && CFG ? CFG.supabaseUrl + '/storage/v1/object/public/avatars/' + path : ''; }
   function initialsOf(name) {
     var w = String(name || '').trim().split(/\s+/).filter(Boolean);
     return ((w[0] || '?').charAt(0) + (w.length > 1 ? w[1].charAt(0) : '')).toUpperCase();
@@ -120,6 +127,7 @@
   function sortBy(list, fn) { return list.slice().sort(function (a, b) { var x = fn(a), y = fn(b); return x < y ? -1 : (x > y ? 1 : 0); }); }
   M.fmtWhen = fmtWhen;
   M.imgUrl = imgUrl;
+  M.avatarUrl = avatarUrl;
 
   /* ---------------------------------------------------------------- pedidos à API */
   function rest(path, authed) {
@@ -375,18 +383,24 @@
   /* ---------------------------------------------------------------- dados do cliente */
   function loadMe() {
     var s = G.session();
-    M.user = { name: '', phone: (s && s.user && s.user.phone) || '', email: (s && s.user && s.user.email) || '', address: '' };
+    M.user = { name: '', phone: (s && s.user && s.user.phone) || '', email: (s && s.user && s.user.email) || '', address: '', reference: '', lat: null, lng: null, accuracy: null, avatarPath: '', avatar: '' };
     if (!(s && s.user)) { return Promise.resolve(); }
-    return rest('customers?select=full_name,phone,email,address&id=eq.' + s.user.id, true).then(function (r) {
+    return rest('customers?select=full_name,phone,email,address,delivery_reference,delivery_lat,delivery_lng,delivery_accuracy_m,avatar_path&id=eq.' + s.user.id, true).then(function (r) {
       var c = r.ok && r.data && r.data[0];
-      if (c) { M.user = { name: c.full_name || '', phone: c.phone || M.user.phone, email: c.email || M.user.email, address: c.address || '' }; }
+      if (c) {
+        M.user = {
+          name: c.full_name || '', phone: c.phone || M.user.phone, email: c.email || M.user.email, address: c.address || '',
+          reference: c.delivery_reference || '', lat: c.delivery_lat == null ? null : Number(c.delivery_lat), lng: c.delivery_lng == null ? null : Number(c.delivery_lng),
+          accuracy: c.delivery_accuracy_m == null ? null : Number(c.delivery_accuracy_m), avatarPath: c.avatar_path || '', avatar: avatarUrl(c.avatar_path)
+        };
+      }
     });
   }
 
   function loadPayments() {
-    return rest('payment_methods?select=id,code,name,kind,instructions,account_holder,account_details,requires_proof&is_active=eq.true&order=sort_order.asc', true).then(function (r) {
+    return rest('payment_methods?select=id,code,name,kind,instructions,account_holder,account_details,requires_proof,logo_url&is_active=eq.true&order=sort_order.asc', true).then(function (r) {
       M.paymentMethods = r.ok && r.data ? r.data.map(function (m) {
-        return { id: m.id, code: m.code, name: m.name, kind: m.kind, instructions: m.instructions || '', holder: m.account_holder || '', details: m.account_details || '', requiresProof: !!m.requires_proof };
+        return { id: m.id, code: m.code, name: m.name, kind: m.kind, instructions: m.instructions || '', holder: m.account_holder || '', details: m.account_details || '', requiresProof: !!m.requires_proof, logo: imgUrl(m.logo_url) };
       }) : [];
     });
   }
@@ -420,11 +434,12 @@
       id: o.code, uuid: o.id, status: o.status, storeName: st.name || 'Loja', initials: initialsOf(st.name || 'Loja'),
       eta: etaText(st.eta_min_minutes, st.eta_max_minutes), items: items.join(', '), total: Number(o.total) || 0,
       step: step == null ? 0 : step, steps: steps, date: fmtDay(o.created_at),
-      label: o.status === 'cancelled' ? 'Cancelada' : 'Entregue', payment: paymentOf(o)
+      label: o.status === 'cancelled' ? 'Cancelada' : 'Entregue', payment: paymentOf(o),
+      received: o.received_answer || '', paid: !!(o.payments || []).length && (o.payments || []).every(function (p) { return p.status === 'confirmed'; })
     };
   }
   function loadOrders() {
-    return rest('orders?select=id,code,status,total,created_at,updated_at,checkout_id,stores(name,eta_min_minutes,eta_max_minutes),order_items(product_name,quantity),payments(id,method,status,proof_path,review_note,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
+    return rest('orders?select=id,code,status,total,created_at,updated_at,checkout_id,received_answer,stores(name,eta_min_minutes,eta_max_minutes),order_items(product_name,quantity),payments(id,method,status,proof_path,review_note,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
       var list = r.ok && r.data ? r.data.map(mapOrder) : [];
       M.orders = {
         active: list.filter(function (o) { return o.status !== 'delivered' && o.status !== 'cancelled'; }),
@@ -433,16 +448,43 @@
     });
   }
   function loadNotifs() {
-    return rest('notifications?select=id,title,body,is_read,created_at,order_id&order=created_at.desc&limit=15', true).then(function (r) {
+    return rest('notifications?select=id,title,body,is_read,created_at,order_id,kind&order=created_at.desc&limit=15', true).then(function (r) {
       var list = r.ok && r.data ? r.data : [];
-      M.notifications = list.map(function (n) { return { id: n.id, title: n.title, body: n.body || '', unread: !n.is_read, when: fmtWhen(n.created_at) }; });
+      M.notifications = list.map(function (n) { return { id: n.id, title: n.title, body: n.body || '', unread: !n.is_read, when: fmtWhen(n.created_at), kind: n.kind || 'info', orderId: n.order_id || '' }; });
       M.unread = list.filter(function (n) { return !n.is_read; }).length;
     });
   }
+  /* ---------------------------------------------------------------- favoritos (produtos e lojas) */
+  function loadFavorites() {
+    return rest('favorites?select=product_id,store_id&order=created_at.desc&limit=300', true).then(function (r) {
+      var list = r.ok && r.data ? r.data : [];
+      M.favorites = {
+        products: list.filter(function (f) { return f.product_id; }).map(function (f) { return f.product_id; }),
+        stores: list.filter(function (f) { return f.store_id; }).map(function (f) { return f.store_id; })
+      };
+    });
+  }
+  M.isFav = function (kind, id) { return (kind === 'store' ? M.favorites.stores : M.favorites.products).indexOf(id) > -1; };
+  /* Liga/desliga o coração. Responde logo (otimista) e volta atrás se o servidor recusar. */
+  M.toggleFav = function (kind, id) {
+    var list = kind === 'store' ? M.favorites.stores : M.favorites.products, i = list.indexOf(id), on = i === -1;
+    if (on) { list.unshift(id); } else { list.splice(i, 1); }
+    var col = kind === 'store' ? 'store_id' : 'product_id';
+    var req = on ? G.api('POST', '/rest/v1/favorites', { body: (function () { var b = {}; b[col] = id; b.customer_id = G.session().user.id; return b; })(), prefer: 'return=minimal' })
+                 : G.api('DELETE', '/rest/v1/favorites?' + col + '=eq.' + encodeURIComponent(id));
+    return req.then(function (r) {
+      if (!r.ok && !(on && r.status === 409)) { if (on) { list.splice(list.indexOf(id), 1); } else { list.unshift(id); } return { ok: false, on: !on }; }
+      return { ok: true, on: on };
+    });
+  };
   M.markNotificationsRead = function () {
     if (!M.unread) { return Promise.resolve(); }
     return G.api('PATCH', '/rest/v1/notifications?is_read=eq.false', { body: { is_read: true } }).then(function () { M.unread = 0; });
   };
+
+  M.reloadOrders = loadOrders;
+  M.reloadNotifs = loadNotifs;
+  M.reloadMe = loadMe;
 
   /* ---------------------------------------------------------------- arranque */
   function css() {
@@ -511,6 +553,7 @@
     if (NEEDS.indexOf('payments') > -1) { jobs.push(loadPayments()); }
     if (NEEDS.indexOf('orders') > -1) { jobs.push(loadOrders()); }
     if (NEEDS.indexOf('notifs') > -1) { jobs.push(loadNotifs()); }
+    if (NEEDS.indexOf('favs') > -1) { jobs.push(loadFavorites()); }
     Promise.all(jobs).then(function () {
       loadCart();
       M.ready = true;

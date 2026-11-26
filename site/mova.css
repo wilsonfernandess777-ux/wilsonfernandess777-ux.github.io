@@ -308,3 +308,6 @@ input::placeholder,textarea::placeholder{color:#756F82;opacity:1}
 .prof-row{display:flex;align-items:center;gap:14px;min-height:72px;padding:0 18px;transition:background .2s ease}
 .prof-row:hover{background:#FAF8FE}
 .prof-ic{width:46px;height:46px;flex:none;border-radius:16px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 18px -8px rgba(24,13,50,.35)}
+
+/* Distintivo do Netlify (deploy preview): não faz parte da app. */
+iframe#nl-badge-frame { display: none !important; }

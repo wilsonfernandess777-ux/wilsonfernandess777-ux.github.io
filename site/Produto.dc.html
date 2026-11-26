@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
-<script src="/mova-data.js"></script>
+<script src="/mova-sound.js"></script>
+<script src="/mova-data.js" data-needs="favs"></script>
 </head>
 <body>
 <x-dc>
@@ -188,10 +189,10 @@ class Component extends DCLogic {
       onNote: (e) => this.setState({ noteLen: e.target.value.length, note: e.target.value }),
       inc: () => this.setState((x) => ({ qty: Math.min(x.qty + 1, 20) })),
       dec: () => this.setState((x) => ({ qty: Math.max(x.qty - 1, 1) })),
-      fav: s.fav,
-      favColor: s.fav ? '#E5233D' : '#180D32',
-      favFo: s.fav ? '1' : '0.16',
-      toggleFav: () => this.setState((x) => ({ fav: !x.fav })),
+      fav: M.isFav('product', p.id),
+      favColor: M.isFav('product', p.id) ? '#E5233D' : '#180D32',
+      favFo: M.isFav('product', p.id) ? '1' : '0.16',
+      toggleFav: () => { if (!p.id) { return; } M.toggleFav('product', p.id).then((r) => { if (r.ok && r.on && window.MovaSound) { window.MovaSound.play('tap'); } this.setState({ favTick: Date.now() }); }); this.setState({ favTick: Date.now() }); },
       addToCart: () => {
         const missing = {};
         let bad = false;

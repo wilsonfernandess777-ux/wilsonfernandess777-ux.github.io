@@ -108,12 +108,7 @@
 
   <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
     <main class="empty" style="flex:1;justify-content:center">
-      <div aria-hidden="true" style="position:relative;width:148px;height:148px;display:flex;align-items:center;justify-content:center;animation:mvfloat 3.6s ease-in-out infinite">
-        <span style="position:absolute;inset:0;border-radius:50%;background:#EFE8FD"></span>
-        <span style="position:absolute;inset:22px;border-radius:50%;background:#FFFFFF;box-shadow:0 12px 28px rgba(84,21,217,0.16)"></span>
-        <span style="position:relative;display:flex"><dc-import name="Icon" glyph="bag" size="52" color="#5415D9" duo="1" hint-size="52px,52px"></dc-import></span>
-        <span style="position:absolute;right:14px;top:14px;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#FF4D5E,#E5233D)"></span>
-      </div>
+      <img src="/art/vazio.webp" alt="" width="176" height="176" style="width:176px;height:176px;object-fit:contain;animation:mvfloat 3.6s ease-in-out infinite">
       <h2 style="margin:28px 0 0;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-0.03em">O teu carrinho está vazio</h2>
       <p style="margin:10px 0 0;font-size:14px;line-height:1.55;font-weight:500;color:#6B6578">Tudo perto. Tudo chega. Escolhe os teus favoritos e junta produtos de várias lojas num só pedido.</p>
       <a href="Main.dc.html" class="mv-btn" style="margin-top:26px">Explorar lojas</a>
