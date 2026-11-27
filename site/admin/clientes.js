@@ -66,6 +66,7 @@
             '<div class="li-tags"><span class="tag tag-ok">' + esc(A.int(c.orders_count)) + (Number(c.orders_count) === 1 ? ' encomenda' : ' encomendas') + '</span>' +
             '<span class="tag">Pagou ' + esc(kz(Number(c.paid_total))) + '</span>' + (c.blocked ? '<span class="tag tag-off">Bloqueado</span>' : '') + '</div></div>' +
             '<div class="li-act"><a class="mini" href="#clientes/' + esc(c.id) + '">' + ic('edit', 16) + 'Ver / editar</a>' +
+            (c.blocked ? '' : '<a class="mini" href="#notificacoes/' + esc(c.id) + '">' + ic('bell', 16) + 'Notificar</a>') +
             '<button class="mini" type="button" data-block="' + esc(c.id) + '">' + (c.blocked ? ic('lock-open', 16) + 'Desbloquear' : ic('ban', 16) + 'Bloquear') + '</button>' +
             '<button class="mini mini-danger" type="button" data-remove="' + esc(c.id) + '">' + ic('trash', 16) + 'Remover</button></div></li>';
         }).join('');

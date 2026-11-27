@@ -164,7 +164,7 @@ Em `/admin`: **Página inicial**, **Categorias**, **Lojas**, **Produtos e menus*
 - **Perfil**: foto (bucket `avatars`, pasta do próprio cliente) e **Favoritos** (`favorites`, corações nas páginas da loja e do produto, lista em `favoritos.html`).
 - **Painel**: notificações clicáveis que abrem a encomenda; aviso em baixo com som para «Nova encomenda» e «Comprovativo recebido» (Aprovar/Recusar sem sair do ecrã); **Remover** em categorias, lojas (arquiva se houver encomendas), produtos, entregadores e banners; módulo **Clientes** (melhores clientes, editar, bloquear, remover); biblioteca de imagens (`site/media/library.json`, vazia até haver fotos).
 - **Remover/bloquear clientes** usa a Edge Function `admin-users` (a única que usa a chave de serviço, injetada pelo Supabase; nunca está no código). Recusa remover clientes com encomendas.
-- **Ainda não feito**: e-mails (precisam de um domínio verificado no Resend ou de outro serviço de envio, e de recolher o e-mail do cliente), importação de pastas do Google Drive, notificações push (OneSignal sem canais ativos) e fotos do Unsplash (conta do conector por confirmar).
+- **Ainda não feito**: e-mails (precisam de um domínio verificado no Resend ou de outro serviço de envio, e de recolher o e-mail do cliente), importação de pastas do Google Drive, fotos do Unsplash (conta do conector por confirmar).
 
 ## Design
 
@@ -201,6 +201,19 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 - O projeto Supabase está na região `eu-west-1` (Irlanda). Os avisos de desempenho do Supabase só indicam índices
   ainda não usados (informativo); não há índices em falta.
 
+### Etapa 6: notificações enviadas pelo administrador
+
+- **Painel → Notificações**: o administrador escreve título e mensagem, escolhe o destino (início, uma loja ou um produto) e quem recebe: todos os clientes, quem ainda não comprou, quem não compra há 30 dias, os 20 melhores clientes ou um cliente (também há «Notificar» na lista de Clientes). Vê a pré-visualização e o número de clientes, confirma, e o envio fica no histórico com o estado do push.
+- **Dentro da app** (sempre funciona): `admin_send_notification` cria o aviso para cada cliente do público (tabela `notifications`, com `link` e `campaign_id`) e regista o envio em `notification_campaigns` (só o administrador lê; só as funções escrevem). Aparece no sino e em «Novidades» (Pedidos) e abre a loja ou o produto ao tocar. O destino só pode ser uma página da própria app. Contas bloqueadas não recebem.
+- **No ecrã do telemóvel (push)**: Edge Function `notify-push` (só administradores) envia o mesmo aviso pelo OneSignal a quem ativou as notificações. O telemóvel liga-se à conta do cliente por `external_id` = id da conta. A app do cliente só carrega o OneSignal quando o cliente quer ativar (botão «Ativar» no Início, ou a linha «Notificações» no Perfil) e pede a permissão nesse toque.
+- **Ligar o push (uma vez, só tu podes fazer, a chave é secreta)**:
+  1. OneSignal → a app → **Settings → Keys & IDs** → copia a **REST API Key**.
+  2. Supabase → projeto «Mova Startup» → **Edge Functions → Secrets** → cria `ONESIGNAL_API_KEY` com essa chave. Nunca a coloques no código, no GitHub nem numa conversa.
+  3. No painel → Notificações, o aviso passa a «Push no telemóvel ligado». Faz um teste: envia a ti próprio («Um cliente») depois de ativares as notificações no teu telemóvel.
+- **Android**: abre o site no Chrome e toca em «Ativar». **iPhone**: o iOS só deixa receber push se a MOVA estiver no Ecrã principal (Safari → Partilhar → **Adicionar ao Ecrã principal**), abrir a partir do ícone e tocar em «Ativar» (por isso o site tem `manifest.webmanifest` e ícones).
+- Ficheiros: `site/mova-push.js`, `site/OneSignalSDKWorker.js` (tem de ficar na raiz), `site/manifest.webmanifest`, `site/icons/`, `site/admin/notificacoes.js`, `supabase/functions/notify-push/`, migração `20261127063437_notificacoes_do_admin.sql`. O identificador da app OneSignal é público; a chave de envio nunca está no site.
+- **Não faz** (por não ter sido pedido): enviar push automático a cada mudança de estado da encomenda, agendar avisos, nem e-mails.
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de
@@ -209,8 +222,8 @@ dashboard com dados reais, Página inicial, Categorias, Lojas, Produtos e menus,
 pagamentos, Pagamentos, Entregadores, Configurações com webhook, sino); esquema, segurança e armazenamento no Supabase;
 build e publicação automática.
 
-Limites conhecidos: Favoritos e Ajuda aparecem como «Em breve»; o administrador entra ainda com Gmail + palavra-passe; os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); não há avisos push nem
-WhatsApp para clientes (só dentro da app); a app não mostra avaliações nem distância porque a base ainda não tem esses
+Limites conhecidos: Favoritos e Ajuda aparecem como «Em breve»; o administrador entra ainda com Gmail + palavra-passe; os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); os avisos push só chegam ao ecrã do telemóvel depois de ligada a chave do OneSignal e de o cliente ativar; não há
+WhatsApp para clientes; a app não mostra avaliações nem distância porque a base ainda não tem esses
 dados. Por desenvolver (próximas etapas, uma de cada vez): módulos Clientes, Promoções (descontos) e Relatórios.
 Se a leitura do dashboard falhar, os números aparecem a zero com um aviso; os dados de demonstração só aparecem com o
 interruptor ligado e vêm sempre identificados.

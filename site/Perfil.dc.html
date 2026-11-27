@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#180D32">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>MOVA — Perfil</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,6 +14,7 @@
 <script src="/customer-guard.js"></script>
 <script src="/mova-sound.js"></script>
 <script src="/mova-data.js" data-needs="me,favs"></script>
+<script src="/mova-push.js"></script>
 </head>
 <body>
 <x-dc>
@@ -80,7 +82,8 @@
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { busy: false, msg: '' }; }
+  constructor(props) { super(props); this.state = { busy: false, msg: '', pushBusy: false }; }
+  componentDidMount() { if (window.MovaPush) { window.MovaPush.warm(); } }
   /* Foto de perfil: reduz a imagem no telemóvel (lado maior 512 px), envia para o bucket "avatars" (pasta do próprio cliente) e guarda o caminho. */
   onPhotoFn(e) {
     const f = e && e.target && e.target.files && e.target.files[0];
@@ -120,10 +123,21 @@ class Component extends DCLogic {
     const initialsOf = (t) => t.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0)).join('').toUpperCase();
     const logout = (e) => { if (e && e.preventDefault) e.preventDefault(); if (window.MovaCustomer) window.MovaCustomer.signOut(); };
     const none = () => {};
+    // Notificações no telemóvel (ofertas e novidades enviadas pela MOVA).
+    const P = window.MovaPush, ps = P ? P.status() : 'no';
+    const PUSH_NOTE = { on: 'Ativas neste telemóvel', off: 'Toca para ativar ofertas e novidades', blocked: 'Bloqueadas. Ativa-as nas definições do navegador',
+      'ios-install': 'No iPhone: em Partilhar, escolhe «Adicionar ao Ecrã principal»', no: 'Não disponíveis neste navegador' };
+    const enablePush = (e) => {
+      if (e && e.preventDefault) { e.preventDefault(); }
+      if (!P || ps !== 'off' || this.state.pushBusy) { return; }
+      this.setState({ pushBusy: true });
+      P.enable().then(() => { if (P.status() === 'on' && window.MovaSound) { window.MovaSound.play('success'); } this.setState({ pushBusy: false }); });
+    };
     const rows = [
       { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html', act: none, bg: 'linear-gradient(135deg,#8B6BFF,#5415D9)', go: true },
       { glyph: 'pin', label: 'Onde entregamos', note: M.user.reference || M.user.address || 'Guardamos o ponto de entrega na tua primeira compra', href: '#', act: none, bg: 'linear-gradient(135deg,#FF6B6B,#E5233D)', go: false },
       { glyph: 'heart', label: 'Favoritos', note: (M.favorites.products.length + M.favorites.stores.length) ? (M.favorites.stores.length + ' lojas · ' + M.favorites.products.length + ' produtos') : 'Lojas e produtos guardados', href: 'favoritos.html', act: none, bg: 'linear-gradient(135deg,#FF86C0,#D6317F)', go: true },
+      { glyph: 'bell', label: 'Notificações', note: this.state.pushBusy ? 'A ativar…' : (PUSH_NOTE[ps] || ''), href: '#', act: enablePush, bg: 'linear-gradient(135deg,#FFB020,#F0860A)', go: ps === 'off' },
       { glyph: 'help', label: 'Ajuda', note: 'Perguntas e contacto', href: '#', act: none, bg: 'linear-gradient(135deg,#4CC3FA,#0A84C6)', soon: true },
       { glyph: 'logout', label: 'Terminar sessão', note: 'Sair desta conta neste dispositivo', href: '#', act: logout, bg: 'linear-gradient(135deg,#7A7487,#4A4457)', go: true }
     ];

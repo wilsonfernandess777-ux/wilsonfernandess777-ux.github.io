@@ -108,7 +108,9 @@
           });
         } catch (e) { /* o importante é limpar este dispositivo */ }
       }
-      window.location.replace('/entrar');
+      var go = function () { window.location.replace('/entrar'); };
+      var P = window.MovaPush;
+      if (P && P.status() === 'on') { var t = window.setTimeout(go, 2500); P.logout().then(function () { window.clearTimeout(t); go(); }, go); } else { go(); }
     }
   };
 

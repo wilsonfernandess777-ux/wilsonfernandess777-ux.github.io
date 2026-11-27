@@ -13,7 +13,7 @@ const delay = Number(process.env.LATENCY_MS) || 0; // atraso por pedido, só par
 const port = Number(process.env.PORT) || 8080;
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon'
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json'
 };
 
 // Os mesmos cabeçalhos que o Netlify aplica (lidos do netlify.toml): política de conteúdo do /admin/*, cache de /a/ e /c/, etc.
