@@ -28,7 +28,8 @@ function json(body: unknown, status = 200): Response {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Identificador PÚBLICO da app no OneSignal (não é segredo; também está no site).
 const ONESIGNAL_APP_ID = Deno.env.get("ONESIGNAL_APP_ID") ?? "2b7bb45e-f5f6-4f62-a7c0-897cd90d036d";
-const SITE_URL = (Deno.env.get("SITE_URL") ?? "https://lojasmova.netlify.app").replace(/\/+$/, "");
+// Endereço público do site (GitHub Pages). Quando o domínio www.lojasmova.com estiver ligado, define o segredo SITE_URL.
+const SITE_URL = (Deno.env.get("SITE_URL") ?? "https://wilsonfernandess777-ux.github.io").replace(/\/+$/, "");
 const CHUNK = 2000;
 
 export function pushPayload(campaign: { title: string; body: string | null; link: string | null }, ids: string[]) {
