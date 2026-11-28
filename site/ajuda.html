@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOVA — Ajuda</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#4318C9">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/brand/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/mova.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<script src="/config.js"></script>
+<script src="/customer-guard.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F7F6FA}
+  button{font-family:inherit}
+  h1,h2,p{margin:0}
+  a{color:inherit;text-decoration:none}
+  [hidden]{display:none !important}
+  a:focus-visible,button:focus-visible{outline:3px solid var(--brand-3);outline-offset:2px}
+  .bar{position:relative;display:flex;align-items:center;gap:14px}
+  .back{width:46px;height:46px;flex:none;border-radius:16px;display:flex;align-items:center;justify-content:center}
+  .bar h1{font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-0.03em}
+  .steps{position:relative;margin-top:12px;font-size:13.5px;font-weight:500;color:rgba(255,255,255,0.84)}
+  #app{margin-top:-40px}
+  main{flex:1;padding:0 var(--gx) 32px;display:flex;flex-direction:column;gap:16px;position:relative}
+  .card{position:relative;background:#FFFFFF;border-radius:26px;box-shadow:var(--sh-2);padding:18px}
+  .card h2{font-size:16px;font-weight:800;letter-spacing:-0.02em;margin-bottom:6px}
+  .card p{font-size:14px;line-height:1.55;color:#4A4457}
+  .ch{display:flex;align-items:center;gap:14px;min-height:64px;margin-top:12px;padding:10px 14px;border-radius:20px;background:#F7F4FD;box-shadow:inset 0 0 0 1px #E9E1FA;transition:transform .15s ease,background .2s ease}
+  .ch:hover{background:#EFE8FD}
+  .ch:active{transform:scale(.985)}
+  .ch .ic{width:44px;height:44px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;background:var(--grad-cta);box-shadow:var(--sh-cta)}
+  .ch .t{min-width:0;display:grid;gap:2px}
+  .ch .nm{font-size:14.5px;font-weight:800;letter-spacing:-0.01em}
+  .ch .dt{font-size:12.5px;font-weight:500;color:#6B6578;overflow-wrap:anywhere}
+  .hrs{margin-top:14px;font-size:13px;font-weight:600;color:#4A4457}
+  .empty{text-align:center;padding:26px 18px}
+  .empty img{width:150px;height:150px;object-fit:contain;display:block;margin:0 auto 6px}
+  .cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:16px;border:0;border-radius:999px;background:var(--grad-cta);color:#FFFFFF;font-size:15px;font-weight:800;box-shadow:var(--sh-cta);cursor:pointer}
+  .spin{display:flex;align-items:center;justify-content:center;min-height:200px;font-size:14px;font-weight:600;color:#6B6578}
+</style>
+</head>
+<body>
+<div class="mv-page">
+  <header class="top mv-hero">
+   <div class="mv-hero-in slim narrow" style="padding-bottom:64px">
+    <div class="bar">
+      <a class="back hero-btn" id="back" href="/Perfil.dc.html" aria-label="Voltar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      </a>
+      <h1>Ajuda e contacto</h1>
+    </div>
+    <p class="steps">Fala com a equipa da MOVA.</p>
+   </div>
+  </header>
+  <main id="app" class="mv-shell narrow" aria-live="polite"><div class="spin">A carregar…</div></main>
+</div>
+<script src="/ajuda.js"></script>
+</body>
+</html>

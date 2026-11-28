@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#180D32">
+<meta name="theme-color" content="#4318C9">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>MOVA — Carrinho</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -67,11 +67,11 @@
                     <div style="margin-top:2px;font-size:12px;line-height:1.4;font-weight:500;color:#6B6578">{{l.detail}}</div>
                   </sc-if>
                   <div style="margin-top:auto;padding-top:10px;display:flex;align-items:center;justify-content:space-between">
-                    <span style="font-size:15px;font-weight:800;letter-spacing:-0.02em;color:#D01C34">{{l.lineTotal}}</span>
+                    <span style="font-size:15px;font-weight:800;letter-spacing:-0.02em;color:#5415D9">{{l.lineTotal}}</span>
                     <div style="display:flex;align-items:center;background:#F7F6FA;border-radius:14px;padding:2px">
                       <button type="button" onClick="{{l.dec}}" aria-label="Diminuir quantidade de {{l.name}}" style="width:44px;height:36px;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="minus" size="16" color="#180D32" hint-size="16px,16px"></dc-import></button>
                       <span aria-live="polite" style="min-width:22px;text-align:center;font-size:14.5px;font-weight:800">{{l.qty}}</span>
-                      <button type="button" onClick="{{l.inc}}" aria-label="Aumentar quantidade de {{l.name}}" style="width:44px;height:36px;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="plus" size="16" color="#E5233D" sw="2.2" hint-size="16px,16px"></dc-import></button>
+                      <button type="button" onClick="{{l.inc}}" aria-label="Aumentar quantidade de {{l.name}}" style="width:44px;height:36px;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center"><dc-import name="Icon" glyph="plus" size="16" color="#5415D9" sw="2.2" hint-size="16px,16px"></dc-import></button>
                     </div>
                   </div>
                 </div>
@@ -100,9 +100,12 @@
           <span style="font-size:26px;font-weight:800;letter-spacing:-0.03em">{{total}}</span>
         </div>
         <button type="button" class="mv-btn" onClick="{{checkout}}" style="margin-top:18px;width:100%;min-height:58px;border-radius:19px;font-size:15.5px">
-          Finalizar compra
-          <dc-import name="Icon" glyph="next" size="18" color="#FFFFFF" sw="2.2" hint-size="18px,18px"></dc-import>
+          {{checkoutLabel}}
+          <dc-import name="Icon" glyph="next" size="18" color="#5415D9" sw="2.2" hint-size="18px,18px"></dc-import>
         </button>
+        <sc-if value="{{isGuest}}" hint-placeholder-val="{{ false }}">
+          <p style="margin:12px 4px 0;text-align:center;font-size:12.5px;line-height:1.45;font-weight:500;color:rgba(255,255,255,0.82)">Precisas de uma conta para pagar. O teu carrinho fica guardado.</p>
+        </sc-if>
       </section>
     </main>
   </sc-if>
@@ -123,7 +126,7 @@
       <div role="status" style="position:absolute;left:16px;right:16px;bottom:calc(100% + 12px);max-width:560px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:20px;background:#180D32;color:#FFFFFF;box-shadow:0 16px 36px rgba(24,13,50,0.34);animation:mvtoast .35s ease">
         <span style="flex:1;min-width:0;font-size:13.5px;font-weight:600;line-height:1.35">{{toast}}</span>
         <sc-if value="{{canUndo}}" hint-placeholder-val="{{ false }}">
-          <button type="button" onClick="{{undo}}" style="min-height:44px;padding:0 14px;border:0;border-radius:14px;background:rgba(255,255,255,0.12);color:#FF8F9C;font-size:13.5px;font-weight:800;cursor:pointer">Desfazer</button>
+          <button type="button" onClick="{{undo}}" style="min-height:44px;padding:0 14px;border:0;border-radius:14px;background:rgba(255,255,255,0.12);color:#CDBBFF;font-size:13.5px;font-weight:800;cursor:pointer">Desfazer</button>
         </sc-if>
       </div>
     </sc-if>
@@ -214,7 +217,9 @@ class Component extends DCLogic {
         this.setState((st) => ({ removed: null, tick: st.tick + 1 }));
         this.flash('Produto reposto no carrinho', false);
       },
-      checkout: () => { window.location.href = '/finalizar'; }
+      checkout: () => { if (!window.MovaCustomer.loggedIn()) { window.MovaCustomer.requireLogin('compra', '/finalizar'); return; } window.location.href = '/finalizar'; },
+      isGuest: !window.MovaCustomer.loggedIn(),
+      checkoutLabel: window.MovaCustomer.loggedIn() ? 'Finalizar compra' : 'Entrar para finalizar'
     };
   }
 }

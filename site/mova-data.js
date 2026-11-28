@@ -471,6 +471,7 @@
   M.isFav = function (kind, id) { return (kind === 'store' ? M.favorites.stores : M.favorites.products).indexOf(id) > -1; };
   /* Liga/desliga o coração. Responde logo (otimista) e volta atrás se o servidor recusar. */
   M.toggleFav = function (kind, id) {
+    if (!G.loggedIn()) { G.requireLogin('favoritos'); return Promise.resolve({ ok: false, on: false, login: true }); }
     var list = kind === 'store' ? M.favorites.stores : M.favorites.products, i = list.indexOf(id), on = i === -1;
     if (on) { list.unshift(id); } else { list.splice(i, 1); }
     var col = kind === 'store' ? 'store_id' : 'product_id';
@@ -495,13 +496,13 @@
     var st = document.createElement('style');
     st.textContent =
       'x-dc{display:none!important}' +
-      '#mv-boot{position:fixed;inset:0;z-index:2147483000;background:linear-gradient(160deg,#180D32 0%,#2A1068 60%,#4A14C4 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;box-sizing:border-box;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#FFFFFF;text-align:center}' +
+      '#mv-boot{position:fixed;inset:0;z-index:2147483000;background:linear-gradient(160deg,#4318C9 0%,#5B2BE6 60%,#7C55EE 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;box-sizing:border-box;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#FFFFFF;text-align:center}' +
       '#mv-boot img{width:146px;height:60px;display:block}' +
       '#mv-boot .bar{width:120px;height:4px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden;position:relative}' +
-      '#mv-boot .bar::after{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,#FF4D5E,#E5233D);border-radius:99px;animation:mvboot 1s ease-in-out infinite}' +
+      '#mv-boot .bar::after{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,#9D7CFF,#5415D9);border-radius:99px;animation:mvboot 1s ease-in-out infinite}' +
       '@keyframes mvboot{0%{left:-40%}100%{left:100%}}' +
       '#mv-boot p{margin:0;max-width:300px;font-size:14.5px;line-height:1.45;font-weight:600;color:rgba(255,255,255,.88)}' +
-      '#mv-boot button{min-height:48px;padding:0 26px;border:0;border-radius:999px;background:linear-gradient(135deg,#FF4D5E,#E5233D 55%,#C3162F);color:#FFFFFF;font:800 14.5px inherit;font-family:inherit;cursor:pointer}';
+      '#mv-boot button{min-height:48px;padding:0 26px;border:0;border-radius:999px;background:linear-gradient(135deg,#7C55EE,#5B2BE6 48%,#4A14C4);color:#FFFFFF;font:800 14.5px inherit;font-family:inherit;cursor:pointer}';
     document.head.appendChild(st);
   }
   var splash = null;
@@ -553,11 +554,14 @@
     css();
     if (RUNTIME) { showSplash(); }
     var jobs = [loadCatalog()];
-    if (NEEDS.indexOf('me') > -1) { jobs.push(loadMe()); }
-    if (NEEDS.indexOf('payments') > -1) { jobs.push(loadPayments()); }
-    if (NEEDS.indexOf('orders') > -1) { jobs.push(loadOrders()); }
-    if (NEEDS.indexOf('notifs') > -1) { jobs.push(loadNotifs()); }
-    if (NEEDS.indexOf('favs') > -1) { jobs.push(loadFavorites()); }
+    /* Visitante (sem conta): só o catálogo público. Os dados da conta (perfil, pedidos, avisos, favoritos) só com sessão. */
+    if (G.loggedIn()) {
+      if (NEEDS.indexOf('me') > -1) { jobs.push(loadMe()); }
+      if (NEEDS.indexOf('payments') > -1) { jobs.push(loadPayments()); }
+      if (NEEDS.indexOf('orders') > -1) { jobs.push(loadOrders()); }
+      if (NEEDS.indexOf('notifs') > -1) { jobs.push(loadNotifs()); }
+      if (NEEDS.indexOf('favs') > -1) { jobs.push(loadFavorites()); }
+    }
     Promise.all(jobs).then(function () {
       loadCart();
       M.ready = true;

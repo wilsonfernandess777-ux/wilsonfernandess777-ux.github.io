@@ -1,10 +1,24 @@
 /* MOVA · guarda da app do cliente.
-   Corre no topo de cada ecrã do cliente. Se não houver sessão guardada neste navegador, leva o cliente ao
-   ecrã "Entrar / Criar conta" (/entrar). A sessão fica guardada no navegador até o cliente terminar a sessão.
+   Corre no topo de cada ecrã do cliente. Qualquer pessoa pode ver lojas, produtos e o carrinho sem conta (visitante).
+   Os ecrãs que precisam de conta (finalizar a compra, pedidos, perfil, favoritos) levam o visitante ao ecrã
+   "Entrar / Criar conta" (/entrar) e, depois de entrar, voltam ao sítio onde ele estava. A sessão fica guardada
+   no navegador até o cliente terminar a sessão.
    Isto é só experiência de utilização: a proteção real dos dados está nas políticas RLS do Supabase. */
 (function () {
   'use strict';
   var KEY = 'mova.customer.session';
+
+  /* Ecrãs que precisam de conta e o motivo mostrado no ecrã de entrar. Todos os outros são públicos. */
+  var NEEDS_ACCOUNT = [['finalizar', 'compra'], ['pedidos', 'pedidos'], ['perfil', 'perfil'], ['favoritos', 'favoritos']];
+  function whyFor(path) {
+    var p = String(path || '').toLowerCase();
+    for (var i = 0; i < NEEDS_ACCOUNT.length; i++) { if (p.indexOf(NEEDS_ACCOUNT[i][0]) > -1) { return NEEDS_ACCOUNT[i][1]; } }
+    return '';
+  }
+  function loginUrl(why, next) {
+    var n = next || (window.location.pathname + window.location.search);
+    return '/entrar?next=' + encodeURIComponent(n) + (why ? '&why=' + encodeURIComponent(why) : '');
+  }
 
   function load() {
     try {
@@ -20,7 +34,8 @@
   }
   function expired() {
     try { window.localStorage.removeItem(KEY); } catch (e) { /* nada a limpar */ }
-    window.location.replace('/entrar?next=' + encodeURIComponent(window.location.pathname + window.location.search));
+    var why = whyFor(window.location.pathname);
+    if (why) { window.location.replace(loginUrl(why)); }   // ecrã com conta: pede para entrar de novo; nos públicos continua como visitante
   }
 
   /* Devolve (como Promise) um token de acesso válido. Renova-o com o refresh_token quando está a acabar
@@ -90,6 +105,10 @@
 
   window.MovaCustomer = {
     key: KEY,
+    /* true se este navegador tem uma conta com sessão iniciada */
+    loggedIn: function () { var s = load(); return !!(s && s.refresh_token && s.user && s.user.id); },
+    /* Leva o visitante a entrar / criar conta e depois volta aqui (ou a «next»). `why`: compra | favoritos | pedidos | perfil */
+    requireLogin: function (why, next) { window.location.assign(loginUrl(why, next)); },
     /* { access_token, refresh_token, expires_at, user: { id, email, phone } } ou null */
     session: load,
     token: token,
@@ -115,7 +134,8 @@
   };
 
   var s = load();
-  if (!(s && s.refresh_token)) {
-    window.location.replace('/entrar?next=' + encodeURIComponent(window.location.pathname + window.location.search));
+  var needs = whyFor(window.location.pathname);
+  if (!(s && s.refresh_token) && needs) {
+    window.location.replace(loginUrl(needs));
   }
 })();

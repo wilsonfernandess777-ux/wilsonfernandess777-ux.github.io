@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#180D32">
+<meta name="theme-color" content="#4318C9">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>MOVA — Início</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,7 +28,7 @@
     <div class="mv-hero-in">
       <div class="hero-art" aria-hidden="true">
         <span class="t t1" style="background:linear-gradient(145deg,#FFA05C,#F2541B)"><dc-import name="Icon" glyph="burger" size="72" color="#FFFFFF" duo="1" fo="0.3" hint-size="72px,72px"></dc-import></span>
-        <span class="t t2" style="background:linear-gradient(145deg,#FF6B6B,#E5233D 60%,#B3197F)"><dc-import name="Icon" glyph="bike" size="84" color="#FFFFFF" hint-size="84px,84px"></dc-import></span>
+        <span class="t t2" style="background:linear-gradient(145deg,#9D7CFF,#5B2BE6 60%,#3A12B8)"><dc-import name="Icon" glyph="bike" size="84" color="#FFFFFF" hint-size="84px,84px"></dc-import></span>
         <span class="t t3" style="background:linear-gradient(145deg,#4CC3FA,#0A84C6)"><dc-import name="Icon" glyph="pill" size="68" color="#FFFFFF" duo="1" fo="0.3" hint-size="68px,68px"></dc-import></span>
       </div>
       <div class="hero-top">
@@ -36,7 +36,7 @@
         <a class="hero-btn" href="Pedidos.dc.html" aria-label="{{bellLabel}}">
           <dc-import name="Icon" glyph="bell" size="22" color="#FFFFFF" duo="1" fo="0.2" hint-size="22px,22px"></dc-import>
           <sc-if value="{{hasUnread}}" hint-placeholder-val="{{ false }}">
-            <span aria-hidden="true" style="position:absolute;top:10px;right:11px;width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#FF4D5E,#E5233D);box-shadow:0 0 0 2px #2A1068"></span>
+            <span aria-hidden="true" style="position:absolute;top:10px;right:11px;width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#FFB020,#FF7A1A);box-shadow:0 0 0 2px #4A14C4"></span>
           </sc-if>
         </a>
       </div>
@@ -61,7 +61,7 @@
         </form>
       </div>
       <div class="hero-trust" aria-hidden="true">
-        <span><dc-import name="Icon" glyph="bike" size="18" color="#FF8F9C" hint-size="18px,18px"></dc-import>Entrega rápida</span>
+        <span><dc-import name="Icon" glyph="bike" size="18" color="#CDBBFF" hint-size="18px,18px"></dc-import>Entrega rápida</span>
         <span><dc-import name="Icon" glyph="shield" size="18" color="#B9A2FF" duo="1" hint-size="18px,18px"></dc-import>Pagamento seguro</span>
         <span><dc-import name="Icon" glyph="check" size="18" color="#7DE3AE" hint-size="18px,18px"></dc-import>Lojas verificadas</span>
       </div>
@@ -110,10 +110,13 @@
         <h2 id="h-cat">{{t.categories}}</h2>
         <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
       </div>
-      <div class="mv-row wrap" style="--min:104px;gap:4px;padding-bottom:6px">
-        <sc-for list="{{cats}}" as="c" hint-placeholder-count="6">
-          <a class="cat-tile" href="{{c.href}}">
-            <span class="cat-ic" style="background:{{c.tileBg}};box-shadow:0 14px 24px -10px {{c.tileGlow}}"><dc-import name="Icon" glyph="{{c.glyph}}" size="30" color="#FFFFFF" duo="1" fo="0.28" sw="1.8" hint-size="30px,30px"></dc-import></span>
+      <div class="cat-row">
+        <sc-for list="{{cats}}" as="c" hint-placeholder-count="8">
+          <a class="cat-pic" href="{{c.href}}" aria-label="{{c.aria}}">
+            <span class="im">
+              <dc-import name="Photo" tone="{{c.tone}}" glyph="{{c.glyph}}" img="{{c.img}}" hint-size="100%,100%"></dc-import>
+              <sc-if value="{{c.soon}}" hint-placeholder-val="{{ false }}"><span class="soon">Em breve</span></sc-if>
+            </span>
             <span class="lb">{{c.label}}</span>
           </a>
         </sc-for>
@@ -241,7 +244,7 @@
     <section aria-label="Porquê a MOVA" style="order:99">
       <div class="mv-why">
         <div class="w"><i style="background:linear-gradient(135deg,#8B6BFF,#5415D9)"><dc-import name="Icon" glyph="pin" size="24" color="#FFFFFF" duo="1" fo="0.3" hint-size="24px,24px"></dc-import></i><div><b>Tudo perto</b><span>Lojas do teu bairro, a poucos minutos de ti.</span></div></div>
-        <div class="w"><i style="background:linear-gradient(135deg,#FF6B6B,#E5233D)"><dc-import name="Icon" glyph="bike" size="24" color="#FFFFFF" hint-size="24px,24px"></dc-import></i><div><b>Tudo chega</b><span>Entrega à porta, com o pedido sempre à vista.</span></div></div>
+        <div class="w"><i style="background:linear-gradient(135deg,#9D7CFF,#5415D9)"><dc-import name="Icon" glyph="bike" size="24" color="#FFFFFF" hint-size="24px,24px"></dc-import></i><div><b>Tudo chega</b><span>Entrega à porta, com o pedido sempre à vista.</span></div></div>
         <div class="w"><i style="background:linear-gradient(135deg,#4BE0A5,#12A06A)"><dc-import name="Icon" glyph="shield" size="24" color="#FFFFFF" duo="1" fo="0.3" hint-size="24px,24px"></dc-import></i><div><b>Pagamento seguro</b><span>A MOVA confirma o teu pagamento antes de avançar.</span></div></div>
       </div>
     </section>
@@ -257,7 +260,7 @@
           <span style="font-size:14px;font-weight:800;line-height:1.2">Adicionado ao carrinho</span>
           <span style="font-size:12px;font-weight:500;color:rgba(255,255,255,0.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{toast}}</span>
         </span>
-        <a href="Carrinho.dc.html" style="font-size:13px;font-weight:800;color:#FF8F9C;padding:10px 4px">Ver carrinho</a>
+        <a href="Carrinho.dc.html" style="font-size:13px;font-weight:800;color:#CDBBFF;padding:10px 4px">Ver carrinho</a>
       </div>
     </sc-if>
     <dc-import name="Nav" active="home" count="{{count}}" hint-size="100%,92px"></dc-import>
@@ -304,11 +307,11 @@ class Component extends DCLogic {
       banner: M.banners[bi] || {},
       dots: M.banners.length < 2 ? [] : M.banners.map((b, i) => ({
         w: i === bi ? 24 : 8,
-        bg: i === bi ? 'linear-gradient(90deg,#FF4D5E,#E5233D)' : '#D3C2F7',
+        bg: i === bi ? 'linear-gradient(90deg,#9D7CFF,#5415D9)' : '#D3C2F7',
         label: 'Ver promoção ' + (i + 1),
         go: () => this.setState({ bi: i })
       })),
-      cats: M.categories.map((c) => Object.assign({}, c, { href: 'Categorias.dc.html?cat=' + c.id })),
+      cats: M.categories.slice(0, (window.matchMedia && window.matchMedia('(min-width:700px)').matches) ? 12 : 8).map((c) => { const n = M.stores.filter((x) => x.cat === c.id).length; return Object.assign({}, c, { href: 'Categorias.dc.html?cat=' + c.id, soon: n === 0, aria: c.label + (n === 0 ? ', em breve' : ', ' + n + (n === 1 ? ' loja' : ' lojas')) }); }),
       search: (e) => {
         if (e && e.preventDefault) { e.preventDefault(); }
         const f = e && e.target;

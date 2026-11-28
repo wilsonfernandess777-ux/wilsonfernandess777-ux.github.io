@@ -23,14 +23,14 @@ body{margin:0}
     <div style="position:relative;height:132px;border-radius:22px 22px 0 0;overflow:hidden">
       <dc-import name="Photo" tone="{{p.tone}}" glyph="{{p.glyph}}" img="{{p.img}}" hint-size="100%,132px"></dc-import>
       <sc-if value="{{badge}}" hint-placeholder-val="{{ false }}">
-        <span style="position:absolute;top:10px;left:10px;background:linear-gradient(135deg,#FF4D5E,#E5233D);color:#FFFFFF;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;line-height:1.2;box-shadow:0 6px 14px -4px rgba(229,35,61,.55)">{{badge}}</span>
+        <span style="position:absolute;top:10px;left:10px;background:linear-gradient(135deg,#FFB020,#FF7A1A);color:#FFFFFF;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;line-height:1.2;box-shadow:0 6px 14px -4px rgba(255,122,26,.5)">{{badge}}</span>
       </sc-if>
     </div>
     <div style="padding:16px 14px 14px">
       <div style="font-size:14px;line-height:1.3;font-weight:700;letter-spacing:-0.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px">{{p.name}}</div>
       <div style="margin-top:4px;font-size:12px;line-height:1.3;font-weight:500;color:#6B6578;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{storeName}}</div>
       <div style="margin-top:10px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
-        <span style="font-size:16px;font-weight:800;letter-spacing:-0.02em;color:#D01C34">{{price}}</span>
+        <span style="font-size:16px;font-weight:800;letter-spacing:-0.02em;color:#5415D9">{{price}}</span>
         <sc-if value="{{old}}" hint-placeholder-val="{{ false }}">
           <span style="font-size:12px;font-weight:500;color:#85808E;text-decoration:line-through">{{old}}</span>
         </sc-if>
@@ -55,8 +55,8 @@ class Component extends DCLogic {
       price: M.kz(p.price),
       old: p.old ? M.kz(p.old) : '',
       badge: p.old ? '-' + M.discount(p) + '%' : '',
-      btnBg: added ? 'linear-gradient(135deg,#7C55EE,#5415D9)' : 'linear-gradient(135deg,#FF4D5E,#E5233D 60%,#C3162F)',
-      btnShadow: added ? '0 8px 16px -2px rgba(84,21,217,.45)' : '0 8px 16px -2px rgba(229,35,61,.5)',
+      btnBg: added ? 'linear-gradient(135deg,#4BE0A5,#12A06A)' : 'linear-gradient(135deg,#7C55EE,#5B2BE6 48%,#4A14C4)',
+      btnShadow: added ? '0 8px 16px -2px rgba(18,160,106,.45)' : '0 8px 16px -2px rgba(84,21,217,.5)',
       href: p.href || 'Produto.dc.html?produto=' + p.id,
       btnGlyph: added ? 'check' : 'plus',
       btnAnim: added ? 'mvpop .45s cubic-bezier(.2,.9,.3,1.4)' : 'none'

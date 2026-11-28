@@ -39,6 +39,38 @@
     return n;
   }
 
+  /* Porque é que pedimos a conta (vem do ecrã onde o visitante estava). */
+  var WHY = {
+    compra: 'Para finalizar a compra, entra ou cria a tua conta. O teu carrinho fica guardado.',
+    favoritos: 'Entra ou cria a tua conta para guardar os teus favoritos.',
+    pedidos: 'Entra ou cria a tua conta para veres os teus pedidos e novidades.',
+    perfil: 'Entra ou cria a tua conta para veres o teu perfil.'
+  };
+  (function () {
+    var why = new URLSearchParams(window.location.search).get('why');
+    var el = $('why');
+    if (why && Object.prototype.hasOwnProperty.call(WHY, why) && el) { $('why-text').textContent = WHY[why]; el.hidden = false; }
+  })();
+
+  /* O que o visitante pôs no carrinho antes de entrar passa para o carrinho da conta (sem perder nada). */
+  function mergeGuestCart(uid) {
+    try {
+      var guest = JSON.parse(window.localStorage.getItem('mova.cart.v1.anon') || '[]');
+      if (!Array.isArray(guest) || !guest.length || !uid) { return; }
+      var key = 'mova.cart.v1.' + uid, mine = [];
+      try { mine = JSON.parse(window.localStorage.getItem(key) || '[]'); } catch (e) { mine = []; }
+      if (!Array.isArray(mine)) { mine = []; }
+      guest.forEach(function (g) {
+        if (!g || typeof g.pid !== 'string') { return; }
+        var hit = null;
+        mine.forEach(function (m) { if (m && m.id === g.id) { hit = m; } });
+        if (hit) { hit.qty = Math.min(20, (parseInt(hit.qty, 10) || 1) + (parseInt(g.qty, 10) || 1)); } else { mine.push(g); }
+      });
+      window.localStorage.setItem(key, JSON.stringify(mine));
+      window.localStorage.removeItem('mova.cart.v1.anon');
+    } catch (e) { /* sem armazenamento: o carrinho do visitante fica como está */ }
+  }
+
   /* Já tem sessão: segue para a app. */
   var existing = loadSession();
   if (existing && existing.refresh_token) {
@@ -131,6 +163,7 @@
   /* Guarda a sessão e segue para a app (a navegação também ajuda o navegador a oferecer guardar a palavra-passe). */
   function enter(session, errorId, btnId, label) {
     if (!saveSession(session)) { busy(btnId, false, label); setError(errorId, MSG.storage); return; }
+    mergeGuestCart(session.user && session.user.id);
     window.location.replace(nextUrl());
   }
 

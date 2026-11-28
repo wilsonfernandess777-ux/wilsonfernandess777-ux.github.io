@@ -11,18 +11,18 @@
 <helmet>
 <style>
 body{margin:0}
-.mv-nav{background:#FFFFFF;border-radius:26px 26px 0 0;box-shadow:0 -10px 32px rgba(24,13,50,0.10);padding:12px 10px calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+.mv-nav{margin:0 10px calc(8px + env(safe-area-inset-bottom,0px));padding:8px 6px;border-radius:30px;display:flex;justify-content:space-between;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);box-shadow:0 14px 38px rgba(46,16,112,.2),0 2px 6px rgba(46,16,112,.06),inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.65)}
 .mv-nav a{position:relative;flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .mv-nav a:focus-visible{outline:2px solid #5415D9;outline-offset:2px;border-radius:14px}
 .mv-nav .pill{position:relative;width:56px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;transition:background .25s ease,transform .2s ease}
 .mv-nav a:active .pill{transform:scale(.94)}
-.mv-nav .on-pill{background:linear-gradient(135deg,#EFE8FD,#FFE9EC)}
-.mv-nav .bar{position:absolute;top:-12px;left:50%;margin-left:-13px;width:26px;height:4px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,#FF4D5E,#E5233D)}
-.mv-nav .badge{position:absolute;top:-6px;right:3px;min-width:19px;height:19px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#FF4D5E,#E5233D);color:#FFFFFF;font-size:11px;font-weight:800;line-height:19px;text-align:center;box-shadow:0 0 0 2px #FFFFFF,0 4px 10px rgba(229,35,61,.45)}
+.mv-nav .on-pill{background:linear-gradient(135deg,rgba(239,232,253,.95),rgba(214,198,252,.9));box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 6px 14px -6px rgba(84,21,217,.4)}
+.mv-nav .bar{position:absolute;top:-8px;left:50%;margin-left:-13px;width:26px;height:4px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,#9D7CFF,#5415D9)}
+.mv-nav .badge{position:absolute;top:-6px;right:3px;min-width:19px;height:19px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:linear-gradient(135deg,#FFB020,#FF7A1A);color:#FFFFFF;font-size:11px;font-weight:800;line-height:19px;text-align:center;box-shadow:0 0 0 2px #FFFFFF,0 4px 10px rgba(255,122,26,.45)}
 @media (min-width:700px){
-  .mv-nav{max-width:540px;margin:0 auto 16px;border-radius:28px;padding-bottom:12px;box-shadow:0 20px 48px rgba(24,13,50,0.24),0 0 0 1px rgba(24,13,50,0.04)}
-  .mv-nav .bar{top:-12px}
+  .mv-nav{max-width:540px;margin:0 auto 16px}
 }
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.mv-nav{background:rgba(255,255,255,.97)}}
 </style>
 </helmet>
 <nav class="mv-nav" aria-label="Navegação principal">

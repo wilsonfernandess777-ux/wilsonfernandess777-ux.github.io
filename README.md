@@ -168,12 +168,12 @@ Em `/admin`: **Página inicial**, **Categorias**, **Lojas**, **Produtos e menus*
 
 ## Design
 
-Roxo MOVA como identidade (`#180D32` fundo escuro, `#5415D9` marca) e **vermelho vivo `#E5233D`** para ações, preços,
-promoções e avisos; coral `#FF6B6B` e magenta nos degradês; fundo `#F7F6FA`; categorias com cores vivas. Tudo vem de
-`site/mova.css` (variáveis `--ink`, `--brand`, `--red`, …) e do componente `Icon` (ícones com preenchimento suave).
-Responsivo: telemóvel (base), tablet a partir de 700 px (menu flutuante, grelhas) e computador a partir de 1040 px
-(Produto e Carrinho em duas colunas). O painel `/admin` usa os mesmos tons (`admin.css`). Âmbar só para avisos e
-estados pendentes.
+Branco + roxo MOVA (`#5415D9` / `#5B2BE6` / `#7C55EE`) com um toque de «liquid glass» (vidro fosco como no iPhone): o menu flutuante
+em baixo, o campo de pesquisa e os cartões sobre o cabeçalho roxo. Os botões de ação são roxos; laranja (`#FF7A1A`) só em
+selos, pontos e «em curso»; verde para «adicionado» e entrega grátis; **vermelho só para erros, ações de remover e corações**.
+Tudo vem de `site/mova.css` (variáveis `--ink`, `--brand`, …) e do componente `Icon`. Quem tem «reduzir transparência» ou um
+navegador sem `backdrop-filter` vê cores sólidas (`@supports` e `prefers-reduced-transparency`).
+Responsivo: telemóvel (base), tablet a partir de 700 px e computador a partir de 1040 px. O painel `/admin` usa os mesmos tons (`admin.css`).
 
 ## Velocidade
 
@@ -214,6 +214,16 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 - Ficheiros: `site/mova-push.js`, `site/OneSignalSDKWorker.js` (tem de ficar na raiz), `site/manifest.webmanifest`, `site/icons/`, `site/admin/notificacoes.js`, `supabase/functions/notify-push/`, migração `20261127063437_notificacoes_do_admin.sql`. O identificador da app OneSignal é público; a chave de envio nunca está no site.
 - **Não faz** (por não ter sido pedido): enviar push automático a cada mudança de estado da encomenda, agendar avisos, nem e-mails.
 
+### Etapa 7: acabamentos (tema, visitantes, categorias em fotos, ajuda)
+
+- **Tema**: botões e cabeçalhos roxos, liquid glass leve, sem vermelho nos botões (ver «Design»).
+- **Entrar / Criar conta**: o logótipo da MOVA aparece grande; quando o visitante vem do carrinho, dos favoritos, dos pedidos ou do perfil, vê porquê («Para finalizar a compra, entra ou cria a tua conta…») e, depois de entrar, **volta ao sítio onde estava** (`?next=`). «Explorar sem conta» leva ao Início.
+- **Visitantes**: Início, Categorias, Lojas, Produto, Carrinho e Ajuda abrem sem conta. O carrinho do visitante fica em `mova.cart.v1.anon` e **passa para a conta** ao entrar. Só pedem conta: `/finalizar`, Pedidos, Perfil, Favoritos (e o coração). A regra está em `site/customer-guard.js` (`MovaCustomer.requireLogin`).
+- **Início com categorias em fotos**: 8 categorias no telemóvel (12 em ecrãs maiores), em fotos redondas; tocar abre as lojas dessa categoria (`Categorias.dc.html?cat=<id>`); categorias sem lojas mostram «Em breve». Por baixo: **Restaurantes populares** e **Mais pedidos**, editáveis no painel (lojas: «Mostrar nos populares do Início»; produtos: «Mostrar nos mais pedidos do Início»; ordem e títulos em Página inicial).
+- **Fotos**: `site/media/*.webp` (+ `-thumb.webp`) e `site/media/library.json` (biblioteca de imagens do painel, 5 grupos). A migração `20261127193429_categorias_com_imagens.sql` cria 10 categorias iniciais com foto (`on conflict do nothing`; podem ser editadas, desativadas ou removidas no painel).
+- **Ajuda e contacto**: ecrã `ajuda.html` (Perfil → Ajuda) com WhatsApp, telefone, e-mail, horário e texto de boas-vindas. O que o administrador preenche em **Configurações → Ajuda e contacto** (tabela `help_info`, migração `20261128075757_ajuda_e_contacto.sql`) é o que aparece; se estiver vazio mostra «Contactos em breve». Nada é inventado.
+- **Verificação desta etapa**: testes de ponta a ponta no navegador (Playwright) com o Supabase simulado, porque a rede real não está acessível a partir do ambiente de desenvolvimento; o build (`scripts/build.mjs`) confirma os ficheiros obrigatórios e procura chaves secretas.
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de
@@ -222,7 +232,7 @@ dashboard com dados reais, Página inicial, Categorias, Lojas, Produtos e menus,
 pagamentos, Pagamentos, Entregadores, Configurações com webhook, sino); esquema, segurança e armazenamento no Supabase;
 build e publicação automática.
 
-Limites conhecidos: Favoritos e Ajuda aparecem como «Em breve»; o administrador entra ainda com Gmail + palavra-passe; os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); os avisos push só chegam ao ecrã do telemóvel depois de ligada a chave do OneSignal e de o cliente ativar; não há
+Limites conhecidos: o administrador entra ainda com Gmail + palavra-passe; os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); os avisos push só chegam ao ecrã do telemóvel depois de ligada a chave do OneSignal e de o cliente ativar; não há
 WhatsApp para clientes; a app não mostra avaliações nem distância porque a base ainda não tem esses
 dados. Por desenvolver (próximas etapas, uma de cada vez): módulos Clientes, Promoções (descontos) e Relatórios.
 Se a leitura do dashboard falhar, os números aparecem a zero com um aviso; os dados de demonstração só aparecem com o

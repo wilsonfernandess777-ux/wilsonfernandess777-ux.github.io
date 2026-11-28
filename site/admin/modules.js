@@ -141,7 +141,7 @@
     ov.className = 'lib-ov';
     ov.innerHTML = '<div class="lib" role="dialog" aria-modal="true" aria-label="Biblioteca de imagens"><div class="lib-head"><strong>Biblioteca de imagens</strong>' +
       '<button class="alert-x" type="button" data-lib-close aria-label="Fechar">' + ic('x', 18) + '</button></div><div class="lib-tabs" role="tablist"></div><div class="lib-grid" role="list"></div>' +
-      '<p class="fhint">Fotos gratuitas do Unsplash. Escolhe uma; podes trocá-la quando quiseres.</p></div>';
+      '<p class="fhint">Fotos da MOVA para escolher sem enviar ficheiros. Podes trocar a imagem quando quiseres.</p></div>';
     document.body.appendChild(ov);
     var tabs = ov.querySelector('.lib-tabs'), grid = ov.querySelector('.lib-grid'), groups = [];
     function close() { if (ov.parentNode) { ov.parentNode.removeChild(ov); } document.removeEventListener('keydown', onKey); if (prev && prev.focus) { prev.focus(); } }
@@ -541,7 +541,7 @@
         { key: 'cover_path', label: 'Imagem de capa', type: 'image', maxSide: 1400, tone: 'grill' },
         { key: 'is_active', label: 'Loja ativa (visível para os clientes)', type: 'check', group: 'Estado' },
         { key: 'is_verified', label: 'Loja verificada', type: 'check' },
-        { key: 'is_popular', label: 'Mostrar como popular', type: 'check' },
+        { key: 'is_popular', label: 'Mostrar nos populares do Início (restaurantes e lojas populares)', type: 'check' },
         { key: 'is_recommended', label: 'Mostrar como recomendada', type: 'check' }
       ];
     },
@@ -603,7 +603,7 @@
         { key: 'image_path', label: 'Imagem do produto', type: 'image', maxSide: 1000, tone: 'grill' },
         { key: 'sort_order', label: 'Ordem no menu', type: 'whole', hint: 'Números menores aparecem primeiro.', group: 'Estado' },
         { key: 'is_available', label: 'Disponível para encomendar', type: 'check' },
-        { key: 'is_popular', label: 'Mostrar como popular', type: 'check' },
+        { key: 'is_popular', label: 'Mostrar nos «mais pedidos» do Início', type: 'check' },
         { key: 'is_featured', label: 'Mostrar em destaque', type: 'check' }
       ];
     },
@@ -1202,15 +1202,16 @@
     el.innerHTML = head('Configurações', 'Pagamentos e avisos da plataforma.') + loadingHtml();
     Promise.all([
       api('GET', '/rest/v1/payment_methods?select=*&order=sort_order.asc,name.asc'),
-      api('GET', '/rest/v1/app_settings?select=*&limit=1')
+      api('GET', '/rest/v1/app_settings?select=*&limit=1'),
+      api('GET', '/rest/v1/help_info?select=*&limit=1')
     ]).then(function (res) {
       if (!alive(el)) { return; }
       if (!res[0].ok || !res[1].ok) { showError(el, res[0].error || res[1].error || 'Não foi possível carregar as configurações.', function () { settingsView(el); }); return; }
-      drawSettings(el, res[0].data || [], (res[1].data && res[1].data[0]) || { webhook_url: null, webhook_enabled: false });
+      drawSettings(el, res[0].data || [], (res[1].data && res[1].data[0]) || { webhook_url: null, webhook_enabled: false }, res[2].ok && res[2].data && res[2].data[0] ? res[2].data[0] : null);
     });
   }
 
-  function drawSettings(el, methods, cfg) {
+  function drawSettings(el, methods, cfg, help) {
     var SAMPLE = '{\n  "event": "order.created",\n  "text": "🛒 Nova encomenda MV-1001 · Burger House · Kz 8.500",\n  "content": "🛒 Nova encomenda MV-1001 · Burger House · Kz 8.500",\n  "sent_at": "2026-11-23T08:00:00Z",\n  "data": { "orders": "MV-1001", "total": 8500, "customer": "…", "phone": "…", "address": "…", "map": "…" }\n}';
     function methodItem(m) {
       var meta = [KIND_NAME[m.kind] || m.kind, m.account_holder ? 'Titular: ' + m.account_holder : '', m.kind === 'cash' ? '' : (m.account_details ? 'Dados preenchidos' : 'Sem dados para pagar')].filter(Boolean).map(esc).join(' · ');
@@ -1226,6 +1227,16 @@
       '<a class="btn btn-sm" href="#configuracoes/novo">' + ic('plus', 18) + 'Adicionar método</a></div>' +
       (anyActive ? '' : '<p class="notice-warn" role="status">Nenhum método está ativo. Os clientes não conseguem finalizar compras até ativares pelo menos um. Preenche os dados para pagar e ativa.</p>') +
       '<ul class="lst" id="pm-list">' + (methods.length ? methods.map(methodItem).join('') : '<li class="card mod-state">Ainda não há métodos de pagamento.</li>') + '</ul></section>' +
+
+      (help ? '<section class="card" aria-labelledby="h-help"><div class="card-head"><div><h2 class="card-title" id="h-help">Ajuda e contacto</h2>' +
+      '<p class="card-sub">É o que o cliente vê no ecrã «Ajuda» da app (Perfil > Ajuda). Só aparece o que preencheres.</p></div></div>' +
+      '<form class="form" id="help-form" novalidate><div class="gate-error form-error" id="help-error" role="alert" hidden></div>' +
+      '<div class="fld"><label class="gate-label" for="hp-wa">WhatsApp</label><input class="gate-input" id="hp-wa" type="tel" inputmode="tel" autocomplete="off" maxlength="18" placeholder="+244 923 000 000" value="' + esc(help.whatsapp || '') + '"></div>' +
+      '<div class="fld"><label class="gate-label" for="hp-tel">Telefone para ligar</label><input class="gate-input" id="hp-tel" type="tel" inputmode="tel" autocomplete="off" maxlength="18" placeholder="+244 923 000 000" value="' + esc(help.phone || '') + '"></div>' +
+      '<div class="fld"><label class="gate-label" for="hp-mail">E-mail de apoio</label><input class="gate-input" id="hp-mail" type="email" autocomplete="off" maxlength="200" placeholder="apoio@…" value="' + esc(help.email || '') + '"></div>' +
+      '<div class="fld"><label class="gate-label" for="hp-hrs">Horário de atendimento</label><input class="gate-input" id="hp-hrs" type="text" autocomplete="off" maxlength="120" placeholder="Todos os dias, das 8h às 20h" value="' + esc(help.hours || '') + '"></div>' +
+      '<div class="fld full"><label class="gate-label" for="hp-intro">Texto de boas-vindas (opcional)</label><textarea class="gate-input" id="hp-intro" rows="3" maxlength="600" placeholder="Diz como podemos ajudar.">' + esc(help.intro || '') + '</textarea></div>' +
+      '<div class="form-actions"><button class="btn gate-btn-inline" type="submit" id="hp-save">Guardar</button></div></form></section>' : '') +
 
       '<section class="card" aria-labelledby="h-wh"><div class="card-head"><div><h2 class="card-title" id="h-wh">Notificações por webhook</h2>' +
       '<p class="card-sub">Quando há uma encomenda nova ou um comprovativo recebido, a MOVA envia uma mensagem para o endereço que indicares (Make, Zapier, n8n, Slack, Discord…).</p></div></div>' +
@@ -1254,6 +1265,29 @@
         settingsView(el);
       });
     };
+
+    /* ajuda e contacto */
+    var hform = el.querySelector('#help-form');
+    if (hform) {
+      var herr = el.querySelector('#help-error'), hsave = el.querySelector('#hp-save');
+      hform.onsubmit = function (e) {
+        e.preventDefault();
+        var v = function (id) { return el.querySelector(id).value.trim(); };
+        var body = { whatsapp: v('#hp-wa') || null, phone: v('#hp-tel') || null, email: v('#hp-mail') || null, hours: v('#hp-hrs') || null, intro: v('#hp-intro') || null };
+        var bad = '';
+        if (body.whatsapp && !/^\+?[0-9 ]{9,18}$/.test(body.whatsapp)) { bad = 'O WhatsApp só pode ter números e espaços (por exemplo +244 923 000 000).'; }
+        else if (body.phone && !/^\+?[0-9 ]{9,18}$/.test(body.phone)) { bad = 'O telefone só pode ter números e espaços (por exemplo +244 923 000 000).'; }
+        else if (body.email && !/^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$/.test(body.email)) { bad = 'Escreve um e-mail válido (por exemplo apoio@exemplo.com).'; }
+        if (bad) { herr.textContent = bad; herr.hidden = false; return; }
+        herr.hidden = true; hsave.disabled = true; hsave.textContent = 'A guardar…';
+        api('PATCH', '/rest/v1/help_info?id=eq.true', { body: body, prefer: 'return=representation' }).then(function (r) {
+          if (!alive(el)) { return; }
+          hsave.disabled = false; hsave.textContent = 'Guardar';
+          if (!r.ok || !r.data || !r.data.length) { herr.textContent = r.error || 'Não foi possível guardar. Tenta de novo.'; herr.hidden = false; return; }
+          toast('Ajuda e contacto guardados. Já aparecem na app.');
+        });
+      };
+    }
 
     /* webhook */
     var form = el.querySelector('#wh-form'), err = el.querySelector('#wh-error'), urlIn = el.querySelector('#wh-url'), on = el.querySelector('#wh-on'), save = el.querySelector('#wh-save'), test = el.querySelector('#wh-test'), status = el.querySelector('#wh-status');

@@ -1,4 +1,110 @@
 {
-  "_nota": "Biblioteca de imagens para o painel. Cada grupo tem itens { path, label, thumb }. path começa por / (ficheiro do site) ou https://. Vazia até haver fotos.",
-  "groups": []
+  "_nota": "Biblioteca de imagens para o painel. Cada grupo tem itens { path, label, thumb }. path começa por / (ficheiro do site) ou https://.",
+  "groups": [
+    {
+      "label": "Tecnologia",
+      "items": [
+        {
+          "path": "/media/tecnologia-iphone.webp",
+          "thumb": "/media/tecnologia-iphone-thumb.webp",
+          "label": "Telemóveis"
+        },
+        {
+          "path": "/media/tecnologia-airpods.webp",
+          "thumb": "/media/tecnologia-airpods-thumb.webp",
+          "label": "Auriculares sem fios"
+        },
+        {
+          "path": "/media/tecnologia-relogios.webp",
+          "thumb": "/media/tecnologia-relogios-thumb.webp",
+          "label": "Relógios inteligentes"
+        },
+        {
+          "path": "/media/tecnologia-portatil.webp",
+          "thumb": "/media/tecnologia-portatil-thumb.webp",
+          "label": "Portáteis"
+        },
+        {
+          "path": "/media/tecnologia-auscultadores.webp",
+          "thumb": "/media/tecnologia-auscultadores-thumb.webp",
+          "label": "Auscultadores"
+        }
+      ]
+    },
+    {
+      "label": "Comida",
+      "items": [
+        {
+          "path": "/media/comida-hamburguer.webp",
+          "thumb": "/media/comida-hamburguer-thumb.webp",
+          "label": "Hambúrguer e batatas"
+        },
+        {
+          "path": "/media/comida-pizza.webp",
+          "thumb": "/media/comida-pizza-thumb.webp",
+          "label": "Pizza"
+        },
+        {
+          "path": "/media/mercado-frescos.webp",
+          "thumb": "/media/mercado-frescos-thumb.webp",
+          "label": "Supermercado e frescos"
+        }
+      ]
+    },
+    {
+      "label": "Saúde e beleza",
+      "items": [
+        {
+          "path": "/media/farmacia-medicamentos.webp",
+          "thumb": "/media/farmacia-medicamentos-thumb.webp",
+          "label": "Farmácia"
+        },
+        {
+          "path": "/media/beleza-perfume.webp",
+          "thumb": "/media/beleza-perfume-thumb.webp",
+          "label": "Perfumes"
+        },
+        {
+          "path": "/media/beleza-maquilhagem.webp",
+          "thumb": "/media/beleza-maquilhagem-thumb.webp",
+          "label": "Maquilhagem"
+        }
+      ]
+    },
+    {
+      "label": "Moda e desporto",
+      "items": [
+        {
+          "path": "/media/moda-sapatilhas.webp",
+          "thumb": "/media/moda-sapatilhas-thumb.webp",
+          "label": "Sapatilhas"
+        },
+        {
+          "path": "/media/desporto-futebol.webp",
+          "thumb": "/media/desporto-futebol-thumb.webp",
+          "label": "Futebol e desporto"
+        }
+      ]
+    },
+    {
+      "label": "Casa e brinquedos",
+      "items": [
+        {
+          "path": "/media/casa-eletrodomesticos.webp",
+          "thumb": "/media/casa-eletrodomesticos-thumb.webp",
+          "label": "Eletrodomésticos"
+        },
+        {
+          "path": "/media/casa-decoracao.webp",
+          "thumb": "/media/casa-decoracao-thumb.webp",
+          "label": "Decoração"
+        },
+        {
+          "path": "/media/brinquedos-urso.webp",
+          "thumb": "/media/brinquedos-urso-thumb.webp",
+          "label": "Brinquedos"
+        }
+      ]
+    }
+  ]
 }

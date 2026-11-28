@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#180D32">
+<meta name="theme-color" content="#4318C9">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>MOVA — Pedidos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
 <x-dc>
 <helmet>
 <style>
-@keyframes mvpulse{0%{box-shadow:0 0 0 0 rgba(229,35,61,.55)}70%{box-shadow:0 0 0 10px rgba(229,35,61,0)}100%{box-shadow:0 0 0 0 rgba(229,35,61,0)}}
+@keyframes mvpulse{0%{box-shadow:0 0 0 0 rgba(255,161,61,.6)}70%{box-shadow:0 0 0 10px rgba(255,161,61,0)}100%{box-shadow:0 0 0 0 rgba(255,161,61,0)}}
 @keyframes mvin{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:translateY(0)}}
 @keyframes mvfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @keyframes mvpop{0%{opacity:0;transform:scale(.6) rotate(-6deg)}60%{opacity:1;transform:scale(1.08) rotate(2deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
@@ -70,7 +70,7 @@
           <sc-for list="{{news}}" as="n" hint-placeholder-count="2">
             <a href="{{n.href}}" onClick="{{n.go}}" style="display:block;padding:11px 0;border-top:1px solid #F1EEF6;text-decoration:none;color:inherit;cursor:{{n.cursor}}">
               <div style="display:flex;align-items:center;gap:8px">
-                <sc-if value="{{n.unread}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="width:8px;height:8px;flex:none;border-radius:50%;background:linear-gradient(135deg,#FF4D5E,#E5233D)"></span></sc-if>
+                <sc-if value="{{n.unread}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="width:8px;height:8px;flex:none;border-radius:50%;background:linear-gradient(135deg,#FFB020,#FF7A1A)"></span></sc-if>
                 <span style="flex:1;min-width:0;font-size:14px;font-weight:800;letter-spacing:-0.01em">{{n.title}}</span>
                 <sc-if value="{{n.hasLink}}" hint-placeholder-val="{{ false }}"><dc-import name="Icon" glyph="chevr" size="18" color="#B3AEC0" hint-size="18px,18px"></dc-import></sc-if>
               </div>
@@ -89,7 +89,7 @@
                 <div style="font-size:12.5px;font-weight:600;color:rgba(255,255,255,0.72)">Chegada estimada</div>
                 <div style="margin-top:6px;font-size:{{a.etaSize}}px;line-height:1.05;font-weight:800;letter-spacing:-0.04em">{{a.eta}}</div>
               </div>
-              <span style="display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;font-weight:700"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#FF4D5E;animation:mvpulse 1.8s infinite"></span>{{a.stage}}</span>
+              <span style="display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;font-weight:700"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#FFA13D;animation:mvpulse 1.8s infinite"></span>{{a.stage}}</span>
             </div>
             <div style="position:relative;margin-top:18px;display:flex;align-items:center;gap:12px">
               <span style="width:44px;height:44px;flex:none;border-radius:15px;background:#FFFFFF;color:#5415D9;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;letter-spacing:-0.03em">{{a.initials}}</span>
@@ -133,7 +133,7 @@
                   </sc-if>
                   <span aria-hidden="true" style="position:relative;flex:none;width:32px;height:32px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:{{st.dotBg}};border:{{st.dotBorder}};animation:{{st.anim}}">
                     <sc-if value="{{st.done}}" hint-placeholder-val="{{ false }}"><dc-import name="Icon" glyph="check" size="16" color="#FFFFFF" sw="2.6" hint-size="16px,16px"></dc-import></sc-if>
-                    <sc-if value="{{st.now}}" hint-placeholder-val="{{ false }}"><span style="width:10px;height:10px;border-radius:50%;background:#E5233D"></span></sc-if>
+                    <sc-if value="{{st.now}}" hint-placeholder-val="{{ false }}"><span style="width:10px;height:10px;border-radius:50%;background:#FF7A1A"></span></sc-if>
                   </span>
                   <div style="padding-top:5px">
                     <div style="font-size:14.5px;line-height:1.2;font-weight:{{st.weight}};color:{{st.color}}">{{st.label}}</div>
@@ -151,7 +151,7 @@
             </div>
             <div style="flex:none;text-align:right">
               <div style="font-size:12.5px;font-weight:600;color:#6B6578">Total</div>
-              <div style="margin-top:4px;font-size:18px;font-weight:800;letter-spacing:-0.02em;color:#D01C34">{{a.total}}</div>
+              <div style="margin-top:4px;font-size:18px;font-weight:800;letter-spacing:-0.02em;color:#5415D9">{{a.total}}</div>
             </div>
           </section>
         </div>
@@ -260,7 +260,7 @@ class Component extends DCLogic {
           line: i < act.steps.length - 1,
           lineBg: done ? '#5415D9' : '#E2DCEE',
           dotBg: done ? '#5415D9' : '#FFFFFF',
-          dotBorder: done ? '2px solid #5415D9' : (now ? '2px solid #E5233D' : '2px solid #D9D2E8'),
+          dotBorder: done ? '2px solid #5415D9' : (now ? '2px solid #FF7A1A' : '2px solid #D9D2E8'),
           anim: now ? 'mvpulse 1.8s infinite' : 'none',
           weight: now ? 800 : 600,
           color: (done || now) ? '#211A2D' : '#6B6578'

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#180D32">
+<meta name="theme-color" content="#4318C9">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>MOVA — Categorias</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -58,8 +58,9 @@
     <main style="flex:1;padding:26px 0 36px;animation:mvin .3s ease">
       <div class="cat-grid">
         <sc-for list="{{tiles}}" as="c" hint-placeholder-count="6">
-          <button type="button" onClick="{{c.open}}" class="cat-card mv-lift" style="background:{{c.tileBg}};box-shadow:0 18px 30px -14px {{c.tileGlow}}">
-            <span class="ic"><dc-import name="Icon" glyph="{{c.glyph}}" size="28" color="#FFFFFF" duo="1" fo="0.3" hint-size="28px,28px"></dc-import></span>
+          <button type="button" onClick="{{c.open}}" class="cat-card pic mv-lift">
+            <span style="position:absolute;inset:0;display:block"><dc-import name="Photo" tone="{{c.tone}}" glyph="{{c.glyph}}" img="{{c.img}}" hint-size="100%,100%"></dc-import></span>
+            <span class="shade" aria-hidden="true"></span>
             <span class="tx">
               <span class="nm">{{c.label}}</span>
               <span class="ct">{{c.countText}}</span>
@@ -106,7 +107,7 @@
             <span style="position:absolute;inset:0;border-radius:50%;background:#EFE8FD"></span>
             <span style="position:absolute;inset:20px;border-radius:50%;background:#FFFFFF;box-shadow:0 12px 28px rgba(84,21,217,0.16)"></span>
             <span style="position:relative;display:flex"><dc-import name="Icon" glyph="search" size="44" color="#5415D9" duo="1" hint-size="44px,44px"></dc-import></span>
-            <span style="position:absolute;right:12px;top:12px;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#FF4D5E,#E5233D)"></span>
+            <span style="position:absolute;right:12px;top:12px;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#9D7CFF,#5415D9)"></span>
           </div>
           <h2>Nada encontrado para “{{q}}”</h2>
           <p>Experimenta outra palavra ou explora as categorias para ver o que há perto de ti.</p>
@@ -151,7 +152,7 @@
           <span style="position:absolute;inset:0;border-radius:50%;background:#EFE8FD"></span>
           <span style="position:absolute;inset:20px;border-radius:50%;background:#FFFFFF;box-shadow:0 12px 28px rgba(84,21,217,0.16)"></span>
           <span style="position:relative;display:flex"><dc-import name="Icon" glyph="{{selGlyph}}" size="44" color="#5415D9" duo="1" hint-size="44px,44px"></dc-import></span>
-          <span style="position:absolute;right:12px;top:12px;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#FF4D5E,#E5233D)"></span>
+          <span style="position:absolute;right:12px;top:12px;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#9D7CFF,#5415D9)"></span>
         </div>
         <h2>Ainda sem lojas em {{selLabel}}</h2>
         <p>Estamos a juntar as melhores lojas do {{city}}. Volta em breve ou explora outra categoria.</p>
@@ -170,7 +171,7 @@
           <span style="font-size:14px;font-weight:800;line-height:1.2">Adicionado ao carrinho</span>
           <span style="font-size:12px;font-weight:500;color:rgba(255,255,255,0.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{toast}}</span>
         </span>
-        <a href="Carrinho.dc.html" style="font-size:13px;font-weight:800;color:#FF8F9C;padding:10px 4px">Ver carrinho</a>
+        <a href="Carrinho.dc.html" style="font-size:13px;font-weight:800;color:#CDBBFF;padding:10px 4px">Ver carrinho</a>
       </div>
     </sc-if>
     <dc-import name="Nav" active="categories" count="{{count}}" hint-size="100%,92px"></dc-import>
@@ -231,7 +232,7 @@ class Component extends DCLogic {
       hasToast: !!s.toast,
       noSubmit: (e) => { if (e && e.preventDefault) { e.preventDefault(); } },
       onQuery: (e) => { const v = e && e.target ? e.target.value : ''; this.setState({ q: String(v || '').trim() }); },
-      tiles: M.categories.map((c) => ({ label: c.label, glyph: c.glyph, tileBg: c.tileBg, tileGlow: c.tileGlow, countText: word(n(c.id)), open: open(c.id) })),
+      tiles: M.categories.map((c) => ({ label: c.label, glyph: c.glyph, tone: c.tone, img: c.img, countText: word(n(c.id)), open: open(c.id) })),
       chips: M.categories.map((c) => ({ label: c.label, on: c.id === s.sel, cls: c.id === s.sel ? 'chip-b on' : 'chip-b', open: open(c.id) })),
       backToGrid: () => {
         const el = document.getElementById('q'); if (el) { el.value = ''; }
