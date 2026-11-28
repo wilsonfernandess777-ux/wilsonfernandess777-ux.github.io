@@ -14,6 +14,12 @@
 (function () {
   'use strict';
 
+  /* Sem o cabeçalho X-Frame-Options (o GitHub Pages não deixa defini-lo), o painel recusa-se a abrir dentro de outro
+     site: esconde-se e não arranca. Evita que alguém o ponha por baixo de uma página falsa para enganar cliques. */
+  try {
+    if (window.top !== window.self) { document.documentElement.style.display = 'none'; return; }
+  } catch (e) { document.documentElement.style.display = 'none'; return; }
+
   /* ---------------------------------------------------------------- Autenticação */
   var CFG = window.MOVA_CONFIG || {};
   var SESSION_KEY = 'mova.admin.session';

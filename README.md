@@ -10,7 +10,7 @@ Este repositório guarda o código-fonte da MOVA: a app do cliente, o painel adm
 | --- | --- |
 | **Claude** | Desenvolvimento e alterações do código |
 | **GitHub** (este repositório) | Código e histórico de versões |
-| **Netlify** | Hospedagem. Cada push para `main` constrói e publica o site |
+| **GitHub Pages** | Hospedagem. Cada push para `main` constrói (GitHub Actions) e publica o site. O Netlify deixou de ser necessário (o `netlify.toml` fica só como referência) |
 | **Supabase** (projeto "Mova Startup") | Base de dados, autenticação e armazenamento. Os dados vivem aqui e **não** são afetados por atualizações do código |
 
 ## Estrutura
@@ -30,10 +30,11 @@ site/                    O que é publicado
                          modules.js (Página inicial, Categorias, Lojas, Produtos e menus, Encomendas, Pagamentos, Entregadores, Configurações)
 design/                  Quadros de design (Identidade, Estados), canvas.json e brand/ (logótipo original em PNG, para gerar novas versões). Não são publicados
 supabase/migrations/     Migrações SQL versionadas (a única forma de mudar a base de dados)
-supabase/functions/      Edge Functions (admin-setup: criação única do administrador; customer-signup: criar conta e entrar com número de telemóvel). Não são publicadas no Netlify
+supabase/functions/      Edge Functions (admin-setup: criação única do administrador; customer-signup: criar conta e entrar com número de telemóvel). Não são publicadas com o site (ficam no Supabase)
 scripts/build.mjs        Build: gera dist/, verifica o site e aplica as otimizações de velocidade (ver "Velocidade")
 scripts/preview.mjs      Servidor local para ver dist/ (aplica os mesmos cabeçalhos do netlify.toml)
-netlify.toml             Build, pasta publicada, redirecionamentos, cache e cabeçalhos de segurança
+netlify.toml             Referência da hospedagem anterior (redirecionamentos, cache e cabeçalhos). O GitHub Pages não a lê
+.github/workflows/pages.yml   Publicação automática no GitHub Pages
 ```
 
 ## Correr localmente
@@ -49,17 +50,16 @@ O URL e a chave pública do Supabase vêm do ficheiro `supabase.public.json`. Se
 (por exemplo, para testes), define as variáveis `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, que têm prioridade.
 
 O build **recusa** chaves secretas (`sb_secret_…` ou JWT `service_role`) e falha se faltarem ficheiros
-ou ligações entre ecrãs. Se falhar, o Netlify não publica e mantém a última versão boa.
+ou ligações entre ecrãs. Se falhar, nada é publicado e fica no ar a última versão boa.
 
-## Publicação (Netlify)
+## Publicação (GitHub Pages)
 
-- Branch de produção: `main`. Cada push dispara o build e a publicação.
-- Comando de build: `node scripts/build.mjs`. Pasta publicada: `dist`.
-- Configuração do Supabase: `supabase.public.json` (só valores públicos: URL do projeto e chave publicável).
-  Opcionalmente, as variáveis `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` no Netlify (Site configuration →
-  Environment variables) têm prioridade sobre o ficheiro. **Nunca** uma chave secreta ou `service_role`.
-- A app do cliente é feita de páginas estáticas, por isso não há regra de SPA `/* → /index.html`.
-  `/` mostra o ecrã Início e `/admin` redireciona para `/admin/`.
+- Branch de produção: `main`. Cada push executa `.github/workflows/pages.yml`: `node scripts/build.mjs` (com todas as verificações) e publica a pasta `dist`. Se o build falhar, **nada** é publicado e continua no ar a última versão boa. Também se pode publicar à mão: separador **Actions → Publicar no GitHub Pages → Run workflow**.
+- **Ativar uma única vez** (só o dono do repositório pode): **Settings → Pages → Build and deployment → Source: GitHub Actions**. Em repositórios privados, o GitHub só deixa usar o Pages com um plano pago (Pro); no plano gratuito o repositório tem de ser público.
+- Não são precisos segredos: `supabase.public.json` só tem valores públicos (URL do projeto e chave publicável). **Nunca** uma chave secreta ou `service_role`.
+- **Endereço**: a app usa endereços a partir da raiz (`/entrar`, `/media/…`), por isso tem de ficar na raiz de um domínio: `https://www.lojasmova.com` (Settings → Pages → Custom domain, mais um registo `CNAME` de `www` para `wilsonfernandess777-ux.github.io` no DNS do domínio, e ativar «Enforce HTTPS») ou um repositório chamado `<utilizador>.github.io`. Num endereço de projeto (`<utilizador>.github.io/MOVA-STARTUP/`) **não funciona**.
+- O GitHub Pages não lê o `netlify.toml`, por isso o build trata disto: gera `index.html` (cópia do ecrã Início), há uma `404.html` da MOVA e o `/admin` leva a política de conteúdo dentro da página (e esconde-se se for aberto dentro de outro site, porque não há cabeçalho `X-Frame-Options`). Também deixa de haver cabeçalhos de cache longa: o GitHub Pages guarda cada ficheiro 10 minutos no navegador e depois só pergunta se mudou.
+- Depois de mudar o endereço do site: atualizar o segredo `SITE_URL` da função `notify-push` e o endereço do site na app do OneSignal (ligações dos avisos e push).
 
 ## Base de dados (Supabase)
 
@@ -103,7 +103,7 @@ telemóvel e palavra-passe. A entrada passa a ser por Gmail + palavra-passe. Reg
   para sempre (também se a conta for apagada mais tarde: o trinco `admin_setup` mantém-na fechada).
 - **Sem confirmação** por e-mail ou SMS e **sem recuperação de palavra-passe**. O número de telemóvel fica guardado
   apenas como dado (`admins.phone`); não é usado para entrar.
-- Só aceita endereços `@gmail.com`. A palavra-passe tem pelo menos 8 caracteres e nunca fica no código, no GitHub nem no Netlify.
+- Só aceita endereços `@gmail.com`. A palavra-passe tem pelo menos 8 caracteres e nunca fica no código nem no GitHub.
 - A criação é feita pela Edge Function `supabase/functions/admin-setup`, que usa a chave de serviço injetada pelo próprio
   Supabase. A regra "só uma vez" é aplicada na base de dados (`setup_is_open()` e `claim_first_admin()`, só chamáveis
   pela chave de serviço, com bloqueio contra pedidos simultâneos).
@@ -186,7 +186,7 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
   O preço final é sempre recalculado no servidor.
 - **Ficheiros com cache de 1 ano**: o motor (`support.js`), o estilo e os componentes são copiados para `/a/` e `/c/` com
   o hash no nome (`/a/support.<hash>.js`). Quando mudam, o nome muda. As páginas `.html` continuam a ser revalidadas,
-  por isso cada publicação chega logo. O `netlify.toml` define estes cabeçalhos; o `preview.mjs` aplica os mesmos.
+  por isso cada publicação chega logo. O `netlify.toml` define estes cabeçalhos (o `preview.mjs` aplica-os); **no GitHub Pages não existem**: os ficheiros com hash são guardados 10 minutos e depois revalidados (resposta 304, sem voltar a descarregar), um pouco menos rápido que a cache de 1 ano.
 - **Em paralelo**: a página pré-carrega o motor, os componentes e o logótipo e liga-se ao Supabase (`preconnect`) logo
   que chega, enquanto os dados são pedidos. Os scripts pequenos (`config`, guarda, `mova-data`, `entrar`, `finalizar`)
   vão dentro da página: menos um pedido antes de os dados começarem a ser pedidos. O motor já não volta a descarregar

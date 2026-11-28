@@ -1,4 +1,4 @@
-// MOVA · build do site para o Netlify (e para uso local).
+// MOVA · build do site para o GitHub Pages (e para o Netlify e uso local).
 // Sem dependências: só Node 18+.
 //
 // O que faz:
@@ -6,10 +6,12 @@
 //   2. Recusa chaves secretas (sb_secret_… ou JWT com role "service_role").
 //   3. Copia site/ para dist/ e gera dist/config.js com o URL e a chave pública.
 //   4. Verifica a integridade do site (ficheiros e ligações). Se algo falhar, o build falha
-//      e o Netlify não publica, ficando no ar a última versão boa.
+//      e nada é publicado, ficando no ar a última versão boa.
 //   5. Velocidade: dá a cada script, estilo e componente um nome com "impressão digital" (hash do conteúdo,
 //      em /a/ e /c/), para o navegador os guardar por muito tempo; escreve nas páginas as ligações a esses
 //      nomes; e pré-carrega o motor e os componentes em paralelo com os dados (ver README, "Velocidade").
+//   6. GitHub Pages: não lê o netlify.toml (sem redirecionamentos nem cabeçalhos). Por isso o build gera
+//      index.html (o ecrã Início) e põe no /admin, dentro da própria página, a política de conteúdo.
 
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -90,7 +92,7 @@ const problems = [];
 for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/modules.js', 'admin/admin.css',
   'brand/mova-logo.webp', 'brand/mova-mark.webp', 'brand/mova-logo-360.webp', 'brand/mova-mark-200.webp', 'brand/favicon-64.png', 'favicon.ico', 'apple-touch-icon.png',
   'entrar.html', 'entrar.js', 'customer-guard.js', 'finalizar.html', 'finalizar.js', 'mova-sound.js', 'favoritos.html', 'favoritos.js', 'ajuda.html', 'ajuda.js', 'admin/clientes.js', 'admin/notificacoes.js',
-  'mova-push.js', 'OneSignalSDKWorker.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png']) {
+  'mova-push.js', 'OneSignalSDKWorker.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', '404.html']) {
   if (!existsSync(join(out, f))) problems.push('ficheiro em falta: ' + f);
 }
 
@@ -251,6 +253,32 @@ if (process.env.MOVA_SPEED !== 'off') {
     }
   }
   if (speed.length) fail('\n  - ' + speed.join('\n  - '));
+  files.push(...walk(out).filter((x) => !files.includes(x)));
+}
+
+// ---------------------------------------------------------------- 6. GitHub Pages
+// 6a. A raiz "/" mostra o ecrã Início. No Netlify isto era um redirecionamento (netlify.toml); no GitHub Pages
+// tem de existir o ficheiro index.html. É uma cópia exata de Main.dc.html já otimizada (os componentes e
+// ficheiros com hash são referenciados por caminhos a partir da raiz, por isso funciona igual).
+{
+  const home = join(out, 'Main.dc.html');
+  if (!existsSync(home)) fail('Main.dc.html não existe, por isso não é possível gerar index.html.');
+  writeFileSync(join(out, 'index.html'), readFileSync(home));
+}
+
+// 6b. Painel /admin sem cabeçalhos: o GitHub Pages não deixa definir cabeçalhos, por isso a política de conteúdo
+// (só scripts do próprio site e ligações ao Supabase) vai dentro da página. Fica igual à do netlify.toml, menos
+// "frame-ancestors" (que só existe como cabeçalho; o admin.js esconde o painel se for aberto dentro de outro site).
+{
+  const adminPage = join(out, 'admin', 'index.html');
+  const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
+    "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com; connect-src 'self' https://*.supabase.co; base-uri 'self'; form-action 'self'";
+  let t = readFileSync(adminPage, 'utf8');
+  if (!/<meta charset="utf-8">/i.test(t)) fail('admin/index.html não tem <meta charset="utf-8">, onde o build põe a política de conteúdo.');
+  if (!t.includes('http-equiv="Content-Security-Policy"')) {
+    t = t.replace(/(<meta charset="utf-8">\s*)/i, (m) => m + '<meta http-equiv="Content-Security-Policy" content="' + csp + '">\n');
+    writeFileSync(adminPage, t);
+  }
   files.push(...walk(out).filter((x) => !files.includes(x)));
 }
 
