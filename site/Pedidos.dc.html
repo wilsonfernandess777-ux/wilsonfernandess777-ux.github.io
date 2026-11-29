@@ -13,7 +13,7 @@
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-sound.js"></script>
-<script src="/mova-data.js" data-needs="orders,notifs" data-fresh="1"></script>
+<script src="/mova-data.js" data-needs="orders" data-fresh="1"></script>
 <script src="/mova-push.js"></script>
 </head>
 <body>
@@ -63,23 +63,6 @@
           </div>
         </section>
       </sc-for>
-
-      <sc-if value="{{hasNews}}" hint-placeholder-val="{{ false }}">
-        <section aria-label="Novidades" class="white-card" style="padding:16px 18px 6px">
-          <h2 style="margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:-0.02em">Novidades</h2>
-          <sc-for list="{{news}}" as="n" hint-placeholder-count="2">
-            <a href="{{n.href}}" onClick="{{n.go}}" style="display:block;padding:11px 0;border-top:1px solid #F1EEF6;text-decoration:none;color:inherit;cursor:{{n.cursor}}">
-              <div style="display:flex;align-items:center;gap:8px">
-                <sc-if value="{{n.unread}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="width:8px;height:8px;flex:none;border-radius:50%;background:linear-gradient(135deg,#FFB020,#FF7A1A)"></span></sc-if>
-                <span style="flex:1;min-width:0;font-size:14px;font-weight:800;letter-spacing:-0.01em">{{n.title}}</span>
-                <sc-if value="{{n.hasLink}}" hint-placeholder-val="{{ false }}"><dc-import name="Icon" glyph="chevr" size="18" color="#B3AEC0" hint-size="18px,18px"></dc-import></sc-if>
-              </div>
-              <div style="margin-top:3px;font-size:12.5px;line-height:1.4;font-weight:500;color:#6B6578">{{n.body}}</div>
-              <div style="margin-top:3px;font-size:11.5px;font-weight:500;color:#85808E">{{n.when}}</div>
-            </a>
-          </sc-for>
-        </section>
-      </sc-if>
 
       <sc-for list="{{active}}" as="a" hint-placeholder-count="1">
         <div style="display:flex;flex-direction:column;gap:16px">
@@ -212,13 +195,11 @@ class Component extends DCLogic {
   }
   componentDidMount() {
     const M = window.MOVA;
-    // Ao ver os pedidos, as novidades ficam marcadas como lidas.
-    M.markNotificationsRead();
     this.snap = this.snapshot();
     // Atualiza sozinho de 20 em 20 s e toca um som quando o estado muda (pagamento confirmado, a preparar, a caminho, entregue).
     this.timer = window.setInterval(() => {
       if (document.hidden) { return; }
-      Promise.all([M.reloadOrders(), M.reloadNotifs()]).then(() => {
+      M.reloadOrders().then(() => {
         const next = this.snapshot(), S = window.MovaSound;
         let sound = '';
         Object.keys(next).forEach((id) => {
@@ -284,9 +265,6 @@ class Component extends DCLogic {
         sendLabel: pay.state === 'rejected' ? 'Enviar novo comprovativo' : 'Enviar comprovativo'
       };
     });
-    const stay = (e) => { if (e && e.preventDefault) { e.preventDefault(); } };
-    const none = () => {};
-    const news = M.notifications.slice(0, 6).map((n) => Object.assign({}, n, { hasLink: !!n.href, href: n.href || '#', cursor: n.href ? 'pointer' : 'default', go: n.href ? none : stay }));
     const ask = M.orders.past.filter((o) => o.status === 'delivered' && !o.received).slice(0, 2).map((o) => {
       const st = this.state.asked[o.uuid] || {};
       return { id: o.id, storeName: o.storeName, busy: !!st.busy, err: st.err || '', yes: () => this.answer(o, true), no: () => this.answer(o, false) };
@@ -299,11 +277,9 @@ class Component extends DCLogic {
         cls: s.tab === t.id ? 'on' : '',
         pick: () => this.setState({ tab: t.id })
       })),
-      showActive: s.tab === 'active' && (active.length > 0 || news.length > 0 || ask.length > 0),
-      showEmpty: s.tab === 'active' && active.length === 0 && news.length === 0 && ask.length === 0,
+      showActive: s.tab === 'active' && (active.length > 0 || ask.length > 0),
+      showEmpty: s.tab === 'active' && active.length === 0 && ask.length === 0,
       showPast: s.tab === 'past',
-      hasNews: news.length > 0,
-      news: news,
       active: active,
       noPast: M.orders.past.length === 0,
       past: M.orders.past.map((o) => {

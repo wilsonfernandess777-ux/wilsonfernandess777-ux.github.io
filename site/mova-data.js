@@ -452,7 +452,7 @@
     return typeof l === 'string' && /^(Main\.dc\.html|Pedidos\.dc\.html|favoritos\.html|(Restaurante\.dc\.html\?loja|Produto\.dc\.html\?produto)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(l) ? l : '';
   }
   function loadNotifs() {
-    return rest('notifications?select=id,title,body,is_read,created_at,order_id,kind,link&order=created_at.desc&limit=15', true).then(function (r) {
+    return rest('notifications?select=id,title,body,is_read,created_at,order_id,kind,link&order=created_at.desc&limit=60', true).then(function (r) {
       var list = r.ok && r.data ? r.data : [];
       M.notifications = list.map(function (n) { return { id: n.id, title: n.title, body: n.body || '', unread: !n.is_read, when: fmtWhen(n.created_at), kind: n.kind || 'info', orderId: n.order_id || '', href: safeLink(n.link) }; });
       M.unread = list.filter(function (n) { return !n.is_read; }).length;

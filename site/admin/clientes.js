@@ -34,6 +34,12 @@
     return u ? '<span class="' + cls + '"><img src="' + esc(u) + '" alt="" loading="lazy" decoding="async"></span>' : '<span class="' + cls + '" aria-hidden="true">' + esc(initials(c.full_name)) + '</span>';
   }
   function title(c) { return c.full_name || c.phone || c.email || 'Cliente'; }
+  function hasGeo(c) { return c.delivery_lat != null && c.delivery_lng != null; }
+  function mapUrl(lat, lng) { return 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng); }
+  function fmtWhen(iso) {
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? '' : two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear() + ' às ' + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
   function head(sub) {
     return '<div class="mod-head"><div><h2 class="mod-title">Clientes</h2><p class="card-sub">' + esc(sub) + '</p></div></div>';
   }
@@ -64,7 +70,7 @@
           return '<li class="li" data-id="' + esc(c.id) + '"><div class="li-thumb">' + avatar(c) + '</div><div class="li-body"><div class="li-title">' +
             (S.sort === 'top' && Number(c.paid_total) > 0 ? '<span class="top-rank">' + (i + 1) + '</span> ' : '') + esc(title(c)) + '</div><div class="li-meta">' + meta + '</div>' +
             '<div class="li-tags"><span class="tag tag-ok">' + esc(A.int(c.orders_count)) + (Number(c.orders_count) === 1 ? ' encomenda' : ' encomendas') + '</span>' +
-            '<span class="tag">Pagou ' + esc(kz(Number(c.paid_total))) + '</span>' + (c.blocked ? '<span class="tag tag-off">Bloqueado</span>' : '') + '</div></div>' +
+            '<span class="tag">Pagou ' + esc(kz(Number(c.paid_total))) + '</span>' + (hasGeo(c) ? '<span class="tag">' + ic('pin', 14) + 'GPS</span>' : '') + (c.blocked ? '<span class="tag tag-off">Bloqueado</span>' : '') + '</div></div>' +
             '<div class="li-act"><a class="mini" href="#clientes/' + esc(c.id) + '">' + ic('edit', 16) + 'Ver / editar</a>' +
             (c.blocked ? '' : '<a class="mini" href="#notificacoes/' + esc(c.id) + '">' + ic('bell', 16) + 'Notificar</a>') +
             '<button class="mini" type="button" data-block="' + esc(c.id) + '">' + (c.blocked ? ic('lock-open', 16) + 'Desbloquear' : ic('ban', 16) + 'Bloquear') + '</button>' +
@@ -148,6 +154,18 @@
       drawDetail(el, c, res[1].ok && Array.isArray(res[1].data) ? res[1].data : []);
     });
   }
+  function geoBlock(c) {
+    var out = '<div class="kv"><span>Ponto de referência</span><strong>' + (c.delivery_reference ? esc(c.delivery_reference) : '<span class="muted">Ainda não indicou</span>') + '</strong></div>';
+    if (hasGeo(c)) {
+      out += '<div class="kv"><span>Localização</span><strong>' + esc(Number(c.delivery_lat).toFixed(5)) + ', ' + esc(Number(c.delivery_lng).toFixed(5)) +
+        (c.delivery_accuracy_m != null ? ' <span class="muted">(precisão de cerca de ' + esc(c.delivery_accuracy_m) + ' m)</span>' : '') + '</strong></div>' +
+        (c.delivery_updated_at ? '<div class="kv"><span>Atualizada</span><strong>' + esc(fmtWhen(c.delivery_updated_at)) + '</strong></div>' : '') +
+        '<div class="form-actions"><a class="btn btn-sm" href="' + esc(mapUrl(c.delivery_lat, c.delivery_lng)) + '" target="_blank" rel="noopener noreferrer">' + ic('pin', 18) + 'Abrir no mapa</a></div>';
+    } else {
+      out += '<p class="muted">Este cliente ainda não autorizou a localização. Quando autorizar (cartão «Onde entregamos» ou no Perfil), aparece aqui.</p>';
+    }
+    return out;
+  }
   function drawDetail(el, c, orders) {
     var rows = orders.length ? '<ul class="items">' + orders.map(function (o) {
       return '<li><div><div class="it-name"><a href="#encomendas/' + esc(o.id) + '">' + esc(o.code) + '</a></div><div class="it-note">' + esc(fmtDate(o.created_at)) + ' · ' + esc(ORDER_ST[o.status] || o.status) + '</div></div><div class="num it-val">' + esc(kz(Number(o.total))) + '</div></li>';
@@ -163,6 +181,8 @@
       '<div class="fld"><label class="gate-label" for="cf-phone">Telemóvel (é com ele que o cliente entra)</label><input class="gate-input" id="cf-phone" type="tel" inputmode="tel" maxlength="20" value="' + esc(c.phone || '') + '"></div>' +
       '<div class="fld full"><label class="gate-label" for="cf-addr">Morada</label><input class="gate-input" id="cf-addr" type="text" maxlength="300" value="' + esc(c.address || '') + '"></div>' +
       '<div class="form-actions"><button class="btn gate-btn-inline" type="submit" id="cf-save">Guardar alterações</button><a class="btn btn-ghost" href="#clientes">Voltar</a></div></form></section>' +
+      '<section class="card" aria-labelledby="h-gps"><div class="card-head"><div><h2 class="card-title" id="h-gps">Onde entregamos (GPS)</h2>' +
+      '<p class="card-sub">O que o cliente autorizou e indicou. Só serve para a entrega; é um único ponto, não há seguimento.</p></div></div>' + geoBlock(c) + '</section>' +
       '<section class="card" aria-labelledby="h-co"><div class="card-head"><h2 class="card-title" id="h-co">Últimas encomendas</h2></div>' + rows + '</section>';
     var form = el.querySelector('#cf'), err = el.querySelector('#cf-err'), save = el.querySelector('#cf-save');
     form.onsubmit = function (e) {

@@ -13,7 +13,8 @@
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-data.js" data-needs="notifs"></script>
-<script src="/mova-push.js" data-prompt="1"></script>
+<script src="/mova-push.js"></script>
+<script src="/mova-ask.js" data-queue="1"></script>
 </head>
 <body>
 <x-dc>
@@ -33,7 +34,7 @@
       </div>
       <div class="hero-top">
         <dc-import name="Logo" variant="light" height="48" hint-size="122px,48px"></dc-import>
-        <a class="hero-btn" href="Pedidos.dc.html" aria-label="{{bellLabel}}">
+        <a class="hero-btn" href="/notificacoes.html" aria-label="{{bellLabel}}">
           <dc-import name="Icon" glyph="bell" size="22" color="#FFFFFF" duo="1" fo="0.2" hint-size="22px,22px"></dc-import>
           <sc-if value="{{hasUnread}}" hint-placeholder-val="{{ false }}">
             <span aria-hidden="true" style="position:absolute;top:10px;right:11px;width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#FFB020,#FF7A1A);box-shadow:0 0 0 2px #4A14C4"></span>
@@ -59,11 +60,6 @@
           <input id="q" name="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="O que procuras hoje?">
           <button type="submit" class="go" aria-label="Pesquisar"><dc-import name="Icon" glyph="next" size="18" color="#FFFFFF" sw="2.2" hint-size="18px,18px"></dc-import></button>
         </form>
-      </div>
-      <div class="hero-trust" aria-hidden="true">
-        <span><dc-import name="Icon" glyph="bike" size="18" color="#CDBBFF" hint-size="18px,18px"></dc-import>Entrega rápida</span>
-        <span><dc-import name="Icon" glyph="shield" size="18" color="#B9A2FF" duo="1" hint-size="18px,18px"></dc-import>Pagamento seguro</span>
-        <span><dc-import name="Icon" glyph="check" size="18" color="#7DE3AE" hint-size="18px,18px"></dc-import>Lojas verificadas</span>
       </div>
     </div>
   </header>
@@ -241,14 +237,6 @@
     </section>
     </sc-if>
 
-    <section aria-label="Porquê a MOVA" style="order:99">
-      <div class="mv-why">
-        <div class="w"><i style="background:linear-gradient(135deg,#8B6BFF,#5415D9)"><dc-import name="Icon" glyph="pin" size="24" color="#FFFFFF" duo="1" fo="0.3" hint-size="24px,24px"></dc-import></i><div><b>Tudo perto</b><span>Lojas do teu bairro, a poucos minutos de ti.</span></div></div>
-        <div class="w"><i style="background:linear-gradient(135deg,#9D7CFF,#5415D9)"><dc-import name="Icon" glyph="bike" size="24" color="#FFFFFF" hint-size="24px,24px"></dc-import></i><div><b>Tudo chega</b><span>Entrega à porta, com o pedido sempre à vista.</span></div></div>
-        <div class="w"><i style="background:linear-gradient(135deg,#4BE0A5,#12A06A)"><dc-import name="Icon" glyph="shield" size="24" color="#FFFFFF" duo="1" fo="0.3" hint-size="24px,24px"></dc-import></i><div><b>Pagamento seguro</b><span>A MOVA confirma o teu pagamento antes de avançar.</span></div></div>
-      </div>
-    </section>
-
   </main>
   </div>
 
@@ -330,7 +318,7 @@ class Component extends DCLogic {
       ord: { categories: H.categories.order, popular: H.popular.order, ordered: H.ordered.order, featured: H.featured.order, promos: H.promos.order, recommended: H.recommended.order },
       t: { categories: H.categories.title, popular: H.popular.title, ordered: H.ordered.title, featured: H.featured.title, promos: H.promos.title, recommended: H.recommended.title },
       hasUnread: M.unread > 0,
-      bellLabel: M.unread > 0 ? 'Notificações, ' + M.unread + (M.unread === 1 ? ' nova' : ' novas') : 'Notificações e pedidos',
+      bellLabel: M.unread > 0 ? 'Notificações, ' + M.unread + (M.unread === 1 ? ' nova' : ' novas') : 'Notificações',
       count: s.count,
       toast: s.toast,
       hasToast: !!s.toast

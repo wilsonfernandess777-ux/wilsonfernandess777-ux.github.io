@@ -44,7 +44,9 @@
     compra: 'Para finalizar a compra, entra ou cria a tua conta. O teu carrinho fica guardado.',
     favoritos: 'Entra ou cria a tua conta para guardar os teus favoritos.',
     pedidos: 'Entra ou cria a tua conta para veres os teus pedidos e novidades.',
-    perfil: 'Entra ou cria a tua conta para veres o teu perfil.'
+    perfil: 'Entra ou cria a tua conta para veres o teu perfil.',
+    notificacoes: 'Entra ou cria a tua conta para veres as tuas notificações.',
+    entrega: 'Entra ou cria a tua conta para indicares onde entregamos.'
   };
   (function () {
     var why = new URLSearchParams(window.location.search).get('why');

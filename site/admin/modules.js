@@ -1236,6 +1236,8 @@
       '<div class="fld"><label class="gate-label" for="hp-mail">E-mail de apoio</label><input class="gate-input" id="hp-mail" type="email" autocomplete="off" maxlength="200" placeholder="apoio@…" value="' + esc(help.email || '') + '"></div>' +
       '<div class="fld"><label class="gate-label" for="hp-hrs">Horário de atendimento</label><input class="gate-input" id="hp-hrs" type="text" autocomplete="off" maxlength="120" placeholder="Todos os dias, das 8h às 20h" value="' + esc(help.hours || '') + '"></div>' +
       '<div class="fld full"><label class="gate-label" for="hp-intro">Texto de boas-vindas (opcional)</label><textarea class="gate-input" id="hp-intro" rows="3" maxlength="600" placeholder="Diz como podemos ajudar.">' + esc(help.intro || '') + '</textarea></div>' +
+      '<div class="fld full"><label class="gate-label" for="hp-abt">«Quem somos» (aparece no fim do ecrã Ajuda)</label><input class="gate-input" id="hp-abt" type="text" autocomplete="off" maxlength="80" placeholder="Título (por defeito: Quem somos)" value="' + esc(help.about_title || '') + '"></div>' +
+      '<div class="fld full"><textarea class="gate-input" id="hp-abtx" rows="5" maxlength="2000" aria-label="Texto de Quem somos" placeholder="Conta quem é a MOVA, de onde vem e o que prometes aos clientes.">' + esc(help.about_text || '') + '</textarea></div>' +
       '<div class="form-actions"><button class="btn gate-btn-inline" type="submit" id="hp-save">Guardar</button></div></form></section>' : '') +
 
       '<section class="card" aria-labelledby="h-wh"><div class="card-head"><div><h2 class="card-title" id="h-wh">Notificações por webhook</h2>' +
@@ -1273,7 +1275,7 @@
       hform.onsubmit = function (e) {
         e.preventDefault();
         var v = function (id) { return el.querySelector(id).value.trim(); };
-        var body = { whatsapp: v('#hp-wa') || null, phone: v('#hp-tel') || null, email: v('#hp-mail') || null, hours: v('#hp-hrs') || null, intro: v('#hp-intro') || null };
+        var body = { whatsapp: v('#hp-wa') || null, phone: v('#hp-tel') || null, email: v('#hp-mail') || null, hours: v('#hp-hrs') || null, intro: v('#hp-intro') || null, about_title: v('#hp-abt') || null, about_text: v('#hp-abtx') || null };
         var bad = '';
         if (body.whatsapp && !/^\+?[0-9 ]{9,18}$/.test(body.whatsapp)) { bad = 'O WhatsApp só pode ter números e espaços (por exemplo +244 923 000 000).'; }
         else if (body.phone && !/^\+?[0-9 ]{9,18}$/.test(body.phone)) { bad = 'O telefone só pode ter números e espaços (por exemplo +244 923 000 000).'; }

@@ -1,5 +1,5 @@
 /* MOVA · Ajuda e contacto. Mostra só o que o administrador preencheu em Configurações > Ajuda e contacto
-   (WhatsApp, telefone, e-mail, horário e um texto). Leitura pública: não precisa de conta. */
+   (WhatsApp, telefone, e-mail, horário, um texto e «Quem somos» no fim). Leitura pública: não precisa de conta. */
 (function () {
   'use strict';
   var G = window.MovaCustomer, app = document.getElementById('app');
@@ -22,18 +22,19 @@
     if (h.whatsapp && intl(h.whatsapp)) { ch += channel('wa', 'https://wa.me/' + intl(h.whatsapp) + '?text=' + encodeURIComponent('Olá, preciso de ajuda com a MOVA.'), 'WhatsApp', h.whatsapp); }
     if (h.phone && intl(h.phone)) { ch += channel('tel', 'tel:+' + intl(h.phone), 'Ligar', h.phone); }
     if (h.email) { ch += channel('mail', 'mailto:' + h.email, 'E-mail', h.email); }
-    var intro = (h.intro || '').trim();
-    if (!ch && !intro) {
+    var intro = (h.intro || '').trim(), aboutText = (h.about_text || '').trim(), aboutTitle = (h.about_title || '').trim() || 'Quem somos';
+    var about = aboutText ? '<section class="card about"><h2>' + esc(aboutTitle) + '</h2><p style="white-space:pre-line">' + esc(aboutText) + '</p></section>' : '';
+    if (!ch && !intro && !about) {
       app.innerHTML = '<section class="card empty"><img src="/art/vazio.webp" alt="" width="150" height="150"><h2>Contactos em breve</h2><p>A equipa da MOVA ainda está a preparar os contactos de apoio. Para saber como vai a tua encomenda, abre «Os meus pedidos».</p><a class="cta" href="/Pedidos.dc.html">Os meus pedidos</a></section>';
       return;
     }
     app.innerHTML = '<section class="card"><h2>Precisas de ajuda?</h2><p>' + esc(intro || 'Fala connosco. Diz-nos o número da encomenda (por exemplo M-1001) para podermos ajudar mais depressa.') + '</p>' + ch +
       (h.hours ? '<p class="hrs">Atendimento: ' + esc(h.hours) + '</p>' : '') + '</section>' +
-      '<section class="card"><h2>A tua encomenda</h2><p>Vês o estado de cada pedido em «Os meus pedidos».</p><a class="cta" href="/Pedidos.dc.html">Os meus pedidos</a></section>';
+      '<section class="card"><h2>A tua encomenda</h2><p>Vês o estado de cada pedido em «Os meus pedidos».</p><a class="cta" href="/Pedidos.dc.html">Os meus pedidos</a></section>' + about;
   }
   function load() {
     app.innerHTML = '<div class="spin">A carregar…</div>';
-    G.api('GET', '/rest/v1/help_info?select=intro,whatsapp,phone,email,hours&limit=1', { anon: true }).then(function (r) {
+    G.api('GET', '/rest/v1/help_info?select=intro,whatsapp,phone,email,hours,about_title,about_text&limit=1', { anon: true }).then(function (r) {
       if (!r.ok) {
         app.innerHTML = '<section class="card empty"><h2>Não foi possível carregar</h2><p>Verifica a internet e tenta de novo.</p><button type="button" class="cta" id="retry">Tentar de novo</button></section>';
         document.getElementById('retry').onclick = load;

@@ -13,7 +13,7 @@
 <script src="/config.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-sound.js"></script>
-<script src="/mova-data.js" data-needs="me,favs"></script>
+<script src="/mova-data.js" data-needs="me,favs,notifs"></script>
 <script src="/mova-push.js"></script>
 </head>
 <body>
@@ -123,21 +123,16 @@ class Component extends DCLogic {
     const initialsOf = (t) => t.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0)).join('').toUpperCase();
     const logout = (e) => { if (e && e.preventDefault) e.preventDefault(); if (window.MovaCustomer) window.MovaCustomer.signOut(); };
     const none = () => {};
-    // Notificações no telemóvel (ofertas e novidades enviadas pela MOVA).
+    // Notificações: ecrã próprio. A nota mostra se há avisos novos e se o telemóvel os recebe no ecrã.
     const P = window.MovaPush, ps = P ? P.status() : 'no';
-    const PUSH_NOTE = { on: 'Ativas neste telemóvel', off: 'Toca para ativar ofertas e novidades', blocked: 'Bloqueadas. Ativa-as nas definições do navegador',
-      'ios-install': 'No iPhone: em Partilhar, escolhe «Adicionar ao Ecrã principal»', no: 'Não disponíveis neste navegador' };
-    const enablePush = (e) => {
-      if (e && e.preventDefault) { e.preventDefault(); }
-      if (!P || ps !== 'off' || this.state.pushBusy) { return; }
-      this.setState({ pushBusy: true });
-      P.enable().then(() => { if (P.status() === 'on' && window.MovaSound) { window.MovaSound.play('success'); } this.setState({ pushBusy: false }); });
-    };
+    const PUSH_NOTE = { on: 'Ativas neste telemóvel', off: 'Ativa os avisos no ecrã do telemóvel', blocked: 'Bloqueadas nas definições do navegador',
+      'ios-install': 'No iPhone: Partilhar > Adicionar ao Ecrã principal', no: 'Ofertas e novidades da MOVA' };
+    const notifNote = M.unread > 0 ? (M.unread === 1 ? '1 aviso novo' : M.unread + ' avisos novos') : (PUSH_NOTE[ps] || '');
     const rows = [
       { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html', act: none, bg: 'linear-gradient(135deg,#8B6BFF,#5415D9)', go: true },
-      { glyph: 'pin', label: 'Onde entregamos', note: M.user.reference || M.user.address || 'Guardamos o ponto de entrega na tua primeira compra', href: '#', act: none, bg: 'linear-gradient(135deg,#9D7CFF,#5415D9)', go: false },
+      { glyph: 'pin', label: 'Onde entregamos', note: M.user.reference || M.user.address || (M.user.lat != null ? 'Localização guardada' : 'Indica onde queres receber os pedidos'), href: 'entrega.html', act: none, bg: 'linear-gradient(135deg,#9D7CFF,#5415D9)', go: true },
       { glyph: 'heart', label: 'Favoritos', note: (M.favorites.products.length + M.favorites.stores.length) ? (M.favorites.stores.length + ' lojas · ' + M.favorites.products.length + ' produtos') : 'Lojas e produtos guardados', href: 'favoritos.html', act: none, bg: 'linear-gradient(135deg,#FF86C0,#D6317F)', go: true },
-      { glyph: 'bell', label: 'Notificações', note: this.state.pushBusy ? 'A ativar…' : (PUSH_NOTE[ps] || ''), href: '#', act: enablePush, bg: 'linear-gradient(135deg,#FFB020,#F0860A)', go: ps === 'off' },
+      { glyph: 'bell', label: 'Notificações', note: notifNote, href: 'notificacoes.html', act: none, bg: 'linear-gradient(135deg,#FFB020,#F0860A)', go: true },
       { glyph: 'help', label: 'Ajuda', note: 'Fala com a equipa da MOVA', href: 'ajuda.html', act: none, bg: 'linear-gradient(135deg,#4CC3FA,#0A84C6)', go: true },
       { glyph: 'logout', label: 'Terminar sessão', note: 'Sair desta conta neste dispositivo', href: '#', act: logout, bg: 'linear-gradient(135deg,#7A7487,#4A4457)', go: true }
     ];

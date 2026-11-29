@@ -225,6 +225,15 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 - **Ajuda e contacto**: ecrã `ajuda.html` (Perfil → Ajuda) com WhatsApp, telefone, e-mail, horário e texto de boas-vindas. O que o administrador preenche em **Configurações → Ajuda e contacto** (tabela `help_info`, migração `20261128075757_ajuda_e_contacto.sql`) é o que aparece; se estiver vazio mostra «Contactos em breve». Nada é inventado.
 - **Verificação desta etapa**: testes de ponta a ponta no navegador (Playwright) com o Supabase simulado, porque a rede real não está acessível a partir do ambiente de desenvolvimento; o build (`scripts/build.mjs`) confirma os ficheiros obrigatórios e procura chaves secretas.
 
+### Etapa 8a: notificações à parte, localização e «Quem somos»
+
+- **Notificações** têm ecrã próprio (`site/notificacoes.html`, sino do Início e linha do Perfil). Os **Pedidos** mostram só pedidos. No topo há o botão para ativar os avisos no ecrã do telemóvel.
+- **Cartões de autorização** (`site/mova-ask.js`): no Início, com conta, aparece primeiro o das notificações e depois o da localização, nunca os dois juntos. «Agora não» não volta a perguntar durante 14 dias; se o telemóvel bloqueou, deixa de perguntar. O pedido do telemóvel só aparece depois de o cliente tocar em «Ativar» / «Permitir».
+- **Onde entregamos** (Perfil → `site/entrega.html`): o cliente edita o ponto de referência, o bairro/morada e a localização (um único ponto, sem seguimento) e pode removê-la. O administrador vê-a em **Clientes → ficha → Onde entregamos (GPS)** com «Abrir no mapa» (migração `20261129005117_localizacao_cliente_e_quem_somos.sql`).
+- **Quem somos**: no fim do ecrã Ajuda; o administrador preenche em **Configurações → Ajuda e contacto** (título + texto). Sem texto, não aparece.
+- **Início**: saíram os cartões «Tudo perto / Tudo chega / Pagamento seguro».
+- **Um telemóvel = uma conta**: já garantido no servidor (índice único em `customers.phone` + verificação na função `customer-signup`, com o número normalizado para `+244…`).
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de

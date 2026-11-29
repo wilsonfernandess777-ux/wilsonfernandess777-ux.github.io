@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOVA — Notificações</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#4318C9">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/brand/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/mova.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<script src="/config.js"></script>
+<script src="/customer-guard.js"></script>
+<script src="/mova-sound.js"></script>
+<script src="/mova-push.js"></script>
+<script src="/mova-data.js" data-runtime="off" data-fresh="1" data-needs="notifs"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F7F6FA}
+  button{font-family:inherit}
+  h1,h2,h3,p{margin:0}
+  a{color:inherit;text-decoration:none}
+  [hidden]{display:none !important}
+  a:focus-visible,button:focus-visible{outline:2px solid #5415D9;outline-offset:2px}
+  .top{padding-bottom:64px !important}
+  .bar{position:relative;display:flex;align-items:center;gap:14px}
+  .back{width:46px;height:46px;flex:none;border-radius:16px;background:rgba(255,255,255,0.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center}
+  .bar h1{font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-0.03em}
+  .steps{position:relative;margin-top:12px;font-size:13.5px;font-weight:500;color:rgba(255,255,255,0.8)}
+  #app{margin-top:-40px}
+  main{flex:1;padding:0 var(--gx) 32px;display:flex;flex-direction:column;gap:16px;position:relative}
+  .card{position:relative;background:#FFFFFF;border-radius:26px;box-shadow:var(--sh-2);padding:6px 18px}
+  .nt{display:flex;align-items:flex-start;gap:12px;padding:14px 0;border-top:1px solid #F1EEF6;color:inherit}
+  .nt:first-child{border-top:0}
+  a.nt{cursor:pointer}
+  .nt .ic{position:relative;width:44px;height:44px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center}
+  .nt .ic.offer{background:linear-gradient(135deg,#FFB020,#F0860A)}
+  .nt .ic.order{background:linear-gradient(135deg,#8B6BFF,#5415D9)}
+  .nt .ic.ok{background:linear-gradient(135deg,#4BE0A5,#12A06A)}
+  .nt .ic.bad{background:linear-gradient(135deg,#FF6B6B,#D01C34)}
+  .nt .dot{position:absolute;top:-3px;right:-3px;width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#FFB020,#FF7A1A);box-shadow:0 0 0 2px #FFFFFF}
+  .nt .tx{flex:1;min-width:0}
+  .nt .ti{font-size:14.5px;line-height:1.3;font-weight:800;letter-spacing:-0.01em;overflow-wrap:anywhere}
+  .nt.unread .ti{color:#180D32}
+  .nt .bd{margin-top:3px;font-size:13px;line-height:1.45;font-weight:500;color:#6B6578;overflow-wrap:anywhere;white-space:pre-line}
+  .nt .wh{margin-top:4px;font-size:11.5px;font-weight:600;color:#85808E}
+  .nt .go{align-self:center;flex:none}
+  .empty-fav{text-align:center;padding:30px 18px}
+  .empty-fav img{width:160px;height:160px;object-fit:contain;animation:float 3.6s ease-in-out infinite}
+  .empty-fav h2{font-size:16px;font-weight:800;letter-spacing:-0.02em;margin-top:6px}
+  .empty-fav p{margin-top:8px;font-size:14px;line-height:1.55;color:#6B6578}
+  .cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:18px;border:0;border-radius:999px;background:var(--grad-cta);color:#FFFFFF;font-size:15px;font-weight:800;box-shadow:var(--sh-cta)}
+  .spin{display:flex;align-items:center;justify-content:center;min-height:200px;font-size:14px;font-weight:600;color:#6B6578}
+  .tip{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:22px;background:#EFE8FD;color:#2E1070;font-size:13px;line-height:1.4;font-weight:600}
+  .tip button{margin-left:auto;flex:none;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--grad-cta);color:#FFFFFF;font:800 13px inherit;font-family:inherit;cursor:pointer}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  @media (prefers-reduced-motion:reduce){.empty-fav img{animation:none}}
+</style>
+</head>
+<body>
+<div class="mv-page">
+  <header class="top mv-hero">
+   <div class="mv-hero-in slim narrow" style="padding-bottom:64px">
+    <div class="bar">
+      <a class="back" href="/" aria-label="Voltar ao início">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      </a>
+      <h1>Notificações</h1>
+    </div>
+    <p class="steps" id="steps">Avisos da MOVA: ofertas, novidades e estado dos teus pedidos.</p>
+   </div>
+  </header>
+  <main id="app" class="mv-shell narrow" aria-live="polite"><div class="spin">A carregar…</div></main>
+</div>
+<script src="/mova-ask.js"></script>
+<script src="/notificacoes.js"></script>
+</body>
+</html>
