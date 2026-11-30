@@ -1,6 +1,6 @@
 /* MOVA · guarda da app do cliente.
    Corre no topo de cada ecrã do cliente. Qualquer pessoa pode ver lojas, produtos e o carrinho sem conta (visitante).
-   Os ecrãs que precisam de conta (finalizar a compra, pedidos, perfil, favoritos, notificações, onde entregamos) levam o visitante ao ecrã
+   Os ecrãs que precisam de conta (finalizar a compra, pedidos, perfil, favoritos, notificações, onde entregamos, avaliar um pedido) levam o visitante ao ecrã
    "Entrar / Criar conta" (/entrar) e, depois de entrar, voltam ao sítio onde ele estava. A sessão fica guardada
    no navegador até o cliente terminar a sessão.
    Isto é só experiência de utilização: a proteção real dos dados está nas políticas RLS do Supabase. */
@@ -9,7 +9,7 @@
   var KEY = 'mova.customer.session';
 
   /* Ecrãs que precisam de conta e o motivo mostrado no ecrã de entrar. Todos os outros são públicos. */
-  var NEEDS_ACCOUNT = [['finalizar', 'compra'], ['pedidos', 'pedidos'], ['perfil', 'perfil'], ['favoritos', 'favoritos'], ['notificacoes', 'notificacoes'], ['entrega', 'entrega']];
+  var NEEDS_ACCOUNT = [['finalizar', 'compra'], ['pedidos', 'pedidos'], ['perfil', 'perfil'], ['favoritos', 'favoritos'], ['notificacoes', 'notificacoes'], ['entrega', 'entrega'], ['avaliar', 'avaliar']];
   function whyFor(path) {
     var p = String(path || '').toLowerCase();
     for (var i = 0; i < NEEDS_ACCOUNT.length; i++) { if (p.indexOf(NEEDS_ACCOUNT[i][0]) > -1) { return NEEDS_ACCOUNT[i][1]; } }

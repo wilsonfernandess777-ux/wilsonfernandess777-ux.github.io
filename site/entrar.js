@@ -46,7 +46,8 @@
     pedidos: 'Entra ou cria a tua conta para veres os teus pedidos e novidades.',
     perfil: 'Entra ou cria a tua conta para veres o teu perfil.',
     notificacoes: 'Entra ou cria a tua conta para veres as tuas notificações.',
-    entrega: 'Entra ou cria a tua conta para indicares onde entregamos.'
+    entrega: 'Entra ou cria a tua conta para indicares onde entregamos.',
+    avaliar: 'Entra na tua conta para avaliares o teu pedido.'
   };
   (function () {
     var why = new URLSearchParams(window.location.search).get('why');

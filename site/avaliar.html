@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOVA — Avaliar pedido</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#4318C9">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/brand/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/mova.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<script src="/config.js"></script>
+<script src="/mova-festas.js"></script>
+<script src="/mova-theme.js"></script>
+<script src="/customer-guard.js"></script>
+<script src="/mova-sound.js"></script>
+<script src="/mova-data.js" data-runtime="off" data-fresh="1" data-needs="orders"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg)}
+  button,input,textarea{font-family:inherit}
+  h1,h2,h3,p{margin:0}
+  a{color:inherit;text-decoration:none}
+  [hidden]{display:none !important}
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--brand-ink);outline-offset:2px}
+  .top{padding-bottom:64px !important}
+  .bar{position:relative;display:flex;align-items:center;gap:14px}
+  .back{width:46px;height:46px;flex:none;border-radius:16px;background:rgba(255,255,255,0.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center}
+  .bar h1{font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-0.03em}
+  .steps{position:relative;margin-top:12px;font-size:13.5px;font-weight:500;color:rgba(255,255,255,0.8)}
+  #app{margin-top:-40px}
+  main{flex:1;padding:0 var(--gx) 32px;display:flex;flex-direction:column;gap:16px;position:relative}
+  .card{position:relative;background:var(--card);border-radius:26px;box-shadow:var(--sh-2);padding:18px}
+  .card h2{font-size:16px;font-weight:800;letter-spacing:-0.02em}
+  .card .lead{margin-top:4px;font-size:13px;line-height:1.5;font-weight:500;color:var(--muted)}
+  label{display:block;margin:16px 0 6px;font-size:12.5px;font-weight:700}
+  input[type=text]{width:100%;height:52px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--line-2);color:var(--ink-2);font-size:16px;font-weight:500}
+  input:focus{outline:2px solid var(--brand-ink);outline-offset:1px;background:var(--card)}
+  .geo{margin-top:0;padding:14px;border-radius:18px;background:var(--tint-2);border:1px solid var(--line-4)}
+  .geo .t{font-size:13px;font-weight:800;color:var(--brand-ink-2)}
+  .geo .d{margin-top:4px;font-size:12px;line-height:1.5;font-weight:500;color:var(--ink-3)}
+  .btn-line{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin-top:12px;padding:0 18px;border:1.5px solid var(--brand-ink);border-radius:999px;background:var(--card);color:var(--brand-ink);font-size:13.5px;font-weight:800;cursor:pointer}
+  .btn-line[disabled]{opacity:.6;cursor:progress}
+  .geo-ok{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--green-ink)}
+  .geo-ok a,.geo-ok button{border:0;background:none;padding:6px 4px;color:var(--brand-ink);font-size:12.5px;font-weight:800;cursor:pointer;text-decoration:underline}
+  .geo-warn{margin-top:10px;font-size:12.5px;line-height:1.45;font-weight:600;color:var(--warn-ink)}
+  .err{padding:12px 14px;border-radius:14px;background:var(--danger-tint);color:var(--danger);font-size:13px;line-height:1.45;font-weight:600}
+  .ok{padding:12px 14px;border-radius:14px;background:var(--green-tint);color:var(--green-ink);font-size:13px;line-height:1.45;font-weight:700}
+  .cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:18px;border:0;border-radius:999px;background:var(--grad-cta);color:#FFFFFF;font-size:15px;font-weight:800;box-shadow:var(--sh-cta);cursor:pointer}
+  .cta[disabled]{opacity:.7;cursor:progress}
+  .who{display:flex;align-items:center;gap:12px;margin-top:14px}
+  .who .nm{font-size:14.5px;font-weight:800;letter-spacing:-0.01em}
+  .who .sb{margin-top:2px;font-size:12.5px;font-weight:500;color:var(--muted);line-height:1.4}
+  .stars{display:flex;gap:6px;margin-top:10px}
+  .star{width:48px;height:48px;border:0;border-radius:14px;background:var(--line-2);color:var(--line-5);font-size:28px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s}
+  .star.on{color:#F5A524;background:var(--warn-tint,#FFF4D6)}
+  .star:active{transform:scale(.92)}
+  .star-txt{margin-top:8px;min-height:18px;font-size:12.5px;font-weight:700;color:var(--ink-3)}
+  textarea{width:100%;min-height:96px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--line-2);color:var(--ink-2);font-size:16px;font-weight:500;line-height:1.45;resize:vertical}
+  textarea:focus{outline:2px solid var(--brand-ink);outline-offset:1px;background:var(--card)}
+  .cnt{margin-top:6px;text-align:right;font-size:11.5px;font-weight:600;color:var(--muted)}
+  .done{text-align:center;padding:26px 18px}
+  .done .big{font-size:42px;line-height:1}
+  .done h2{margin-top:10px}
+  .done .go{margin-top:18px;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;background:var(--grad-cta);color:#FFFFFF;font-size:14px;font-weight:800;box-shadow:var(--sh-cta)}
+  .spin{display:flex;align-items:center;justify-content:center;min-height:200px;font-size:14px;font-weight:600;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="mv-page">
+  <header class="top mv-hero">
+   <div class="mv-hero-in slim narrow" style="padding-bottom:64px">
+    <div class="bar">
+      <a class="back" href="/Pedidos.dc.html" aria-label="Voltar aos pedidos">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      </a>
+      <h1>Avaliar pedido</h1>
+    </div>
+    <p class="steps">A tua opinião ajuda outros clientes e as lojas a melhorar.</p>
+   </div>
+  </header>
+  <main id="app" class="mv-shell narrow" aria-live="polite"><div class="spin">A carregar…</div></main>
+</div>
+<script src="/mova-ask.js"></script>
+<script src="/avaliar.js"></script>
+</body>
+</html>

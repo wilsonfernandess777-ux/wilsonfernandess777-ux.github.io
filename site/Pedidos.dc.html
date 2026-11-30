@@ -93,6 +93,17 @@
             </div>
           </section>
 
+          <sc-if value="{{a.hasCourier}}" hint-placeholder-val="{{ false }}">
+            <section aria-label="O teu entregador" class="white-card" style="padding:14px 18px;display:flex;align-items:center;gap:14px">
+              <span class="mini-av" aria-hidden="true"><sc-if value="{{a.cImg}}" hint-placeholder-val="{{ false }}"><img src="{{a.cImg}}" alt="" width="44" height="44" loading="lazy" decoding="async"></sc-if><sc-if value="{{a.cNoImg}}" hint-placeholder-val="{{ true }}">{{a.cInitials}}</sc-if></span>
+              <div style="min-width:0;flex:1">
+                <div style="font-size:12px;font-weight:600;color:var(--muted)">O teu entregador</div>
+                <div style="margin-top:2px;font-size:15px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:var(--ink)">{{a.cName}}</div>
+                <div style="margin-top:3px;font-size:12.5px;font-weight:600;color:var(--ink-2)">{{a.cMeta}}</div>
+              </div>
+            </section>
+          </sc-if>
+
           <sc-if value="{{a.hasPay}}" hint-placeholder-val="{{ true }}">
             <section aria-label="Pagamento" class="white-card" style="padding:16px 18px;display:flex;flex-direction:column;gap:12px">
               <div style="display:flex;align-items:flex-start;gap:12px">
@@ -161,6 +172,18 @@
             <span style="font-size:13px;font-weight:500;color:var(--muted)">{{o.items}}</span>
             <span style="flex:none;font-size:15px;font-weight:800;letter-spacing:-0.02em">{{o.totalText}}</span>
           </div>
+          <sc-if value="{{o.hasCourier}}" hint-placeholder-val="{{ false }}">
+            <div style="margin-top:12px;display:flex;align-items:center;gap:10px">
+              <span class="mini-av sm" aria-hidden="true"><sc-if value="{{o.cImg}}" hint-placeholder-val="{{ false }}"><img src="{{o.cImg}}" alt="" width="44" height="44" loading="lazy" decoding="async"></sc-if><sc-if value="{{o.cNoImg}}" hint-placeholder-val="{{ true }}">{{o.cInitials}}</sc-if></span>
+              <span style="font-size:12.5px;font-weight:600;color:var(--ink-2);min-width:0">Entregador: <b style="color:var(--ink)">{{o.cName}}</b><span style="display:block;color:var(--muted)">{{o.cMeta}}</span></span>
+            </div>
+          </sc-if>
+          <sc-if value="{{o.canReview}}" hint-placeholder-val="{{ false }}">
+            <a href="{{o.reviewHref}}" class="mv-btn ghost" style="margin-top:12px;min-height:46px;border-radius:15px;font-size:14px;width:100%;box-sizing:border-box"><span aria-hidden="true" style="color:#F5A524;margin-right:6px">★</span>Avaliar este pedido</a>
+          </sc-if>
+          <sc-if value="{{o.reviewed}}" hint-placeholder-val="{{ false }}">
+            <div class="rt" style="margin-top:12px;font-size:13px">Obrigado pela tua avaliação <b aria-label="{{o.myStars}} estrelas" style="margin-left:4px">{{o.myStarsText}}</b></div>
+          </sc-if>
         </article>
       </sc-for>
     </main>
@@ -234,6 +257,7 @@ class Component extends DCLogic {
     const s = this.state;
     const tabDef = [{ id: 'active', label: 'Em curso' }, { id: 'past', label: 'Anteriores' }];
     const PAY_DOT = { confirmed: '#1F9D55', review: '#F59E0B', awaiting: '#F59E0B', rejected: '#B3261E', cash: 'var(--brand-ink)', none: 'var(--faint-2)' };
+    const courierMeta = (c) => !c ? '' : [c.vehicle, c.hasRating ? '★ ' + c.ratingText + (c.reviewsInline ? ' ' + c.reviewsInline : '') : '', c.deliveriesText].filter(Boolean).join(' · ');
     const active = M.orders.active.map((act) => {
       const steps = act.steps.map((x, i) => {
         const done = i < act.step;
@@ -264,7 +288,9 @@ class Component extends DCLogic {
         id: act.id, items: act.items, total: M.kz(act.total), steps: steps,
         hasPay: pay.state !== 'none', payText: pay.text, payMethod: pay.method, payNote: pay.note, payDot: PAY_DOT[pay.state] || 'var(--faint-2)',
         canSend: pay.canSend, sendHref: '/finalizar?compra=' + pay.checkout,
-        sendLabel: pay.state === 'rejected' ? 'Enviar novo comprovativo' : 'Enviar comprovativo'
+        sendLabel: pay.state === 'rejected' ? 'Enviar novo comprovativo' : 'Enviar comprovativo',
+        hasCourier: !!act.courier, cName: act.courier ? act.courier.name : '', cImg: act.courier ? act.courier.img : '', cNoImg: act.courier ? act.courier.noImg : false,
+        cInitials: act.courier ? act.courier.initials : '', cMeta: courierMeta(act.courier)
       };
     });
     const ask = M.orders.past.filter((o) => o.status === 'delivered' && !o.received).slice(0, 2).map((o) => {
@@ -288,7 +314,10 @@ class Component extends DCLogic {
         const bad = o.status === 'cancelled';
         return {
           initials: o.initials, storeName: o.storeName, date: o.date, id: o.id, status: o.label, items: o.items, totalText: M.kz(o.total),
-          badgeBg: bad ? 'var(--danger-tint)' : 'var(--green-tint-2)', badgeFg: bad ? 'var(--danger)' : 'var(--green-ink)', badgeGlyph: bad ? 'x' : 'check'
+          badgeBg: bad ? 'var(--danger-tint)' : 'var(--green-tint-2)', badgeFg: bad ? 'var(--danger)' : 'var(--green-ink)', badgeGlyph: bad ? 'x' : 'check',
+          canReview: !!o.canReview, reviewed: !!o.reviewed, reviewHref: o.reviewHref, myStars: o.myStars, myStarsText: '★★★★★'.slice(0, o.myStars || 0),
+          hasCourier: !!o.courier, cName: o.courier ? o.courier.name : '', cImg: o.courier ? o.courier.img : '', cNoImg: o.courier ? o.courier.noImg : false,
+          cInitials: o.courier ? o.courier.initials : '', cMeta: courierMeta(o.courier)
         };
       })
     };

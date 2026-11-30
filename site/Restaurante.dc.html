@@ -40,7 +40,7 @@
 
   <div class="mv-shell">
   <section aria-label="Informação da loja" class="rest-info">
-    <div class="lg">{{s.initials}}</div>
+    <div class="lg"><sc-if value="{{s.logo}}" hint-placeholder-val="{{ false }}"><img src="{{s.logo}}" alt="" width="66" height="66" decoding="async"></sc-if><sc-if value="{{s.noLogo}}" hint-placeholder-val="{{ true }}">{{s.initials}}</sc-if></div>
     <div style="padding-top:46px">
       <div style="display:flex;align-items:center;gap:8px">
         <h1 style="margin:0;font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-0.03em;color:var(--ink)">{{s.name}}</h1>
@@ -48,6 +48,12 @@
           <span aria-label="Loja verificada" style="display:flex"><dc-import name="Icon" glyph="shield" size="21" color="var(--brand-ink)" duo="1" hint-size="21px,21px"></dc-import></span>
         </sc-if>
       </div>
+      <sc-if value="{{hasNums}}" hint-placeholder-val="{{ false }}">
+        <div class="rt-row">
+          <sc-if value="{{s.hasRating}}" hint-placeholder-val="{{ false }}"><span class="rt"><b aria-hidden="true">★</b>{{s.ratingText}}<em>{{s.reviewsText}}</em></span></sc-if>
+          <sc-if value="{{s.hasOrders}}" hint-placeholder-val="{{ false }}"><span>{{s.ordersLong}}</span></sc-if>
+        </div>
+      </sc-if>
       <p style="margin:6px 0 0;font-size:13.5px;line-height:1.5;font-weight:500;color:var(--muted)">{{s.desc}}</p>
     </div>
     <div style="margin-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
@@ -128,6 +134,20 @@
         </div>
       </section>
     </sc-for>
+    <sc-if value="{{showReviews}}" hint-placeholder-val="{{ false }}">
+      <section class="mv-sec mv-px" aria-labelledby="h-rev" style="padding-top:22px">
+        <h2 id="h-rev" style="margin:0 0 14px;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-0.025em;color:var(--ink)">O que dizem os clientes</h2>
+        <div class="white-card" style="padding:4px 18px">
+          <sc-for list="{{reviews}}" as="r" hint-placeholder-count="2">
+            <div class="rv">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><b style="font-size:14px;color:var(--ink)">{{r.author}}</b><span class="rt"><b aria-label="{{r.stars}} estrelas">{{r.starsText}}</b></span></div>
+              <p style="margin:4px 0 0;font-size:13.5px;line-height:1.5;font-weight:500;color:var(--ink-2)">{{r.comment}}</p>
+              <span style="font-size:11.5px;font-weight:600;color:var(--soft)">{{r.when}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </sc-if>
   </main>
   </div>
 
@@ -156,8 +176,12 @@
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { sec: 0, added: {}, fav: false };
+    this.state = { sec: 0, added: {}, fav: false, reviews: [] };
     this.timers = [];
+  }
+  componentDidMount() {
+    const id = new URLSearchParams(window.location.search).get('loja') || this.props.storeId || '';
+    if (id && window.MOVA.storeReviews) { window.MOVA.storeReviews(id, 8).then((list) => this.setState({ reviews: list })); }
   }
   componentWillUnmount() {
     this.timers.forEach((t) => clearTimeout(t));
@@ -197,6 +221,8 @@ class Component extends DCLogic {
     const total = M.cart.reduce((n, l) => n + l.unit * l.qty, 0);
     return {
       s: store,
+      hasNums: !!(store.hasRating || store.hasOrders),
+      reviews: s.reviews, showReviews: s.reviews.length > 0,
       etaText: store.eta || '—',
       fee: store.fee === 0 ? 'Grátis' : M.kz(store.fee),
       feeColor: store.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)',

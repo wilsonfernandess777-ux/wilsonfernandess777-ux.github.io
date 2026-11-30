@@ -15,7 +15,7 @@
 <script src="/mova-theme.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-sound.js"></script>
-<script src="/mova-data.js" data-needs="me,favs,notifs"></script>
+<script src="/mova-data.js" data-needs="me,favs,notifs,orders"></script>
 <script src="/mova-push.js"></script>
 </head>
 <body>
@@ -41,6 +41,7 @@
           <div style="margin-top:6px;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:rgba(255,255,255,0.82)">
             <dc-import name="Icon" glyph="phone" size="15" color="#CDBBFF" duo="1" hint-size="15px,15px"></dc-import>{{u.phone}}
           </div>
+          <sc-if value="{{hasStats}}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:rgba(255,255,255,0.9)"><span aria-hidden="true" style="color:#FFC94A">★</span>{{statsText}}</div></sc-if>
           <sc-if value="{{photoMsg}}" hint-placeholder-val="{{ false }}"><div role="status" style="margin-top:6px;font-size:12px;font-weight:700;color:#FFE1E4">{{photoMsg}}</div></sc-if>
         </div>
       </div>
@@ -149,6 +150,7 @@ class Component extends DCLogic {
       { glyph: 'logout', label: 'Terminar sessão', note: 'Sair desta conta neste dispositivo', href: '#', act: logout, bg: 'linear-gradient(135deg,#7A7487,#4A4457)', go: true }
     ];
     return {
+      hasStats: M.doneCount > 0, statsText: M.doneCount + (M.doneCount === 1 ? ' pedido feito' : ' pedidos feitos') + (M.reviewedCount > 0 ? ' · ' + M.reviewedCount + (M.reviewedCount === 1 ? ' avaliação' : ' avaliações') : ''),
       u: { name: nameRaw || 'A tua conta', phone: user.phone || M.user.phone || 'Número não disponível' },
       initials: (nameRaw ? initialsOf(nameRaw) : 'M') || 'M',
       hasAvatar: !!M.user.avatar, noAvatar: !M.user.avatar, avatar: M.user.avatar || '', photoLabel: this.state.busy ? 'A enviar…' : 'Foto', photoMsg: this.state.msg,

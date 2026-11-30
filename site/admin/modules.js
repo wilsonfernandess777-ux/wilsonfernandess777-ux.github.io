@@ -38,6 +38,14 @@
     if (!t) { return null; }
     return /^\d{1,6}$/.test(t) ? Number(t) : NaN;
   }
+  /* Nota de 1 a 5 com uma casa decimal (aceita vírgula): 4,8 */
+  function parseRating(s) {
+    var t = String(s).trim().replace(',', '.');
+    if (!t) { return null; }
+    if (!/^\d(\.\d)?$/.test(t)) { return NaN; }
+    var n = Number(t);
+    return n >= 1 && n <= 5 ? n : NaN;
+  }
   function isId(s) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s)); }
   function phoneOk(s) { var d = String(s).replace(/[\s()+-]/g, ''); return /^\d{9,15}$/.test(d); }
   function telHref(s) { return 'tel:' + String(s).replace(/[^\d+]/g, ''); }
@@ -205,9 +213,9 @@
     } else if (f.type === 'select') {
       body = '<select class="gate-input" id="' + id + '"' + descr + '>' + optionsHtml(f, v) + '</select>';
     } else {
-      var mode = f.type === 'money' ? ' inputmode="decimal"' : (f.type === 'whole' ? ' inputmode="numeric"' : (f.type === 'tel' ? ' inputmode="tel" autocomplete="off"' : ''));
+      var mode = f.type === 'money' ? ' inputmode="decimal"' : (f.type === 'whole' ? ' inputmode="numeric"' : (f.type === 'rating' ? ' inputmode="decimal"' : (f.type === 'tel' ? ' inputmode="tel" autocomplete="off"' : '')));
       body = '<input class="gate-input" id="' + id + '" type="' + (f.type === 'tel' ? 'tel' : 'text') + '"' + mode + ' maxlength="' + (f.max || 120) + '"' +
-        (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '') + ' value="' + esc(v == null ? '' : v) + '"' + descr + '>';
+        (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '') + ' value="' + esc(v == null ? '' : (f.type === 'rating' ? String(v).replace('.', ',') : v)) + '"' + descr + '>';
     }
     return '<div class="fld' + (f.full ? ' full' : '') + '"' + (f.hidden ? ' hidden' : '') + ' data-fld="' + f.key + '">' + lab + body + hint + '</div>';
   }
@@ -229,6 +237,7 @@
       if (f.type === 'date') { if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) { fail(f, 'Escolhe uma data válida em «' + f.label + '».'); } vals[f.key] = raw; return; }
       if (f.type === 'money') { v = parseMoney(raw); if (isNaN(v)) { fail(f, 'Escreve um valor válido em «' + f.label + '» (por exemplo 2500).'); } vals[f.key] = v; return; }
       if (f.type === 'whole') { v = parseWhole(raw); if (isNaN(v)) { fail(f, 'Em «' + f.label + '» escreve só um número inteiro (por exemplo 30).'); } vals[f.key] = v; return; }
+      if (f.type === 'rating') { v = parseRating(raw); if (isNaN(v)) { fail(f, 'Em «' + f.label + '» escreve uma nota de 1 a 5 (por exemplo 4,8).'); } vals[f.key] = v; return; }
       if (f.type === 'tel' && !phoneOk(raw)) { fail(f, 'Escreve um número de telemóvel válido em «' + f.label + '» (por exemplo 923 000 000).'); }
       vals[f.key] = raw;
     });
@@ -429,7 +438,7 @@
         function stop(msg) { saving = false; saveBtn.disabled = false; saveBtn.textContent = item ? 'Guardar alterações' : 'Guardar'; if (alive(el)) { showErr(msg); } }
 
         /* 1) enviar imagens novas; 2) passos próprios do módulo; 3) gravar */
-        var folder = cfg.imageFolder || cfg.route, base = slugify(v.name || v.title || cfg.singular);
+        var folder = cfg.imageFolder || cfg.route, base = slugify(v.name || v.title || v.full_name || cfg.singular);
         var keys = fields.filter(function (x) { return x.type === 'image'; }).map(function (x) { return x.key; });
         var chain = Promise.resolve(), out = {};
         keys.forEach(function (k) {
@@ -542,7 +551,11 @@
         { key: 'is_active', label: 'Loja ativa (visível para os clientes)', type: 'check', group: 'Estado' },
         { key: 'is_verified', label: 'Loja verificada', type: 'check' },
         { key: 'is_popular', label: 'Mostrar nos populares do Início (restaurantes e lojas populares)', type: 'check' },
-        { key: 'is_recommended', label: 'Mostrar como recomendada', type: 'check' }
+        { key: 'is_recommended', label: 'Mostrar como recomendada', type: 'check' },
+        { key: 'shown_orders', label: 'Pedidos feitos (número mostrado)', type: 'whole', placeholder: 'Deixa vazio para usar o real', group: 'Números mostrados aos clientes', full: true,
+          hint: 'Os números reais (pedidos entregues e estrelas dos clientes) já aparecem sozinhos. Só preenche estes campos se a loja já vendia antes da MOVA, e escreve apenas números verdadeiros. Vazio = usa o real.' },
+        { key: 'shown_rating', label: 'Estrelas (nota média de 1 a 5)', type: 'rating', placeholder: 'Ex.: 4,8' },
+        { key: 'shown_reviews', label: 'Número de avaliações', type: 'whole', placeholder: 'Ex.: 23' }
       ];
     },
     validate: function (v) {
@@ -641,7 +654,7 @@
 
   /* ---------------------------------------------------------------- Entregadores */
   A.register('entregadores', makeModule({
-    route: 'entregadores', removable: true, table: 'couriers', title: 'Entregadores', sub: 'Quem faz as entregas da MOVA.', singular: 'entregador', formSub: 'Os campos com * são obrigatórios.',
+    route: 'entregadores', removable: true, table: 'couriers', imageFolder: 'couriers', title: 'Entregadores', sub: 'Quem faz as entregas da MOVA.', singular: 'entregador', formSub: 'Os campos com * são obrigatórios.',
     newLabel: 'Cadastrar entregador', createdMsg: 'Entregador cadastrado.',
     listPath: function () { return '/rest/v1/couriers?select=*&order=created_at.desc&limit=500'; },
     search: function (c) { return c.full_name + ' ' + (c.phone || '') + ' ' + (c.vehicle || ''); },
@@ -650,7 +663,8 @@
     renderItem: function (c) {
       var initials = c.full_name.split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
       var meta = [c.vehicle ? esc(c.vehicle) : '', c.phone ? '<a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a>' : ''].filter(Boolean).join(' · ') || 'Sem contacto';
-      return { thumb: '<span class="thumb thumb-ini" aria-hidden="true">' + esc(initials) + '</span>', title: c.full_name, meta: meta, tags: tag(c.is_active ? 'Ativo' : 'Inativo', c.is_active ? 'ok' : 'off') };
+      var photo = A.publicUrl(c.avatar_path);
+      return { thumb: photo ? '<span class="thumb"><img src="' + esc(photo) + '" alt="" loading="lazy" decoding="async"></span>' : '<span class="thumb thumb-ini" aria-hidden="true">' + esc(initials) + '</span>', title: c.full_name, meta: meta, tags: tag(c.is_active ? 'Ativo' : 'Inativo', c.is_active ? 'ok' : 'off') };
     },
     prepare: function () { return Promise.resolve({}); },
     defaults: function () { return { vehicle: 'Mota', is_active: true }; },
@@ -659,7 +673,12 @@
         { key: 'full_name', label: 'Nome completo', type: 'text', required: true, max: 80, full: true },
         { key: 'phone', label: 'Telemóvel', type: 'tel', required: true, max: 30, placeholder: '923 000 000' },
         { key: 'vehicle', label: 'Veículo', type: 'select', options: VEHICLES },
-        { key: 'is_active', label: 'Entregador ativo (pode receber encomendas)', type: 'check' }
+        { key: 'avatar_path', label: 'Foto de perfil (aparece ao cliente junto ao nome)', type: 'image', maxSide: 400, tone: 'night' },
+        { key: 'is_active', label: 'Entregador ativo (pode receber encomendas)', type: 'check' },
+        { key: 'shown_deliveries', label: 'Entregas feitas (número mostrado)', type: 'whole', placeholder: 'Deixa vazio para usar o real', group: 'Números mostrados aos clientes', full: true,
+          hint: 'O número real de entregas e as estrelas dos clientes aparecem sozinhos. Só preenche se o entregador já trabalhava antes da MOVA, com números verdadeiros. Vazio = usa o real.' },
+        { key: 'shown_rating', label: 'Estrelas (nota média de 1 a 5)', type: 'rating', placeholder: 'Ex.: 4,9' },
+        { key: 'shown_reviews', label: 'Número de avaliações', type: 'whole', placeholder: 'Ex.: 40' }
       ];
     }
   }));

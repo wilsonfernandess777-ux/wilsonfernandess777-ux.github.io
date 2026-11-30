@@ -241,6 +241,14 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 - Dados na tabela `public.site_theme` (uma linha; leitura pública, só o administrador altera). Sem a tabela, ou sem festa, o site fica exatamente como antes.
 - Teste: `e2e8b` (festa, datas, claro/escuro/automático, painel).
 
+## Avaliações, números e fotos (Etapa 9a)
+
+- **Avaliar pedido** (`site/avaliar.html` + `avaliar.js`): depois de um pedido ser **entregue**, Pedidos → Anteriores mostra «Avaliar este pedido». O cliente dá 1 a 5 estrelas à loja (e ao entregador, se houve) e um comentário opcional (até 300 letras). Só se avalia um pedido entregue, **uma vez**, e só o próprio cliente (função `submit_review`; tabela `public.reviews`, migração `20261130084759_avaliacoes_e_numeros.sql`).
+- **O que os clientes veem**: cartões das lojas (Início, Categorias) e página da loja mostram logo (imagem), nota média, nº de avaliações e nº de pedidos; a página da loja mostra os últimos comentários só com o **primeiro nome**. Em Pedidos, o cartão do entregador mostra mini foto de perfil, nome, veículo, nota e nº de entregas (`my_couriers`: só o entregador dos pedidos do próprio cliente). Perfil mostra quantos pedidos e avaliações o cliente já tem. Sem dados, nada é inventado: a linha não aparece.
+- **Números editáveis**: nas fichas de Lojas e Entregadores há «Números mostrados aos clientes» (pedidos/entregas, estrelas de 1 a 5, nº de avaliações). Vazio = usa os números reais. Só devem ser preenchidos com números verdadeiros (por exemplo, quem já vendia antes da MOVA). O entregador também tem **Foto de perfil**.
+- **Painel → Avaliações**: lista as avaliações verdadeiras (filtros «Com comentário» e «1 e 2 estrelas») e permite apagar comentários impróprios (o administrador não escreve nem edita avaliações).
+- Teste: `e2e8c`.
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de
@@ -250,7 +258,6 @@ pagamentos, Pagamentos, Entregadores, Configurações com webhook, sino); esquem
 build e publicação automática.
 
 Limites conhecidos: o administrador entra ainda com Gmail + palavra-passe; os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); os avisos push só chegam ao ecrã do telemóvel depois de ligada a chave do OneSignal e de o cliente ativar; não há
-WhatsApp para clientes; a app não mostra avaliações nem distância porque a base ainda não tem esses
-dados. Por desenvolver (próximas etapas, uma de cada vez): módulos Clientes, Promoções (descontos) e Relatórios.
+WhatsApp para clientes; a app ainda não mostra distância até à loja. Por desenvolver (próximas etapas, uma de cada vez): módulos Clientes, Promoções (descontos) e Relatórios.
 Se a leitura do dashboard falhar, os números aparecem a zero com um aviso; os dados de demonstração só aparecem com o
 interruptor ligado e vêm sempre identificados.

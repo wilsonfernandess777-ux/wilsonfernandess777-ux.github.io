@@ -183,6 +183,7 @@ input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
 .store-card .logo{position:absolute;left:16px;bottom:-24px;z-index:2;width:52px;height:52px;border-radius:17px;background:var(--card);box-shadow:0 10px 22px rgba(24,13,50,.2),0 0 0 3px var(--card);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;letter-spacing:-.03em;color:var(--brand-ink)}
 .store-card .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .store-card .meta span{display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--bg);color:var(--ink-2)}
+.store-card .meta span.rt,.store-card .meta span.rt em{background:var(--bg)}
 .store-card .meta span.free{background:var(--green-tint);color:var(--green-ink-2)}
 .badge-ver{position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;gap:4px;background:#fff;border-radius:999px;padding:5px 10px 5px 8px;font-size:12px;line-height:1;font-weight:800;color:var(--ink);box-shadow:0 6px 14px rgba(24,13,50,.18)}
 .badge-free{position:absolute;top:12px;right:12px;z-index:2;background:linear-gradient(135deg,#3FD39A,#12A06A);color:#fff;border-radius:999px;padding:5px 10px;font-size:11px;line-height:1;font-weight:800;box-shadow:0 6px 14px -3px rgba(18,160,106,.55)}
@@ -378,6 +379,21 @@ iframe#nl-badge-frame { display: none !important; }
 .mv-ask button:disabled{opacity:.7;cursor:default}
 .mv-ask button:focus-visible{outline:3px solid var(--brand-hi);outline-offset:2px}
 .mv-ask-toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147482001;width:max-content;max-width:calc(100% - 32px);padding:12px 18px;border-radius:22px;background:#180D32;color:#fff;font:700 13.5px/1.35 var(--font);text-align:center;box-shadow:0 10px 30px rgba(24,13,50,.35)}
+
+/* estrelas, números e mini fotos de perfil */
+.rt{display:inline-flex;align-items:center;gap:4px;color:var(--ink-2);font-weight:800}
+.rt b{color:#F5A524;font-weight:800;letter-spacing:1px}
+.rt em{font-style:normal;font-weight:600;color:var(--muted)}
+.rt-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px;font-weight:700;color:var(--ink-2)}
+.rv{padding:14px 0;border-top:1px solid var(--line-2)}
+.rv:first-child{border-top:0}
+.store-card .logo{overflow:hidden}
+.store-card .logo img{display:block;width:100%;height:100%;object-fit:cover}
+.rest-info .lg{overflow:hidden}
+.rest-info .lg img{display:block;width:100%;height:100%;object-fit:cover}
+.mini-av{position:relative;flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--brand-tint);color:var(--brand-ink);font-size:14px;font-weight:800;letter-spacing:-.03em;box-shadow:0 0 0 2px var(--card),0 5px 12px -3px rgba(24,13,50,.3)}
+.mini-av.sm{width:34px;height:34px;font-size:12px}
+.mini-av img{display:block;width:100%;height:100%;object-fit:cover}
 
 /* ---------- modo preto (o administrador define o padrão; cada cliente pode escolher o seu) ---------- */
 html[data-appearance="dark"]{

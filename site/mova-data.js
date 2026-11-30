@@ -145,15 +145,16 @@
       rest('products?select=id,store_id,section_id,name,description,price,old_price,tone,glyph,image_path,is_popular,is_featured,sort_order&is_available=eq.true&order=sort_order.asc,name.asc&limit=1000'),
       rest('product_option_groups?select=id,product_id,title,note,is_required,is_multiple,sort_order,product_options(id,label,extra_price,sort_order)&order=sort_order.asc&limit=2000'),
       rest('promotions?select=id,title,text,cta_label,tone,glyph,image_path,sort_order,starts_at,ends_at,advertiser,target_store_id,target_product_id,target_category_id,target_url&is_active=eq.true&order=sort_order.asc,created_at.desc'),
-      rest('home_sections?select=key,title,is_visible,sort_order')
+      rest('home_sections?select=key,title,is_visible,sort_order'),
+      G.api('POST', '/rest/v1/rpc/store_stats', { anon: true, body: {} })
     ]).then(function (r) {
       if (!r[0].ok || !r[1].ok || !r[3].ok) {
         throw new Error(r[0].error === 'network' || r[1].error === 'network' ? 'network' : 'catalog');
       }
       var list = function (x) { return x.ok && Array.isArray(x.data) ? x.data : []; };
       return {
-        complete: r.every(function (x) { return x.ok; }),
-        raw: { cats: list(r[0]), stores: list(r[1]), secs: list(r[2]), prods: list(r[3]), groups: list(r[4]), promos: list(r[5]), home: list(r[6]) }
+        complete: r.slice(0, 7).every(function (x) { return x.ok; }),
+        raw: { cats: list(r[0]), stores: list(r[1]), secs: list(r[2]), prods: list(r[3]), groups: list(r[4]), promos: list(r[5]), home: list(r[6]), stats: list(r[7]) }
       };
     });
   }
@@ -167,8 +168,14 @@
       return { id: c.id, label: c.name, glyph: c.glyph || 'dots', tone: tones[c.tone] ? c.tone : 'night', img: imgUrl(c.image_path), tileBg: tl.bg, tileGlow: tl.glow };
     });
 
+    var statOf = {};
+    (raw.stats || []).forEach(function (x) { statOf[x.store_id] = x; });
     M.stores = stores.map(function (s) {
+      var q = statOf[s.id] || {}, rt = q.rating != null ? Number(q.rating) : null, nrev = Number(q.reviews_count) || 0, nord = Number(q.orders_count) || 0;
       return {
+        rating: rt, hasRating: rt != null, ratingText: rt != null ? rt.toFixed(1).replace('.', ',') : '', reviews: nrev, reviewsInline: nrev > 0 ? '(' + nrev + ')' : '',
+        reviewsText: nrev + (nrev === 1 ? ' avaliação' : ' avaliações'), hasReviews: nrev > 0, orders: nord, hasOrders: nord > 0, ordersText: nord + (nord === 1 ? ' pedido' : ' pedidos'), ordersLong: nord + (nord === 1 ? ' pedido feito' : ' pedidos feitos'),
+        noLogo: !s.logo_path,
         id: s.id, name: s.name, initials: initialsOf(s.name), cat: s.category_id, kind: s.kind || '',
         tone: tones[s.tone] ? s.tone : 'grill', glyph: s.glyph || 'utensils',
         eta: etaText(s.eta_min_minutes, s.eta_max_minutes), fee: Number(s.delivery_fee) || 0,
@@ -422,6 +429,7 @@
   }
   function mapOrder(o) {
     var st = o.stores || {};
+    var rv = Array.isArray(o.reviews) ? o.reviews[0] : o.reviews;
     var items = (o.order_items || []).map(function (i) { return i.quantity + '× ' + i.product_name; });
     var step = { pending: 0, preparing: 1, on_the_way: 2, delivered: 3 }[o.status];
     var steps = STEPS.map(function (label, i) {
@@ -431,7 +439,9 @@
       return { label: label, time: time };
     });
     return {
-      id: o.code, uuid: o.id, status: o.status, storeName: st.name || 'Loja', initials: initialsOf(st.name || 'Loja'),
+      id: o.code, uuid: o.id, status: o.status, storeName: st.name || 'Loja', storeId: o.store_id, hasCourier: !!o.courier_id,
+      reviewed: !!rv, myStars: rv ? Number(rv.store_stars) || 0 : 0, canReview: o.status === 'delivered' && !rv,
+      reviewHref: '/avaliar.html?pedido=' + o.id, initials: initialsOf(st.name || 'Loja'),
       eta: etaText(st.eta_min_minutes, st.eta_max_minutes), items: items.join(', '), total: Number(o.total) || 0,
       step: step == null ? 0 : step, steps: steps, date: fmtDay(o.created_at),
       label: o.status === 'cancelled' ? 'Cancelada' : 'Entregue', payment: paymentOf(o),
@@ -439,14 +449,40 @@
     };
   }
   function loadOrders() {
-    return rest('orders?select=id,code,status,total,created_at,updated_at,checkout_id,received_answer,stores(name,eta_min_minutes,eta_max_minutes),order_items(product_name,quantity),payments(id,method,status,proof_path,review_note,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
+    return rest('orders?select=id,code,status,total,created_at,updated_at,checkout_id,received_answer,store_id,courier_id,reviews(store_stars,courier_stars),stores(name,eta_min_minutes,eta_max_minutes),order_items(product_name,quantity),payments(id,method,status,proof_path,review_note,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
       var list = r.ok && r.data ? r.data.map(mapOrder) : [];
       M.orders = {
         active: list.filter(function (o) { return o.status !== 'delivered' && o.status !== 'cancelled'; }),
         past: list.filter(function (o) { return o.status === 'delivered' || o.status === 'cancelled'; })
       };
+      M.doneCount = list.filter(function (o) { return o.status === 'delivered'; }).length;
+      M.reviewedCount = list.filter(function (o) { return o.reviewed; }).length;
+      // cartão do entregador (foto, nome, entregas e estrelas) dos pedidos a caminho ou entregues
+      var withCourier = list.some(function (o) { return o.hasCourier && (o.status === 'on_the_way' || o.status === 'delivered'); });
+      if (!withCourier) { return null; }
+      return G.rpc('my_couriers').then(function (c) {
+        var byOrder = {};
+        (c.ok && Array.isArray(c.data) ? c.data : []).forEach(function (x) {
+          var n = Number(x.deliveries) || 0, rt = x.rating != null ? Number(x.rating) : null, nr = Number(x.reviews) || 0;
+          byOrder[x.order_id] = {
+            name: x.full_name, vehicle: x.vehicle || '', initials: initialsOf(x.full_name), img: x.avatar_path ? imgUrl(x.avatar_path) : '', noImg: !x.avatar_path,
+            deliveries: n, deliveriesText: n > 0 ? n + (n === 1 ? ' entrega' : ' entregas') : '', hasRating: rt != null, ratingText: rt != null ? rt.toFixed(1).replace('.', ',') : '',
+            reviewsInline: nr > 0 ? '(' + nr + ')' : ''
+          };
+        });
+        list.forEach(function (o) { o.courier = byOrder[o.uuid] || null; o.hasCourierCard = !!byOrder[o.uuid]; });
+      });
     });
   }
+  M.doneCount = 0; M.reviewedCount = 0;
+  /* Últimos comentários de uma loja (só o primeiro nome de quem avaliou). */
+  M.storeReviews = function (storeId, limit) {
+    return G.api('POST', '/rest/v1/rpc/store_reviews', { anon: true, body: { p_store: storeId, p_limit: limit || 8 } }).then(function (r) {
+      return (r.ok && Array.isArray(r.data) ? r.data : []).map(function (x) {
+        return { stars: Number(x.stars) || 0, starsText: '★★★★★☆☆☆☆☆'.slice(5 - (Number(x.stars) || 0), 10 - (Number(x.stars) || 0)), comment: x.comment || '', author: x.author || 'Cliente', when: fmtDay(x.created_at) };
+      });
+    });
+  };
   /* O destino de um aviso é sempre uma página da própria app (a base de dados também só aceita estes formatos). */
   function safeLink(l) {
     return typeof l === 'string' && /^(Main\.dc\.html|Pedidos\.dc\.html|favoritos\.html|(Restaurante\.dc\.html\?loja|Produto\.dc\.html\?produto)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(l) ? l : '';

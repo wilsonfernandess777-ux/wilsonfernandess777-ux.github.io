@@ -132,7 +132,7 @@
                 <sc-if value="{{s.free}}" hint-placeholder-val="{{ false }}">
                   <span class="badge-free">Entrega grátis</span>
                 </sc-if>
-                <span class="logo">{{s.initials}}</span>
+                <span class="logo"><sc-if value="{{s.logo}}" hint-placeholder-val="{{ false }}"><img src="{{s.logo}}" alt="" width="52" height="52" loading="lazy" decoding="async"></sc-if><sc-if value="{{s.noLogo}}" hint-placeholder-val="{{ true }}">{{s.initials}}</sc-if></span>
               </div>
               <div style="padding:34px 16px 16px">
                 <div style="font-size:16.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:var(--ink)">{{s.name}}</div>
@@ -140,6 +140,8 @@
                 <div class="meta">
                   <sc-if value="{{s.eta}}" hint-placeholder-val="{{ true }}"><span><dc-import name="Icon" glyph="clock" size="15" color="var(--brand-ink)" hint-size="15px,15px"></dc-import>{{s.eta}}</span></sc-if>
                   <span class="{{s.feeClass}}"><dc-import name="Icon" glyph="bike" size="15" color="{{s.feeColor}}" hint-size="15px,15px"></dc-import>{{s.feeText}}</span>
+                  <sc-if value="{{s.hasRating}}" hint-placeholder-val="{{ false }}"><span class="rt"><b aria-hidden="true">★</b>{{s.ratingText}}<em>{{s.reviewsInline}}</em></span></sc-if>
+                  <sc-if value="{{s.hasOrders}}" hint-placeholder-val="{{ false }}"><span>{{s.ordersText}}</span></sc-if>
                 </div>
               </div>
             </a>
