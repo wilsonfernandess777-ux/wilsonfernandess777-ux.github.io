@@ -101,7 +101,7 @@
 
     var u = M.user || {};
     if (!geo && u.lat != null && u.lng != null) { geo = { lat: u.lat, lng: u.lng, accuracy: u.accuracy || 0, saved: true }; }
-    var chev = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6578" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    var chev = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
     app.innerHTML =
       '<section class="card" aria-label="O teu pedido"><details class="sum"><summary><span>O teu pedido<small>' + nItems + (nItems === 1 ? ' item' : ' itens') + (gs.length > 1 ? ' · ' + gs.length + ' lojas' : ' · ' + esc(gs[0].store.name)) + '</small></span>' + chev + '</summary>' +
@@ -209,7 +209,7 @@
     return 'Transferência bancária';
   }
   function logoHtml(m) {
-    return m.logo ? '<img src="' + esc(m.logo) + '" alt="" width="64" height="48" loading="lazy">' : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5415D9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 10h18"/></svg>';
+    return m.logo ? '<img src="' + esc(m.logo) + '" alt="" width="64" height="48" loading="lazy">' : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--brand-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 10h18"/></svg>';
   }
   function openSheet(ctx) {
     var prevFocus = document.activeElement, ov = document.createElement('div');
@@ -218,7 +218,7 @@
       '<h2 id="sh-t">Como queres pagar?</h2><p class="lead">Total <b>' + M.kz(ctx.total) + '</b>. Escolhe e vê já os dados para pagar.</p>' +
       M.paymentMethods.map(function (m, i) {
         return '<button type="button" class="pick" data-i="' + i + '"><span class="lg">' + logoHtml(m) + '</span><span class="tx"><span class="nm">' + esc(m.name) + '</span><span class="dt" style="display:block">' + esc(methodHint(m)) + '</span></span>' +
-          '<svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B3AEC0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
+          '<svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
       }).join('') +
       '<p class="err" id="sh-err" role="alert" hidden style="margin-top:12px"></p><button type="button" class="cancel" id="sh-x">Voltar</button></div>';
     document.body.appendChild(ov);

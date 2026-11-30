@@ -91,8 +91,8 @@ const problems = [];
 
 for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/modules.js', 'admin/admin.css',
   'brand/mova-logo.webp', 'brand/mova-mark.webp', 'brand/mova-logo-360.webp', 'brand/mova-mark-200.webp', 'brand/favicon-64.png', 'favicon.ico', 'apple-touch-icon.png',
-  'entrar.html', 'entrar.js', 'customer-guard.js', 'finalizar.html', 'finalizar.js', 'mova-sound.js', 'favoritos.html', 'favoritos.js', 'ajuda.html', 'ajuda.js', 'notificacoes.html', 'notificacoes.js', 'entrega.html', 'entrega.js', 'mova-ask.js', 'admin/clientes.js', 'admin/notificacoes.js',
-  'mova-push.js', 'OneSignalSDKWorker.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', '404.html']) {
+  'entrar.html', 'entrar.js', 'customer-guard.js', 'finalizar.html', 'finalizar.js', 'mova-sound.js', 'favoritos.html', 'favoritos.js', 'ajuda.html', 'ajuda.js', 'notificacoes.html', 'notificacoes.js', 'entrega.html', 'entrega.js', 'mova-ask.js', 'admin/clientes.js', 'admin/notificacoes.js', 'admin/aparencia.js',
+  'mova-push.js', 'mova-festas.js', 'mova-theme.js', 'OneSignalSDKWorker.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', '404.html']) {
   if (!existsSync(join(out, f))) problems.push('ficheiro em falta: ' + f);
 }
 
@@ -167,7 +167,7 @@ if (process.env.MOVA_SPEED !== 'off') {
   fp['/support.js'] = publish('a', 'support', '.js', readFileSync(join(out, 'support.js')));
   fp['/mova.css'] = publish('a', 'mova', '.css', readFileSync(join(out, 'mova.css')));
   const inl = {};
-  for (const f of ['config.js', 'customer-guard.js', 'mova-data.js', 'mova-sound.js', 'entrar.js', 'finalizar.js', 'favoritos.js', 'ajuda.js', 'mova-push.js', 'mova-ask.js', 'notificacoes.js', 'entrega.js']) {
+  for (const f of ['config.js', 'customer-guard.js', 'mova-data.js', 'mova-sound.js', 'entrar.js', 'finalizar.js', 'favoritos.js', 'ajuda.js', 'mova-push.js', 'mova-ask.js', 'notificacoes.js', 'entrega.js', 'mova-festas.js', 'mova-theme.js']) {
     if (!existsSync(join(out, f))) { speed.push('ficheiro em falta: ' + f); continue; }
     let code = readFileSync(join(out, f), 'utf8');
     if (f === 'mova-data.js') {

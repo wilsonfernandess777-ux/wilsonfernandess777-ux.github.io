@@ -26,7 +26,7 @@
     return '<span class="ic ' + k[0] + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + SVG[k[1]] + '</svg>' +
       (unread ? '<span class="dot"></span>' : '') + '</span>';
   }
-  var CHEV = '<svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B3AEC0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  var CHEV = '<svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
   function tip() {
     if (!P) { return ''; }

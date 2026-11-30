@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="/mova.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
+<script src="/mova-festas.js"></script>
+<script src="/mova-theme.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-data.js" data-needs="notifs"></script>
 <script src="/mova-push.js"></script>
@@ -29,18 +31,26 @@
     <div class="mv-hero-in">
       <div class="hero-art" aria-hidden="true">
         <span class="t t1" style="background:linear-gradient(145deg,#FFA05C,#F2541B)"><dc-import name="Icon" glyph="burger" size="72" color="#FFFFFF" duo="1" fo="0.3" hint-size="72px,72px"></dc-import></span>
-        <span class="t t2" style="background:linear-gradient(145deg,#9D7CFF,#5B2BE6 60%,#3A12B8)"><dc-import name="Icon" glyph="bike" size="84" color="#FFFFFF" hint-size="84px,84px"></dc-import></span>
+        <span class="t t2" style="background:linear-gradient(145deg,var(--brand-3),var(--brand-mid) 60%,var(--brand-d))"><dc-import name="Icon" glyph="bike" size="84" color="#FFFFFF" hint-size="84px,84px"></dc-import></span>
         <span class="t t3" style="background:linear-gradient(145deg,#4CC3FA,#0A84C6)"><dc-import name="Icon" glyph="pill" size="68" color="#FFFFFF" duo="1" fo="0.3" hint-size="68px,68px"></dc-import></span>
       </div>
       <div class="hero-top">
         <dc-import name="Logo" variant="light" height="48" hint-size="122px,48px"></dc-import>
+        <div style="display:flex;align-items:center;gap:10px">
+        <button type="button" class="hero-btn" onClick="{{toggleTheme}}" aria-label="{{themeLabel}}">
+          <dc-import name="Icon" glyph="{{themeGlyph}}" size="22" color="#FFFFFF" hint-size="22px,22px"></dc-import>
+        </button>
         <a class="hero-btn" href="/notificacoes.html" aria-label="{{bellLabel}}">
           <dc-import name="Icon" glyph="bell" size="22" color="#FFFFFF" duo="1" fo="0.2" hint-size="22px,22px"></dc-import>
           <sc-if value="{{hasUnread}}" hint-placeholder-val="{{ false }}">
-            <span aria-hidden="true" style="position:absolute;top:10px;right:11px;width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#FFB020,#FF7A1A);box-shadow:0 0 0 2px #4A14C4"></span>
+            <span aria-hidden="true" style="position:absolute;top:10px;right:11px;width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#FFB020,#FF7A1A);box-shadow:0 0 0 2px var(--brand-end)"></span>
           </sc-if>
         </a>
+        </div>
       </div>
+      <sc-if value="{{hasFest}}" hint-placeholder-val="{{ false }}">
+        <div class="mv-fest" role="note"><span class="em" aria-hidden="true">{{festEmoji}}</span><span class="tx">{{festText}}</span></div>
+      </sc-if>
       <div class="hero-copy">
         <div class="big">Tudo perto.<br>Tudo chega.</div>
         <p>Restaurantes, farmácias e lojas do {{city}} entregues à tua porta, com pagamento simples e seguro.</p>
@@ -55,7 +65,7 @@
           <dc-import name="Icon" glyph="chevd" size="18" color="#FFFFFF" hint-size="18px,18px"></dc-import>
         </button>
         <form class="hero-search" role="search" onSubmit="{{search}}">
-          <dc-import name="Icon" glyph="search" size="21" color="#5415D9" hint-size="21px,21px"></dc-import>
+          <dc-import name="Icon" glyph="search" size="21" color="var(--brand-ink)" hint-size="21px,21px"></dc-import>
           <label for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pesquisar</label>
           <input id="q" name="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="O que procuras hoje?">
           <button type="submit" class="go" aria-label="Pesquisar"><dc-import name="Icon" glyph="next" size="18" color="#FFFFFF" sw="2.2" hint-size="18px,18px"></dc-import></button>
@@ -104,7 +114,7 @@
     <section aria-labelledby="h-cat" style="order:{{ord.categories}}">
       <div class="mv-sh">
         <h2 id="h-cat">{{t.categories}}</h2>
-        <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
+        <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="var(--brand-ink)" hint-size="16px,16px"></dc-import></a>
       </div>
       <div class="cat-row">
         <sc-for list="{{cats}}" as="c" hint-placeholder-count="8">
@@ -124,7 +134,7 @@
     <section aria-labelledby="h-pop" style="order:{{ord.popular}}">
       <div class="mv-sh">
         <h2 id="h-pop">{{t.popular}}</h2>
-        <a class="mv-more" href="Categorias.dc.html">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
+        <a class="mv-more" href="Categorias.dc.html">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="var(--brand-ink)" hint-size="16px,16px"></dc-import></a>
       </div>
       <div class="mv-row wrap" style="--min:300px">
         <sc-for list="{{popular}}" as="s" hint-placeholder-count="3">
@@ -132,7 +142,7 @@
             <div class="cover">
               <div class="ph"><dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="100%,148px"></dc-import></div>
               <sc-if value="{{s.verified}}" hint-placeholder-val="{{ true }}">
-                <span class="badge-ver"><dc-import name="Icon" glyph="shield" size="13" color="#5415D9" duo="1" hint-size="13px,13px"></dc-import>Verificada</span>
+                <span class="badge-ver"><dc-import name="Icon" glyph="shield" size="13" color="var(--brand-ink)" duo="1" hint-size="13px,13px"></dc-import>Verificada</span>
               </sc-if>
               <sc-if value="{{s.free}}" hint-placeholder-val="{{ false }}">
                 <span class="badge-free">Entrega grátis</span>
@@ -140,10 +150,10 @@
               <span class="logo">{{s.initials}}</span>
             </div>
             <div style="padding:34px 16px 16px">
-              <div style="font-size:16.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#180D32">{{s.name}}</div>
-              <div style="margin-top:3px;font-size:12.5px;line-height:1.3;font-weight:500;color:#6B6578">{{s.kind}}</div>
+              <div style="font-size:16.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:var(--ink)">{{s.name}}</div>
+              <div style="margin-top:3px;font-size:12.5px;line-height:1.3;font-weight:500;color:var(--muted)">{{s.kind}}</div>
               <div class="meta">
-                <span><dc-import name="Icon" glyph="clock" size="15" color="#5415D9" hint-size="15px,15px"></dc-import>{{s.eta}}</span>
+                <span><dc-import name="Icon" glyph="clock" size="15" color="var(--brand-ink)" hint-size="15px,15px"></dc-import>{{s.eta}}</span>
                 <span class="{{s.feeClass}}"><dc-import name="Icon" glyph="bike" size="15" color="{{s.feeColor}}" hint-size="15px,15px"></dc-import>{{s.feeText}}</span>
               </div>
             </div>
@@ -157,7 +167,7 @@
     <section aria-labelledby="h-ord" style="order:{{ord.ordered}}">
       <div class="mv-sh">
         <h2 id="h-ord">{{t.ordered}}</h2>
-        <a class="mv-more" href="Categorias.dc.html">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
+        <a class="mv-more" href="Categorias.dc.html">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="var(--brand-ink)" hint-size="16px,16px"></dc-import></a>
       </div>
       <div class="mv-row wrap" style="--min:190px">
         <sc-for list="{{ordered}}" as="it" hint-placeholder-count="4">
@@ -173,7 +183,7 @@
     <section aria-labelledby="h-feat" style="order:{{ord.featured}}">
       <div class="mv-sh">
         <h2 id="h-feat">{{t.featured}}</h2>
-        <a class="mv-more" href="Categorias.dc.html">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
+        <a class="mv-more" href="Categorias.dc.html">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="var(--brand-ink)" hint-size="16px,16px"></dc-import></a>
       </div>
       <div class="mv-grid-prod">
         <sc-for list="{{featured}}" as="it" hint-placeholder-count="4">
@@ -187,7 +197,7 @@
     <section aria-labelledby="h-promo" style="order:{{ord.promos}}">
       <div class="mv-sh">
         <h2 id="h-promo">{{t.promos}}</h2>
-        <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
+        <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="var(--brand-ink)" hint-size="16px,16px"></dc-import></a>
       </div>
       <div class="mv-row wrap" style="--min:340px">
         <sc-for list="{{promos}}" as="p" hint-placeholder-count="3">
@@ -214,23 +224,23 @@
     <section aria-labelledby="h-rec" style="order:{{ord.recommended}}">
       <div class="mv-sh">
         <h2 id="h-rec">{{t.recommended}}</h2>
-        <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="#5415D9" hint-size="16px,16px"></dc-import></a>
+        <a class="mv-more" href="Categorias.dc.html">Ver todas<dc-import name="Icon" glyph="chevr" size="16" color="var(--brand-ink)" hint-size="16px,16px"></dc-import></a>
       </div>
       <div class="mv-grid-2">
         <sc-for list="{{recommended}}" as="s" hint-placeholder-count="3">
-          <a class="mv-lift" href="{{s.href}}" style="display:flex;align-items:center;gap:14px;padding:12px;background:#FFFFFF;border-radius:22px;box-shadow:var(--sh-1)">
+          <a class="mv-lift" href="{{s.href}}" style="display:flex;align-items:center;gap:14px;padding:12px;background:var(--card);border-radius:22px;box-shadow:var(--sh-1)">
             <div style="width:80px;height:80px;flex:none;border-radius:18px;overflow:hidden;box-shadow:0 8px 18px -6px rgba(24,13,50,.3)">
               <dc-import name="Photo" tone="{{s.tone}}" glyph="{{s.glyph}}" img="{{s.img}}" hint-size="80px,80px"></dc-import>
             </div>
             <div style="flex:1;min-width:0">
-              <div style="font-size:15.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#180D32">{{s.name}}</div>
-              <div style="margin-top:2px;font-size:12.5px;font-weight:500;color:#6B6578">{{s.kind}}</div>
+              <div style="font-size:15.5px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)">{{s.name}}</div>
+              <div style="margin-top:2px;font-size:12.5px;font-weight:500;color:var(--muted)">{{s.kind}}</div>
               <div style="margin-top:8px;display:flex;align-items:center;gap:12px;font-size:12px;font-weight:700">
-                <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="clock" size="14" color="#5415D9" hint-size="14px,14px"></dc-import>{{s.eta}}</span>
+                <span style="display:inline-flex;align-items:center;gap:5px"><dc-import name="Icon" glyph="clock" size="14" color="var(--brand-ink)" hint-size="14px,14px"></dc-import>{{s.eta}}</span>
                 <span style="display:inline-flex;align-items:center;gap:5px;color:{{s.feeInk}}"><dc-import name="Icon" glyph="bike" size="14" color="{{s.feeColor}}" hint-size="14px,14px"></dc-import>{{s.feeText}}</span>
               </div>
             </div>
-            <dc-import name="Icon" glyph="chevr" size="18" color="#B3AEC0" hint-size="18px,18px"></dc-import>
+            <dc-import name="Icon" glyph="chevr" size="18" color="var(--faint)" hint-size="18px,18px"></dc-import>
           </a>
         </sc-for>
       </div>
@@ -260,11 +270,17 @@
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { bi: 0, added: {}, count: window.MOVA.cartCount(), toast: '' };
+    this.state = { bi: 0, added: {}, count: window.MOVA.cartCount(), toast: '', th: 0 };
     this.timers = [];
+  }
+  componentDidMount() {
+    // festa / modo preto mudam em segundo plano (quando o painel altera) e o ecrã acompanha
+    this.onTheme = () => this.setState({ th: Date.now() });
+    document.addEventListener('mova:theme', this.onTheme);
   }
   componentWillUnmount() {
     this.timers.forEach((t) => clearTimeout(t));
+    if (this.onTheme) { document.removeEventListener('mova:theme', this.onTheme); }
   }
   add(p) {
     const M = window.MOVA;
@@ -279,7 +295,7 @@ class Component extends DCLogic {
     const M = window.MOVA;
     const s = this.state;
     const dec = (p) => Object.assign({}, p, { added: !!s.added[p.id], add: () => this.add(p) });
-    const st = (x) => Object.assign({}, x, { feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? '#14753F' : '#5415D9', feeInk: x.fee === 0 ? '#14753F' : '#211A2D' });
+    const st = (x) => Object.assign({}, x, { feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)', feeInk: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--ink-2)' });
     const promo = (p) => ({ id: p.id, href: p.href, name: p.name, tone: p.tone, glyph: p.glyph, img: p.img || '', store: (M.store(p.store) || {}).name || '', priceText: M.kz(p.price), oldText: M.kz(p.old), badge: '-' + M.discount(p) + '%' });
     const popular = M.stores.filter((x) => x.popular).map(st);
     const ordered = M.products.filter((x) => x.popular).slice(0, 6).map(dec);
@@ -287,6 +303,7 @@ class Component extends DCLogic {
     const promos = M.products.filter((x) => x.old).slice(0, 4).map(promo);
     const recommended = M.stores.filter((x) => x.recommended).map(st);
     const H = M.home;
+    const T = window.MovaTheme, fest = T ? T.ribbon() : null, dark = !!T && T.resolved() === 'dark';
     const vis = (k, n) => !!H[k].visible && n > 0;
     const bi = M.banners.length ? Math.min(s.bi, M.banners.length - 1) : 0;
     return {
@@ -295,7 +312,7 @@ class Component extends DCLogic {
       banner: M.banners[bi] || {},
       dots: M.banners.length < 2 ? [] : M.banners.map((b, i) => ({
         w: i === bi ? 24 : 8,
-        bg: i === bi ? 'linear-gradient(90deg,#9D7CFF,#5415D9)' : '#D3C2F7',
+        bg: i === bi ? 'linear-gradient(90deg,var(--brand-3),var(--brand))' : 'var(--dot-off)',
         label: 'Ver promoção ' + (i + 1),
         go: () => this.setState({ bi: i })
       })),
@@ -317,6 +334,9 @@ class Component extends DCLogic {
       },
       ord: { categories: H.categories.order, popular: H.popular.order, ordered: H.ordered.order, featured: H.featured.order, promos: H.promos.order, recommended: H.recommended.order },
       t: { categories: H.categories.title, popular: H.popular.title, ordered: H.ordered.title, featured: H.featured.title, promos: H.promos.title, recommended: H.recommended.title },
+      hasFest: !!fest, festEmoji: fest ? fest.emoji : '', festText: fest ? fest.text : '',
+      themeGlyph: dark ? 'sun' : 'moon', themeLabel: dark ? 'Ativar o modo claro' : 'Ativar o modo preto',
+      toggleTheme: () => { if (T) { T.toggle(); } },
       hasUnread: M.unread > 0,
       bellLabel: M.unread > 0 ? 'Notificações, ' + M.unread + (M.unread === 1 ? ' nova' : ' novas') : 'Notificações',
       count: s.count,

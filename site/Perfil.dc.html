@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="/mova.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <script src="/config.js"></script>
+<script src="/mova-festas.js"></script>
+<script src="/mova-theme.js"></script>
 <script src="/customer-guard.js"></script>
 <script src="/mova-sound.js"></script>
 <script src="/mova-data.js" data-needs="me,favs,notifs"></script>
@@ -28,7 +30,7 @@
     <div class="mv-hero-in narrow" style="padding-bottom:70px">
       <div class="sub-top"><div><h1>Perfil</h1></div></div>
       <div style="margin-top:22px;display:flex;align-items:center;gap:16px">
-        <label class="avatar-pick" style="position:relative;width:72px;height:72px;flex:none;border-radius:26px;overflow:hidden;cursor:pointer;display:block;background:linear-gradient(135deg,#9D7CFF,#5B2BE6 55%,#3A12B8);box-shadow:0 16px 30px -8px rgba(124,85,238,.6),inset 0 0 0 2px rgba(255,255,255,.3)" aria-label="Mudar a foto de perfil">
+        <label class="avatar-pick" style="position:relative;width:72px;height:72px;flex:none;border-radius:26px;overflow:hidden;cursor:pointer;display:block;background:linear-gradient(135deg,var(--brand-3),var(--brand-mid) 55%,var(--brand-d));box-shadow:0 16px 30px -8px rgba(var(--brand-2-rgb),.6),inset 0 0 0 2px rgba(255,255,255,.3)" aria-label="Mudar a foto de perfil">
           <sc-if value="{{hasAvatar}}" hint-placeholder-val="{{ false }}"><img src="{{avatar}}" alt="" width="72" height="72" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></sc-if>
           <sc-if value="{{noAvatar}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#FFFFFF;font-size:26px;font-weight:800;letter-spacing:-0.03em">{{initials}}</span></sc-if>
           <span aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;padding:3px 0 4px;background:rgba(24,13,50,.62);color:#FFFFFF;font-size:10.5px;font-weight:800;text-align:center">{{photoLabel}}</span>
@@ -47,18 +49,18 @@
 
   <div class="mv-shell narrow">
   <main style="flex:1;padding:0 var(--gx) 32px">
-    <section aria-label="Conta" style="position:relative;margin-top:-38px;background:#FFFFFF;border-radius:28px;box-shadow:var(--sh-2);overflow:hidden">
+    <section aria-label="Conta" style="position:relative;margin-top:-38px;background:var(--card);border-radius:28px;box-shadow:var(--sh-2);overflow:hidden">
       <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
         <a class="prof-row" href="{{r.href}}" onClick="{{r.act}}" style="border-top:{{r.divider}}">
           <span class="prof-ic" style="background:{{r.bg}}">
             <dc-import name="Icon" glyph="{{r.glyph}}" size="22" color="#FFFFFF" duo="1" fo="0.28" hint-size="22px,22px"></dc-import>
           </span>
           <span style="flex:1;min-width:0">
-            <span style="display:block;font-size:15px;font-weight:700;letter-spacing:-0.01em;color:#180D32">{{r.label}}</span>
-            <span style="display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:#6B6578">{{r.note}}</span>
+            <span style="display:block;font-size:15px;font-weight:700;letter-spacing:-0.01em;color:var(--ink)">{{r.label}}</span>
+            <span style="display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--muted)">{{r.note}}</span>
           </span>
           <sc-if value="{{r.soon}}" hint-placeholder-val="{{ false }}"><span class="mv-chip brand">Em breve</span></sc-if>
-          <sc-if value="{{r.go}}" hint-placeholder-val="{{ true }}"><dc-import name="Icon" glyph="chevr" size="20" color="#B3AEC0" hint-size="20px,20px"></dc-import></sc-if>
+          <sc-if value="{{r.go}}" hint-placeholder-val="{{ true }}"><dc-import name="Icon" glyph="chevr" size="20" color="var(--faint)" hint-size="20px,20px"></dc-import></sc-if>
         </a>
       </sc-for>
     </section>
@@ -82,8 +84,13 @@
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { busy: false, msg: '', pushBusy: false }; }
-  componentDidMount() { if (window.MovaPush) { window.MovaPush.warm(); } }
+  constructor(props) { super(props); this.state = { busy: false, msg: '', pushBusy: false, th: 0 }; }
+  componentDidMount() {
+    if (window.MovaPush) { window.MovaPush.warm(); }
+    this.onTheme = () => this.setState({ th: Date.now() });
+    document.addEventListener('mova:theme', this.onTheme);
+  }
+  componentWillUnmount() { if (this.onTheme) { document.removeEventListener('mova:theme', this.onTheme); } }
   /* Foto de perfil: reduz a imagem no telemóvel (lado maior 512 px), envia para o bucket "avatars" (pasta do próprio cliente) e guarda o caminho. */
   onPhotoFn(e) {
     const f = e && e.target && e.target.files && e.target.files[0];
@@ -128,11 +135,16 @@ class Component extends DCLogic {
     const PUSH_NOTE = { on: 'Ativas neste telemóvel', off: 'Ativa os avisos no ecrã do telemóvel', blocked: 'Bloqueadas nas definições do navegador',
       'ios-install': 'No iPhone: Partilhar > Adicionar ao Ecrã principal', no: 'Ofertas e novidades da MOVA' };
     const notifNote = M.unread > 0 ? (M.unread === 1 ? '1 aviso novo' : M.unread + ' avisos novos') : (PUSH_NOTE[ps] || '');
+    // Aparência: toca para passar por Automático → Claro → Escuro
+    const T = window.MovaTheme, ch = T ? T.choice() : 'light';
+    const APP_NOTE = { auto: 'Automático (segue o telemóvel)', light: 'Claro', dark: 'Escuro' };
+    const cycle = (e) => { if (e && e.preventDefault) { e.preventDefault(); } if (T) { T.set(ch === 'auto' ? 'light' : (ch === 'light' ? 'dark' : 'auto')); } };
     const rows = [
-      { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html', act: none, bg: 'linear-gradient(135deg,#8B6BFF,#5415D9)', go: true },
-      { glyph: 'pin', label: 'Onde entregamos', note: M.user.reference || M.user.address || (M.user.lat != null ? 'Localização guardada' : 'Indica onde queres receber os pedidos'), href: 'entrega.html', act: none, bg: 'linear-gradient(135deg,#9D7CFF,#5415D9)', go: true },
+      { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html', act: none, bg: 'linear-gradient(135deg,var(--brand-hi),var(--brand))', go: true },
+      { glyph: 'pin', label: 'Onde entregamos', note: M.user.reference || M.user.address || (M.user.lat != null ? 'Localização guardada' : 'Indica onde queres receber os pedidos'), href: 'entrega.html', act: none, bg: 'linear-gradient(135deg,var(--brand-3),var(--brand))', go: true },
       { glyph: 'heart', label: 'Favoritos', note: (M.favorites.products.length + M.favorites.stores.length) ? (M.favorites.stores.length + ' lojas · ' + M.favorites.products.length + ' produtos') : 'Lojas e produtos guardados', href: 'favoritos.html', act: none, bg: 'linear-gradient(135deg,#FF86C0,#D6317F)', go: true },
       { glyph: 'bell', label: 'Notificações', note: notifNote, href: 'notificacoes.html', act: none, bg: 'linear-gradient(135deg,#FFB020,#F0860A)', go: true },
+      { glyph: ch === 'dark' ? 'moon' : 'sun', label: 'Aparência', note: APP_NOTE[ch] + ' · toca para mudar', href: '#', act: cycle, bg: 'linear-gradient(135deg,#6B6578,#2E1070)', go: true },
       { glyph: 'help', label: 'Ajuda', note: 'Fala com a equipa da MOVA', href: 'ajuda.html', act: none, bg: 'linear-gradient(135deg,#4CC3FA,#0A84C6)', go: true },
       { glyph: 'logout', label: 'Terminar sessão', note: 'Sair desta conta neste dispositivo', href: '#', act: logout, bg: 'linear-gradient(135deg,#7A7487,#4A4457)', go: true }
     ];
@@ -141,7 +153,7 @@ class Component extends DCLogic {
       initials: (nameRaw ? initialsOf(nameRaw) : 'M') || 'M',
       hasAvatar: !!M.user.avatar, noAvatar: !M.user.avatar, avatar: M.user.avatar || '', photoLabel: this.state.busy ? 'A enviar…' : 'Foto', photoMsg: this.state.msg,
       onPhoto: (e) => this.onPhotoFn(e),
-      rows: rows.map((r, i) => Object.assign({ soon: false, go: false }, r, { divider: i === 0 ? 'none' : '1px solid #F1EEF6' })),
+      rows: rows.map((r, i) => Object.assign({ soon: false, go: false }, r, { divider: i === 0 ? 'none' : '1px solid var(--line-2)' })),
       slogan: M.brand.slogan,
       city: M.city,
       count: M.cartCount()

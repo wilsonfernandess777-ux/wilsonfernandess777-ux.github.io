@@ -126,6 +126,7 @@
     { id: 'pagamentos', label: 'Pagamentos', icon: 'wallet', text: 'Controlo de pagamentos.' },
     { id: 'clientes', label: 'Clientes', icon: 'users', text: 'Clientes, melhores clientes, editar, bloquear e remover.' },
     { id: 'notificacoes', label: 'Notificações', icon: 'bell', text: 'Enviar avisos e ofertas aos clientes.' },
+    { id: 'aparencia', label: 'Festas e aparência', icon: 'sparkle', text: 'Festas (Natal, aniversário…) e modo preto do site.' },
     { id: 'entregadores', label: 'Entregadores', icon: 'bike', text: 'Gestão de entregadores.' },
     { id: 'promocoes', label: 'Promoções', icon: 'percent', text: 'Gestão de descontos e campanhas.' },
     { id: 'relatorios', label: 'Relatórios', icon: 'chart', text: 'Estatísticas e relatórios.' },

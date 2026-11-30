@@ -234,6 +234,13 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 - **Início**: saíram os cartões «Tudo perto / Tudo chega / Pagamento seguro».
 - **Um telemóvel = uma conta**: já garantido no servidor (índice único em `customers.phone` + verificação na função `customer-signup`, com o número normalizado para `+244…`).
 
+## Festas e modo preto (Etapa 8b)
+
+- **Modo preto**: todo o site do cliente usa variáveis de cor (`mova.css`, bloco `html[data-appearance="dark"]`). O administrador escolhe o padrão (claro, escuro ou automático) em **Festas e aparência**; cada cliente pode escolher o seu com o botão lua/sol no Início ou em Perfil → Aparência (fica guardado no telemóvel).
+- **Festas**: `site/mova-festas.js` é o catálogo (Natal, Ano Novo, Aniversário/Lançamento, Páscoa, Namorados, Mulher, Mãe, Criança, Independência, Carnaval, Black Friday) e `site/mova-theme.js` aplica a festa logo no `<head>` (sem «pisca»): troca o roxo pelas cores da festa, mostra uma fita de boas-festas e efeitos leves no Início (desligam com «reduzir movimento»). Datas de início e fim opcionais: fora delas o site volta ao normal sozinho.
+- Dados na tabela `public.site_theme` (uma linha; leitura pública, só o administrador altera). Sem a tabela, ou sem festa, o site fica exatamente como antes.
+- Teste: `e2e8b` (festa, datas, claro/escuro/automático, painel).
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de
