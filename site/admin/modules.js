@@ -534,6 +534,18 @@
       return api('GET', '/rest/v1/categories?select=id,name&order=sort_order.asc,name.asc').then(function (r) { return { cats: (r.ok && r.data) || [] }; });
     },
     defaults: function () { return { glyph: 'utensils', tone: 'grill', delivery_fee: 0, min_order: 0, is_open: true, is_active: true, is_verified: false, is_popular: false, is_recommended: false }; },
+    afterRender: function (form) {
+      if (!A.aiAttach) { return; }
+      A.aiAttach(form.querySelector('[data-fld="description"]'), {
+        task: 'store', briefLabel: 'Pontos a destacar (opcional)', briefPlaceholder: 'Ex.: especialistas em frango assado, aberto até tarde',
+        collect: function () {
+          var name = form.querySelector('#f-name').value.trim();
+          if (!name) { return { error: 'Escreve primeiro o nome da loja.', focus: form.querySelector('#f-name') }; }
+          return { name: name, kind: form.querySelector('#f-kind').value.trim(), address: form.querySelector('#f-address').value.trim() };
+        },
+        apply: function (o) { A.aiSetValue(form.querySelector('#f-description'), o.description); }
+      });
+    },
     fields: function (d) {
       return [
         { key: 'name', label: 'Nome da loja', type: 'text', required: true, max: 80, placeholder: 'Ex.: Burger House', full: true, group: 'Informação' },
@@ -635,6 +647,17 @@
     },
     afterRender: function (form, data) {
       var storeSel = form.querySelector('#f-store_id'), secSel = form.querySelector('#f-section_id'), newWrap = form.querySelector('[data-fld="new_section"]');
+      if (A.aiAttach) {
+        A.aiAttach(form.querySelector('[data-fld="description"]'), {
+          task: 'product', briefLabel: 'Ingredientes ou pontos a destacar (opcional)', briefPlaceholder: 'Ex.: carne de vaca, queijo, pão fresco',
+          collect: function () {
+            var name = form.querySelector('#f-name').value.trim();
+            if (!name) { return { error: 'Escreve primeiro o nome do produto.', focus: form.querySelector('#f-name') }; }
+            return { name: name, store: A.aiSelectedText(storeSel), section: A.aiSelectedText(secSel) };
+          },
+          apply: function (o) { A.aiSetValue(form.querySelector('#f-description'), o.description); }
+        });
+      }
       function syncNew() { newWrap.hidden = secSel.value !== '__new'; if (!newWrap.hidden) { form.querySelector('#f-new_section').focus(); } }
       secSel.onchange = syncNew;
       storeSel.onchange = function () {
@@ -1011,6 +1034,17 @@
       ];
     },
     afterRender: function (form) {
+      if (A.aiAttach) {
+        A.aiAttach(form.querySelector('[data-fld="text"]'), {
+          task: 'banner', needBrief: true, briefLabel: 'Sobre o quê é o banner?', briefPlaceholder: 'Ex.: entrega grátis este fim de semana nas compras acima de Kz 10.000',
+          collect: function () { return { advertiser: form.querySelector('#f-advertiser').value.trim() }; },
+          apply: function (o) {
+            A.aiSetValue(form.querySelector('#f-title'), o.title);
+            A.aiSetValue(form.querySelector('#f-text'), o.text);
+            if (o.cta_label) { A.aiSetValue(form.querySelector('#f-cta_label'), o.cta_label); }
+          }
+        });
+      }
       var kind = form.querySelector('#f-target_kind'), map = { store: 'target_store_id', product: 'target_product_id', category: 'target_category_id', url: 'target_url' };
       function sync() {
         Object.keys(map).forEach(function (k) {

@@ -258,6 +258,14 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 - **Cancelar pedido** (Pedidos → Em curso): o cliente cancela enquanto o pedido está «pendente» e o pagamento ainda não foi confirmado (função `cancel_order`); depois disso tem de falar com a equipa MOVA. O pagamento pendente fica «recusado» e o painel recebe um aviso.
 - Teste: `e2e8d`.
 
+## IA no painel e Relatórios (Etapa 8c)
+
+- **Escrever com IA** (painel): botão junto da descrição de **produtos** e **lojas**, do título/texto/botão dos **banners** e do título/texto das **notificações**. Dá 3 sugestões; tu escolhes uma, editas se quiseres e só depois guardas/envias. A IA nunca grava nem envia nada sozinha. Usa o **Claude Haiku 5.5** (`claude-haiku-5-5`, o modelo mais barato) e só escreve com os factos que lhe deres (não inventa preços, descontos nem prazos).
+- **Como ligar (uma vez, só tu podes fazer)**: 1) cria uma chave em <https://console.anthropic.com> (API Keys) e adiciona um pouco de crédito; 2) no Supabase → projeto «Mova Startup» → **Edge Functions → Secrets** → novo segredo `ANTHROPIC_API_KEY` com essa chave. Não coloques a chave no site nem no GitHub. Sem a chave, o botão mostra «A IA ainda não está ligada» e o resto do painel funciona normalmente.
+- Função `admin-ai` (Edge Function, `supabase/functions/admin-ai`): só administradores; limite de **60 pedidos por hora** por administrador (tabela `public.ai_usage`, migração `20261201104540_ia_uso.sql`) para controlar custos; o texto devolvido é validado e cortado ao tamanho de cada campo; os erros aparecem em português (sem saldo, chave inválida, ocupada…).
+- **Relatórios** (painel → «Relatórios», função `admin_report`, migração `20261201233259_relatorios.sql`): período à escolha (hoje, 7 dias, 30 dias, este mês ou datas, até 1 ano); pedidos, entregues, cancelados, clientes novos, receita confirmada, valor médio, fretes cobrados, gráfico por dia (ou por semana em períodos longos), lojas e produtos mais pedidos, pagamentos por método, entregadores; **descarregar CSV** (abre no Excel). «Receita» = pagamentos confirmados de pedidos feitos no período (o mesmo critério da Visão geral). Dias à hora de Luanda. Verificado contra contas diretas na base de dados.
+- Testes: `e2e8e` (IA, com a IA simulada), `e2e8f` (Relatórios) e a função `admin-ai` testada fora do Deno com Supabase e Anthropic simulados.
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de

@@ -182,6 +182,12 @@
     }
     f.title.oninput = function () { S.title = f.title.value; paintPreview(); };
     f.body.oninput = function () { S.body = f.body.value; paintPreview(); };
+    if (A.aiAttach) {
+      A.aiAttach(f.body.closest('.fld'), {
+        task: 'notification', needBrief: true, briefLabel: 'Sobre o quê é o aviso?', briefPlaceholder: 'Ex.: entrega grátis hoje no Huambo em pedidos acima de Kz 10.000',
+        apply: function (o) { A.aiSetValue(f.title, o.title); A.aiSetValue(f.body, o.body); }
+      });
+    }
     f.aud.onchange = function () { S.audience = f.aud.value; S.confirm = false; f.confirm.hidden = true; paintAudience(); loadCount(); if (S.audience === 'one' && f.cs.options.length < 2) { searchCustomers(); } };
 
     function link() {
