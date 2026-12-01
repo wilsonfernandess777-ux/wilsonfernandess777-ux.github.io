@@ -249,6 +249,15 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 - **Painel → Avaliações**: lista as avaliações verdadeiras (filtros «Com comentário» e «1 e 2 estrelas») e permite apagar comentários impróprios (o administrador não escreve nem edita avaliações).
 - Teste: `e2e8c`.
 
+## Frete, pedido mínimo, aberto/fechado, «Poupe» e cancelar (Etapa 8b)
+
+- **Entrega e frete** (painel → «Entrega e frete», tabela `public.shop_settings`, migração `20261130201627_frete_minimo_aberto_cancelar.sql`): escolhe entre *cada loja com o seu frete* (campo «Taxa de entrega» da loja) ou *o mesmo frete para todas as lojas*; define a partir de que valor de produtos a entrega é **grátis** (regra geral, e cada loja pode ter a sua em Lojas); liga/desliga o cartão **Poupe** e as **sugestões**.
+- **Carrinho**: mostra o frete certo por loja, o cartão «Poupe» («Junta mais Kz X e a entrega fica grátis, poupas Kz Y») com barra de progresso, e sugestões da mesma loja: primeiro o produto **mais barato que já dá a entrega grátis**, depois os mais pedidos. Produtos com opções obrigatórias abrem a página do produto (botão «Escolher»).
+- **Lojas** (painel): pedido mínimo, «Entrega grátis a partir de», interruptor **aberta/fechada** e horário (hora de Luanda; também aceita horário que passa da meia-noite). Loja fechada: cartão «Fechada agora», aviso na página da loja e bloqueio no carrinho/checkout; pedido mínimo por cumprir: aviso e bloqueio.
+- **No servidor** (`place_order`): loja fechada, pedido mínimo e frete são aplicados na base de dados, não só no ecrã (o cliente nunca consegue contornar). Testado com anulação no fim.
+- **Cancelar pedido** (Pedidos → Em curso): o cliente cancela enquanto o pedido está «pendente» e o pagamento ainda não foi confirmado (função `cancel_order`); depois disso tem de falar com a equipa MOVA. O pagamento pendente fica «recusado» e o painel recebe um aviso.
+- Teste: `e2e8d`.
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de

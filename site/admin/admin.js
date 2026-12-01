@@ -125,6 +125,7 @@
     { id: 'encomendas', label: 'Encomendas', icon: 'receipt', text: 'Acompanhamento das encomendas.' },
     { id: 'pagamentos', label: 'Pagamentos', icon: 'wallet', text: 'Controlo de pagamentos.' },
     { id: 'clientes', label: 'Clientes', icon: 'users', text: 'Clientes, melhores clientes, editar, bloquear e remover.' },
+    { id: 'frete', label: 'Entrega e frete', icon: 'bike', text: 'Frete por loja ou igual para todas, entrega grátis, Poupe e sugestões.' },
     { id: 'avaliacoes', label: 'Avaliações', icon: 'star', text: 'O que os clientes dizem das lojas e dos entregadores.' },
     { id: 'notificacoes', label: 'Notificações', icon: 'bell', text: 'Enviar avisos e ofertas aos clientes.' },
     { id: 'aparencia', label: 'Festas e aparência', icon: 'sparkle', text: 'Festas (Natal, aniversário…) e modo preto do site.' },

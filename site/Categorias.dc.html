@@ -142,6 +142,7 @@
                   <span class="{{s.feeClass}}"><dc-import name="Icon" glyph="bike" size="15" color="{{s.feeColor}}" hint-size="15px,15px"></dc-import>{{s.feeText}}</span>
                   <sc-if value="{{s.hasRating}}" hint-placeholder-val="{{ false }}"><span class="rt"><b aria-hidden="true">★</b>{{s.ratingText}}<em>{{s.reviewsInline}}</em></span></sc-if>
                   <sc-if value="{{s.hasOrders}}" hint-placeholder-val="{{ false }}"><span>{{s.ordersText}}</span></sc-if>
+                <sc-if value="{{s.closed}}" hint-placeholder-val="{{ false }}"><span class="closed-pill">Fechada agora</span></sc-if>
                 </div>
               </div>
             </a>
@@ -213,7 +214,7 @@ class Component extends DCLogic {
     const open = (id) => () => this.setState({ sel: id, q: '' });
     const cat = M.category(s.sel) || M.categories[0] || { label: '', glyph: 'dots' };
     const list = s.sel ? M.stores.filter((x) => x.cat === s.sel) : [];
-    const fee = (x) => Object.assign({}, x, { feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)' });
+    const fee = (x) => Object.assign({}, x, { closed: !M.isOpen(x), feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)' });
     const q = norm(s.q);
     const isSearch = q.length > 0;
     const words = q.split(/\s+/).filter(Boolean);

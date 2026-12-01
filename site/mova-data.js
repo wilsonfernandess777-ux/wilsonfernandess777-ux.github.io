@@ -74,6 +74,7 @@
     stores: [],
     products: [],
     options: {},
+    shop: { mode: 'per_store', flatFee: 0, freeFrom: 0, poupe: true, suggestions: true },
     home: {},
     paymentMethods: [],
     notifications: [],
@@ -92,6 +93,51 @@
   M.product = function (id) { return byId(M.products, id); };
   M.category = function (id) { return byId(M.categories, id); };
   M.discount = function (p) { return p.old ? Math.round((1 - p.price / p.old) * 100) : 0; };
+  /* ---------------------------------------------------------------- regras da loja: aberta/fechada, pedido mínimo, frete, «Poupe» */
+  /* Hora de Luanda (UTC+1, sem horário de verão). O servidor aplica as mesmas regras ao fazer a encomenda. */
+  function lunaMin() { var d = new Date(Date.now() + 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
+  function toMin(t) { var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : -1; }
+  function hhmm(t) { var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
+  M.isOpen = function (s) {
+    if (!s) { return true; }
+    if (s.manualOpen === false) { return false; }
+    var a = toMin(s.opensAt), b = toMin(s.closesAt);
+    if (a < 0 || b < 0 || a === b) { return true; }
+    var t = lunaMin();
+    return a < b ? (t >= a && t < b) : (t >= a || t < b);
+  };
+  M.openNote = function (s) {
+    if (!s || s.manualOpen === false) { return 'Fechada de momento'; }
+    var a = hhmm(s.opensAt);
+    return a ? 'Fechada agora · abre às ' + a : 'Fechada de momento';
+  };
+  /* Frete desta loja para um subtotal: grátis a partir do valor definido (da loja ou geral). */
+  M.feeFor = function (s, sub) { return s && s.freeFrom > 0 && sub >= s.freeFrom ? 0 : (s ? s.fee : 0); };
+  /* Texto do que impede a compra desta loja (vazio = pode comprar). */
+  M.storeIssue = function (s, sub) {
+    if (!s) { return ''; }
+    if (!M.isOpen(s)) { return M.openNote(s) + '. Tira os produtos desta loja do carrinho ou volta mais tarde.'; }
+    if (s.minOrder > 0 && sub < s.minOrder) { return 'Pedido mínimo nesta loja: ' + M.kz(s.minOrder) + '. Faltam ' + M.kz(s.minOrder - sub) + '.'; }
+    return '';
+  };
+  /* Sugestões para juntar ao pedido: primeiro o produto mais barato que já dá a entrega grátis, depois os mais populares/baratos. */
+  M.suggest = function (storeId, sub) {
+    var s = M.store(storeId);
+    if (!s || !M.shop.suggestions) { return []; }
+    var inCart = {};
+    M.cart.forEach(function (l) { inCart[l.pid] = true; });
+    var missing = s.freeFrom > 0 && sub < s.freeFrom ? s.freeFrom - sub : 0;
+    var c = M.products.filter(function (p) { return p.store === storeId && !inCart[p.id] && p.price > 0; });
+    var out = [];
+    function add(p) { if (p && out.length < 3 && out.indexOf(p) < 0) { out.push(p); } }
+    if (missing > 0) {
+      c.filter(function (p) { return p.price >= missing; }).sort(function (a, b) { return a.price - b.price; }).slice(0, 1).forEach(add);
+    }
+    c.slice().sort(function (a, b) { return (b.popular ? 1 : 0) - (a.popular ? 1 : 0) || a.price - b.price; }).forEach(add);
+    return out.map(function (p) {
+      return { id: p.id, name: p.name, price: p.price, priceText: M.kz(p.price), img: p.img, tone: p.tone, glyph: p.glyph, href: p.href, choose: M.needsChoice(p.id), reaches: missing > 0 && p.price >= missing };
+    });
+  };
   M.cartCount = function () { var n = 0; for (var i = 0; i < M.cart.length; i++) { n += M.cart[i].qty; } return n; };
 
   /* Caminho do bucket "catalog", ficheiro do próprio site (/art/…, /media/…) ou endereço https completo. */
@@ -140,13 +186,14 @@
   function fetchRaw() {
     return Promise.all([
       rest('categories?select=id,slug,name,glyph,tone,image_path&is_active=eq.true&order=sort_order.asc,name.asc'),
-      rest('stores?select=id,slug,name,category_id,kind,description,tone,glyph,logo_path,cover_path,address,phone,hours_text,delivery_fee,eta_min_minutes,eta_max_minutes,is_verified,is_popular,is_recommended&is_active=eq.true&order=name.asc'),
+      rest('stores?select=id,slug,name,category_id,kind,description,tone,glyph,logo_path,cover_path,address,phone,hours_text,delivery_fee,eta_min_minutes,eta_max_minutes,is_verified,is_popular,is_recommended,min_order,free_from,is_open,opens_at,closes_at&is_active=eq.true&order=name.asc'),
       rest('menu_sections?select=id,store_id,name,sort_order&order=sort_order.asc,name.asc&limit=2000'),
       rest('products?select=id,store_id,section_id,name,description,price,old_price,tone,glyph,image_path,is_popular,is_featured,sort_order&is_available=eq.true&order=sort_order.asc,name.asc&limit=1000'),
       rest('product_option_groups?select=id,product_id,title,note,is_required,is_multiple,sort_order,product_options(id,label,extra_price,sort_order)&order=sort_order.asc&limit=2000'),
       rest('promotions?select=id,title,text,cta_label,tone,glyph,image_path,sort_order,starts_at,ends_at,advertiser,target_store_id,target_product_id,target_category_id,target_url&is_active=eq.true&order=sort_order.asc,created_at.desc'),
       rest('home_sections?select=key,title,is_visible,sort_order'),
-      G.api('POST', '/rest/v1/rpc/store_stats', { anon: true, body: {} })
+      G.api('POST', '/rest/v1/rpc/store_stats', { anon: true, body: {} }),
+      rest('shop_settings?select=shipping_mode,flat_fee,free_from,poupe_enabled,suggestions_enabled&limit=1')
     ]).then(function (r) {
       if (!r[0].ok || !r[1].ok || !r[3].ok) {
         throw new Error(r[0].error === 'network' || r[1].error === 'network' ? 'network' : 'catalog');
@@ -154,7 +201,7 @@
       var list = function (x) { return x.ok && Array.isArray(x.data) ? x.data : []; };
       return {
         complete: r.slice(0, 7).every(function (x) { return x.ok; }),
-        raw: { cats: list(r[0]), stores: list(r[1]), secs: list(r[2]), prods: list(r[3]), groups: list(r[4]), promos: list(r[5]), home: list(r[6]), stats: list(r[7]) }
+        raw: { cats: list(r[0]), stores: list(r[1]), secs: list(r[2]), prods: list(r[3]), groups: list(r[4]), promos: list(r[5]), home: list(r[6]), stats: list(r[7]), settings: list(r[8])[0] || null }
       };
     });
   }
@@ -168,6 +215,11 @@
       return { id: c.id, label: c.name, glyph: c.glyph || 'dots', tone: tones[c.tone] ? c.tone : 'night', img: imgUrl(c.image_path), tileBg: tl.bg, tileGlow: tl.glow };
     });
 
+    var sh = raw.settings || {};
+    M.shop = {
+      mode: sh.shipping_mode === 'flat' ? 'flat' : 'per_store', flatFee: Number(sh.flat_fee) || 0, freeFrom: sh.free_from != null ? Number(sh.free_from) : 0,
+      poupe: sh.poupe_enabled !== false, suggestions: sh.suggestions_enabled !== false
+    };
     var statOf = {};
     (raw.stats || []).forEach(function (x) { statOf[x.store_id] = x; });
     M.stores = stores.map(function (s) {
@@ -178,7 +230,9 @@
         noLogo: !s.logo_path,
         id: s.id, name: s.name, initials: initialsOf(s.name), cat: s.category_id, kind: s.kind || '',
         tone: tones[s.tone] ? s.tone : 'grill', glyph: s.glyph || 'utensils',
-        eta: etaText(s.eta_min_minutes, s.eta_max_minutes), fee: Number(s.delivery_fee) || 0,
+        eta: etaText(s.eta_min_minutes, s.eta_max_minutes), fee: M.shop.mode === 'flat' ? M.shop.flatFee : (Number(s.delivery_fee) || 0),
+        freeFrom: s.free_from != null ? Number(s.free_from) : M.shop.freeFrom, minOrder: Number(s.min_order) || 0,
+        manualOpen: s.is_open !== false, opensAt: s.opens_at || '', closesAt: s.closes_at || '',
         hours: s.hours_text || '', address: s.address || '', phone: s.phone || '',
         verified: !!s.is_verified, popular: !!s.is_popular, recommended: !!s.is_recommended,
         desc: s.description || '', img: imgUrl(s.cover_path || s.logo_path), logo: imgUrl(s.logo_path),
@@ -244,17 +298,17 @@
        • cópia mais antiga: espera pelos dados atuais (e usa a cópia só se a rede falhar, até 7 dias);
        • /finalizar (data-fresh) nunca usa a cópia: preços sempre atuais.
      O preço final é sempre recalculado no servidor, qualquer que seja a cópia. */
-  var CACHE_KEY = 'mova.catalog.v2';
+  var CACHE_KEY = 'mova.catalog.v3';
   var USE_MS = 6 * 3600 * 1000, MAX_MS = 7 * 24 * 3600 * 1000, CHECK_AFTER_MS = 60 * 1000;
   function cacheRead() {
     try {
       var c = JSON.parse(window.localStorage.getItem(CACHE_KEY));
-      if (c && c.v === 2 && c.u === CFG.supabaseUrl && typeof c.t === 'number' && c.d && Array.isArray(c.d.cats) && Array.isArray(c.d.stores) && Array.isArray(c.d.prods)) { return c; }
+      if (c && c.v === 3 && c.u === CFG.supabaseUrl && typeof c.t === 'number' && c.d && Array.isArray(c.d.cats) && Array.isArray(c.d.stores) && Array.isArray(c.d.prods)) { return c; }
     } catch (e) { /* sem cópia válida */ }
     return null;
   }
   function cacheWrite(raw) {
-    try { window.localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 2, u: CFG.supabaseUrl, t: Date.now(), d: raw })); } catch (e) { /* sem espaço: fica só a rede */ }
+    try { window.localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 3, u: CFG.supabaseUrl, t: Date.now(), d: raw })); } catch (e) { /* sem espaço: fica só a rede */ }
   }
   var touched = false;
   ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(function (ev) {

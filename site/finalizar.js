@@ -83,11 +83,20 @@
         '<div class="actions" style="margin-top:18px"><a class="cta" href="/">Explorar lojas</a></div></section>';
       return;
     }
+    // loja fechada ou pedido mínimo por cumprir: o servidor também recusa, mas avisamos antes de pedir dados
+    var blockers = gs.map(function (g) { var t = M.storeIssue(g.store, g.sub); return t ? esc(g.store.name) + ': ' + esc(t) : ''; }).filter(Boolean);
+    if (blockers.length) {
+      head('Finalizar compra', 'Falta resolver uma coisa no carrinho.', '/Carrinho.dc.html');
+      app.innerHTML = '<section class="card hero-ok"><h2>Ainda não dá para finalizar</h2>' + blockers.map(function (t) { return '<p class="codes" role="alert">' + t + '</p>'; }).join('') +
+        '<div class="actions" style="margin-top:18px"><a class="cta" href="/Carrinho.dc.html">Voltar ao carrinho</a></div></section>';
+      return;
+    }
     head('Finalizar compra', 'Só o essencial: onde entregar e quem és.', '/Carrinho.dc.html');
 
     var sub = 0, fees = 0, nItems = 0;
     var summary = gs.map(function (g) {
-      sub += g.sub; fees += g.store.fee;
+      var fee = M.feeFor(g.store, g.sub);
+      sub += g.sub; fees += fee;
       return '<div class="store"><div class="store-name">' + esc(g.store.name) + '</div>' +
         g.lines.map(function (x) {
           nItems += x.l.qty;
@@ -95,7 +104,7 @@
           return '<div class="line"><div class="what"><div class="nm">' + x.l.qty + '× ' + esc(x.p.name) + '</div>' +
             (det ? '<div class="dt">' + esc(det) + '</div>' : '') + '</div><div class="pr">' + M.kz(x.l.unit * x.l.qty) + '</div></div>';
         }).join('') +
-        '<div class="fee"><span>Entrega</span><span>' + (g.store.fee === 0 ? 'Grátis' : M.kz(g.store.fee)) + '</span></div></div>';
+        '<div class="fee"><span>Entrega</span><span>' + (fee === 0 ? 'Grátis' : M.kz(fee)) + '</span></div></div>';
     }).join('');
     var total = sub + fees;
 
@@ -266,7 +275,7 @@
     }).then(function (r) {
       if (!r.ok || !r.data || !r.data.checkout_id) {
         var msg = netMsg(r);
-        if (/já não está disponível|já não existe|Escolha uma opção|Só pode escolher/.test(msg)) { msg += ' Volta ao carrinho para rever o pedido.'; }
+        if (/já não está disponível|já não existe|Escolha uma opção|Só pode escolher|fechada neste momento|pedido mínimo/i.test(msg)) { msg += ' Volta ao carrinho para rever o pedido.'; }
         return { ok: false, error: msg };
       }
       M.cartClear();

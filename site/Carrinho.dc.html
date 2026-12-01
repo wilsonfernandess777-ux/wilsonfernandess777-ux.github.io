@@ -85,6 +85,31 @@
             <span style="font-size:13px;font-weight:600;color:var(--muted)">Subtotal · {{g.name}}</span>
             <span style="font-size:15px;font-weight:800;letter-spacing:-0.02em">{{g.subtotal}}</span>
           </div>
+          <sc-if value="{{g.issue}}" hint-placeholder-val="{{ false }}">
+            <div class="cart-issue" role="alert">{{g.issue}}</div>
+          </sc-if>
+          <sc-if value="{{g.poupeText}}" hint-placeholder-val="{{ false }}">
+            <div class="{{g.poupeCls}}">
+              <div class="poupe-row"><span class="poupe-tag">Poupe</span><span>{{g.poupeText}}</span></div>
+              <sc-if value="{{g.poupeBar}}" hint-placeholder-val="{{ false }}"><div class="poupe-bar" aria-hidden="true"><i style="width:{{g.poupeW}}"></i></div></sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{g.hasSug}}" hint-placeholder-val="{{ false }}">
+            <div class="cart-sug">
+              <p class="sug-h">{{g.sugTitle}}</p>
+              <sc-for list="{{g.sug}}" as="x" hint-placeholder-count="2">
+                <div class="sug-item">
+                  <div class="sug-ph"><dc-import name="Photo" tone="{{x.tone}}" glyph="{{x.glyph}}" img="{{x.img}}" hint-size="52px,52px"></dc-import></div>
+                  <div class="sug-tx">
+                    <div class="sug-nm">{{x.name}}</div>
+                    <div class="sug-pr">{{x.priceText}}</div>
+                    <sc-if value="{{x.reaches}}" hint-placeholder-val="{{ false }}"><span class="sug-tg">{{x.tag}}</span></sc-if>
+                  </div>
+                  <button type="button" class="sug-add" onClick="{{x.add}}" aria-label="{{x.label}}">{{x.cta}}</button>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
         </section>
       </sc-for>
 
@@ -101,6 +126,9 @@
           <span style="font-size:15px;font-weight:700">Total</span>
           <span style="font-size:26px;font-weight:800;letter-spacing:-0.03em">{{total}}</span>
         </div>
+        <sc-if value="{{blocked}}" hint-placeholder-val="{{ false }}">
+          <p role="alert" style="margin:14px 2px 0;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.14);font-size:12.5px;line-height:1.45;font-weight:700;color:#FFFFFF">{{blockedText}}</p>
+        </sc-if>
         <button type="button" class="mv-btn" onClick="{{checkout}}" style="margin-top:18px;width:100%;min-height:58px;border-radius:19px;font-size:15.5px">
           {{checkoutLabel}}
           <dc-import name="Icon" glyph="next" size="18" color="var(--brand-ink)" sw="2.2" hint-size="18px,18px"></dc-import>
@@ -168,6 +196,7 @@ class Component extends DCLogic {
     let subtotal = 0;
     let delivery = 0;
     let count = 0;
+    const issues = [];
     const groups = byStore.map((g) => {
       let sub = 0;
       const lines = g.lines.map((x, i) => {
@@ -189,12 +218,35 @@ class Component extends DCLogic {
         };
       });
       subtotal += sub;
-      delivery += g.store.fee;
+      const fee = M.feeFor(g.store, sub);
+      delivery += fee;
+      const issue = M.storeIssue(g.store, sub);
+      if (issue) { issues.push(g.store.name + ': ' + issue); }
+      // «Poupe»: quanto falta para a entrega grátis e o que juntar para lá chegar
+      let poupeText = '', poupeCls = 'cart-poupe', poupeBar = false, poupeW = '0%';
+      const ff = g.store.freeFrom;
+      if (M.shop.poupe && !issue && ff > 0 && g.store.fee > 0) {
+        if (sub >= ff) { poupeText = 'Entrega grátis neste pedido! Estás a poupar ' + M.kz(g.store.fee) + '.'; poupeCls = 'cart-poupe done'; poupeBar = true; poupeW = '100%'; }
+        else { poupeText = 'Junta mais ' + M.kz(ff - sub) + ' e a entrega fica grátis (poupas ' + M.kz(g.store.fee) + ').'; poupeBar = true; poupeW = Math.max(4, Math.min(100, Math.round(sub / ff * 100))) + '%'; }
+      }
+      const sugList = issue && !M.isOpen(g.store) ? [] : M.suggest(g.store.id, sub);
+      const sug = sugList.map((x) => ({
+        name: x.name, priceText: x.priceText, img: x.img || '', tone: x.tone, glyph: x.glyph, reaches: x.reaches,
+        tag: 'Dá entrega grátis (poupas ' + M.kz(g.store.fee) + ')',
+        cta: x.choose ? 'Escolher' : 'Juntar', label: (x.choose ? 'Escolher opções de ' : 'Juntar ao pedido: ') + x.name,
+        add: () => {
+          if (x.choose) { window.location.href = x.href; return; }
+          M.cartAdd(x.id, 1, [], '');
+          this.bump(); this.flash(x.name + ' junto ao pedido', false);
+        }
+      }));
       return {
+        issue: issue, poupeText: poupeText, poupeCls: poupeCls, poupeBar: poupeBar, poupeW: poupeW,
+        hasSug: sug.length > 0, sug: sug, sugTitle: ff > 0 && sub < ff && !issue ? 'Junta ao pedido' : 'Combina bem com o teu pedido',
         hid: 'h-' + g.store.id, name: g.store.name, initials: g.store.initials, eta: g.store.eta || 'Entrega no Huambo',
-        feeText: g.store.fee === 0 ? 'Entrega grátis' : 'Entrega ' + M.kz(g.store.fee),
-        feeBg: g.store.fee === 0 ? '#E3F5EA' : '#F1EEF6',
-        feeFg: g.store.fee === 0 ? '#1A6B3F' : '#4A4457',
+        feeText: fee === 0 ? 'Entrega grátis' : 'Entrega ' + M.kz(fee),
+        feeBg: fee === 0 ? '#E3F5EA' : '#F1EEF6',
+        feeFg: fee === 0 ? '#1A6B3F' : '#4A4457',
         subtotal: M.kz(sub), lines: lines
       };
     });
@@ -219,7 +271,9 @@ class Component extends DCLogic {
         this.setState((st) => ({ removed: null, tick: st.tick + 1 }));
         this.flash('Produto reposto no carrinho', false);
       },
-      checkout: () => { if (!window.MovaCustomer.loggedIn()) { window.MovaCustomer.requireLogin('compra', '/finalizar'); return; } window.location.href = '/finalizar'; },
+      blocked: issues.length > 0,
+      blockedText: issues.length ? 'Antes de finalizar: ' + issues[0] : '',
+      checkout: () => { if (issues.length) { this.flash(issues[0], false); return; } if (!window.MovaCustomer.loggedIn()) { window.MovaCustomer.requireLogin('compra', '/finalizar'); return; } window.location.href = '/finalizar'; },
       isGuest: !window.MovaCustomer.loggedIn(),
       checkoutLabel: window.MovaCustomer.loggedIn() ? 'Finalizar compra' : 'Entrar para finalizar'
     };

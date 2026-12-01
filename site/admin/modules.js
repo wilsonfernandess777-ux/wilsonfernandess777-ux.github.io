@@ -208,6 +208,8 @@
     lab = '<label class="gate-label" for="' + id + '">' + esc(f.label) + req + '</label>';
     if (f.type === 'date') {
       body = '<input class="gate-input" id="' + id + '" type="date" value="' + esc(v == null ? '' : v) + '"' + descr + '>';
+    } else if (f.type === 'time') {
+      body = '<input class="gate-input" id="' + id + '" type="time" value="' + esc(v == null ? '' : String(v).slice(0, 5)) + '"' + descr + '>';
     } else if (f.type === 'textarea') {
       body = '<textarea class="gate-input ta" id="' + id + '" rows="3" maxlength="' + (f.max || 600) + '"' + descr + '>' + esc(v == null ? '' : v) + '</textarea>';
     } else if (f.type === 'select') {
@@ -235,6 +237,7 @@
         vals[f.key] = null; return;
       }
       if (f.type === 'date') { if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) { fail(f, 'Escolhe uma data válida em «' + f.label + '».'); } vals[f.key] = raw; return; }
+      if (f.type === 'time') { if (!/^\d{2}:\d{2}/.test(raw)) { fail(f, 'Escolhe uma hora válida em «' + f.label + '».'); } vals[f.key] = raw.slice(0, 5); return; }
       if (f.type === 'money') { v = parseMoney(raw); if (isNaN(v)) { fail(f, 'Escreve um valor válido em «' + f.label + '» (por exemplo 2500).'); } vals[f.key] = v; return; }
       if (f.type === 'whole') { v = parseWhole(raw); if (isNaN(v)) { fail(f, 'Em «' + f.label + '» escreve só um número inteiro (por exemplo 30).'); } vals[f.key] = v; return; }
       if (f.type === 'rating') { v = parseRating(raw); if (isNaN(v)) { fail(f, 'Em «' + f.label + '» escreve uma nota de 1 a 5 (por exemplo 4,8).'); } vals[f.key] = v; return; }
@@ -523,14 +526,14 @@
     toggle: { key: 'is_active', on: 'Desativar', off: 'Ativar' },
     empty: { icon: 'store', title: 'Ainda não há lojas', text: 'Adiciona a primeira loja ou restaurante. Depois podes criar os produtos e o menu dela.' },
     renderItem: function (s) {
-      var tags = tag(s.is_active ? 'Ativa' : 'Inativa', s.is_active ? 'ok' : 'off') + (s.is_verified ? tag('Verificada', 'brand') : '') + (s.is_popular ? tag('Popular') : '') + (s.is_recommended ? tag('Recomendada') : '');
+      var tags = tag(s.is_active ? 'Ativa' : 'Inativa', s.is_active ? 'ok' : 'off') + (s.is_verified ? tag('Verificada', 'brand') : '') + (s.is_popular ? tag('Popular') : '') + (s.is_recommended ? tag('Recomendada') : '') + (s.is_open === false ? tag('Fechada', 'off') : '') + (s.min_order > 0 ? tag('Mínimo ' + A.kz(s.min_order)) : '');
       var bits = [s.kind, s.categories && s.categories.name, s.delivery_fee > 0 ? 'Entrega ' + kz(s.delivery_fee) : 'Entrega grátis'].filter(Boolean).map(esc);
       return { thumb: thumb(s.logo_path, s.tone), title: s.name, meta: bits.join(' · '), tags: tags };
     },
     prepare: function () {
       return api('GET', '/rest/v1/categories?select=id,name&order=sort_order.asc,name.asc').then(function (r) { return { cats: (r.ok && r.data) || [] }; });
     },
-    defaults: function () { return { glyph: 'utensils', tone: 'grill', delivery_fee: 0, is_active: true, is_verified: false, is_popular: false, is_recommended: false }; },
+    defaults: function () { return { glyph: 'utensils', tone: 'grill', delivery_fee: 0, min_order: 0, is_open: true, is_active: true, is_verified: false, is_popular: false, is_recommended: false }; },
     fields: function (d) {
       return [
         { key: 'name', label: 'Nome da loja', type: 'text', required: true, max: 80, placeholder: 'Ex.: Burger House', full: true, group: 'Informação' },
@@ -552,6 +555,13 @@
         { key: 'is_verified', label: 'Loja verificada', type: 'check' },
         { key: 'is_popular', label: 'Mostrar nos populares do Início (restaurantes e lojas populares)', type: 'check' },
         { key: 'is_recommended', label: 'Mostrar como recomendada', type: 'check' },
+        { key: 'min_order', label: 'Pedido mínimo (Kz)', type: 'money', placeholder: '0 = sem mínimo', group: 'Entrega e horário',
+          hint: 'Valor mínimo dos produtos para esta loja aceitar o pedido. 0 = sem mínimo.' },
+        { key: 'free_from', label: 'Entrega grátis a partir de (Kz)', type: 'money', placeholder: 'Vazio = regra geral',
+          hint: 'Só para esta loja. Vazio = usa a regra geral (em «Entrega e frete»). O frete desta loja pode ser diferente do geral conforme o modo escolhido em «Entrega e frete».' },
+        { key: 'is_open', label: 'Loja aberta (desliga para fechar já)', type: 'check', full: true },
+        { key: 'opens_at', label: 'Abre às (opcional)', type: 'time', hint: 'Hora de Luanda. Com «Fecha às», a loja só recebe encomendas neste horário.' },
+        { key: 'closes_at', label: 'Fecha às (opcional)', type: 'time', hint: 'Se for antes da hora de abertura, passa da meia-noite (por exemplo das 18:00 às 02:00).' },
         { key: 'shown_orders', label: 'Pedidos feitos (número mostrado)', type: 'whole', placeholder: 'Deixa vazio para usar o real', group: 'Números mostrados aos clientes', full: true,
           hint: 'Os números reais (pedidos entregues e estrelas dos clientes) já aparecem sozinhos. Só preenche estes campos se a loja já vendia antes da MOVA, e escreve apenas números verdadeiros. Vazio = usa o real.' },
         { key: 'shown_rating', label: 'Estrelas (nota média de 1 a 5)', type: 'rating', placeholder: 'Ex.: 4,8' },
@@ -560,6 +570,9 @@
     },
     validate: function (v) {
       if (v.eta_min_minutes != null && v.eta_max_minutes != null && v.eta_max_minutes < v.eta_min_minutes) { return { error: 'O tempo máximo tem de ser igual ou maior que o mínimo.', field: 'eta_max_minutes' }; }
+      if (v.min_order == null) { v.min_order = 0; }
+      if (!(v.free_from > 0)) { v.free_from = null; }
+      if (!v.opens_at !== !v.closes_at) { return { error: 'Para ter horário, preenche «Abre às» e «Fecha às» (ou deixa os dois vazios).', field: v.opens_at ? 'closes_at' : 'opens_at' }; }
       return null;
     }
   }));

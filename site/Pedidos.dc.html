@@ -150,6 +150,22 @@
               <div style="margin-top:4px;font-size:18px;font-weight:800;letter-spacing:-0.02em;color:var(--brand-ink)">{{a.total}}</div>
             </div>
           </section>
+
+          <sc-if value="{{a.canCancel}}" hint-placeholder-val="{{ false }}">
+            <section aria-label="Cancelar pedido" class="white-card" style="padding:16px 20px">
+              <sc-if value="{{a.cancelIdle}}" hint-placeholder-val="{{ true }}">
+                <button type="button" class="mv-btn ghost" onClick="{{a.askCancel}}" style="width:100%;min-height:46px;border-radius:15px;font-size:14px">Cancelar este pedido</button>
+              </sc-if>
+              <sc-if value="{{a.cancelAsk}}" hint-placeholder-val="{{ false }}">
+                <p style="margin:0 0 12px;font-size:13.5px;line-height:1.5;font-weight:600">Queres mesmo cancelar este pedido? Não se pode desfazer.</p>
+                <div style="display:flex;gap:10px">
+                  <button type="button" class="mv-btn" onClick="{{a.doCancel}}" style="flex:1;min-height:46px;border-radius:15px;font-size:14px">{{a.cancelLabel}}</button>
+                  <button type="button" class="mv-btn ghost" onClick="{{a.noCancel}}" style="flex:1;min-height:46px;border-radius:15px;font-size:14px">Não</button>
+                </div>
+              </sc-if>
+              <sc-if value="{{a.cancelErr}}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin:12px 0 0;font-size:13px;line-height:1.45;font-weight:700;color:var(--danger)">{{a.cancelErr}}</p></sc-if>
+            </section>
+          </sc-if>
         </div>
       </sc-for>
     </main>
@@ -210,7 +226,7 @@
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { tab: 'active', asked: {} };
+    this.state = { tab: 'active', asked: {}, cancel: {} };
   }
   /* Resumo do que o cliente já viu de cada pedido; quando muda, toca o som certo. */
   snapshot() {
@@ -252,6 +268,19 @@ class Component extends DCLogic {
       this.setState({ tick: Date.now() });
     });
   }
+  cancelMark(o, patch) {
+    this.setState((st) => ({ cancel: Object.assign({}, st.cancel, { [o.uuid]: Object.assign({}, st.cancel[o.uuid], patch) }) }));
+  }
+  cancelOrder(o) {
+    const M = window.MOVA, G = window.MovaCustomer;
+    if ((this.state.cancel[o.uuid] || {}).busy) { return; }
+    this.cancelMark(o, { busy: true, err: '' });
+    G.rpc('cancel_order', { p_order: o.uuid }).then((r) => {
+      if (!r.ok) { this.cancelMark(o, { busy: false, err: (r.error && r.error !== 'network') ? r.error : 'Sem ligação ao servidor. Tenta de novo.' }); return; }
+      if (window.MovaSound) { window.MovaSound.play('tap'); }
+      M.reloadOrders().then(() => { this.snap = this.snapshot(); this.cancelMark(o, { busy: false, ask: false, err: '' }); this.setState({ tab: 'past' }); });
+    });
+  }
   renderVals() {
     const M = window.MOVA;
     const s = this.state;
@@ -290,7 +319,12 @@ class Component extends DCLogic {
         canSend: pay.canSend, sendHref: '/finalizar?compra=' + pay.checkout,
         sendLabel: pay.state === 'rejected' ? 'Enviar novo comprovativo' : 'Enviar comprovativo',
         hasCourier: !!act.courier, cName: act.courier ? act.courier.name : '', cImg: act.courier ? act.courier.img : '', cNoImg: act.courier ? act.courier.noImg : false,
-        cInitials: act.courier ? act.courier.initials : '', cMeta: courierMeta(act.courier)
+        cInitials: act.courier ? act.courier.initials : '', cMeta: courierMeta(act.courier),
+        canCancel: act.status === 'pending' && pay.state !== 'confirmed',
+        cancelAsk: !!(s.cancel[act.uuid] || {}).ask, cancelIdle: !(s.cancel[act.uuid] || {}).ask,
+        cancelLabel: (s.cancel[act.uuid] || {}).busy ? 'A cancelar…' : 'Sim, cancelar', cancelErr: (s.cancel[act.uuid] || {}).err || '',
+        askCancel: () => this.cancelMark(act, { ask: true, err: '' }), noCancel: () => this.cancelMark(act, { ask: false, err: '' }),
+        doCancel: () => this.cancelOrder(act)
       };
     });
     const ask = M.orders.past.filter((o) => o.status === 'delivered' && !o.received).slice(0, 2).map((o) => {

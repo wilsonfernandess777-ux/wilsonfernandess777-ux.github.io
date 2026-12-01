@@ -66,6 +66,8 @@
         <span>Taxa de entrega</span>
       </div>
     </div>
+    <sc-if value="{{closed}}" hint-placeholder-val="{{ false }}"><div class="closed-banner" role="status">{{closedText}}. Podes ver o menu, mas só dá para encomendar quando abrir.</div></sc-if>
+    <sc-if value="{{rules}}" hint-placeholder-val="{{ false }}"><p style="margin:12px 0 0;font-size:12.5px;line-height:1.5;font-weight:600;color:var(--ink-2)">{{rules}}</p></sc-if>
     <div style="margin-top:14px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;font-weight:600;color:var(--ink-2)">
       <sc-if value="{{s.hours}}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#1F9D55;box-shadow:0 0 0 3px rgba(31,157,85,.2)"></span>{{s.hours}}</span></sc-if>
       <sc-if value="{{s.address}}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex;align-items:center;gap:4px"><dc-import name="Icon" glyph="pin" size="15" color="var(--soft)" hint-size="15px,15px"></dc-import>{{s.address}}</span></sc-if>
@@ -224,6 +226,8 @@ class Component extends DCLogic {
       hasNums: !!(store.hasRating || store.hasOrders),
       reviews: s.reviews, showReviews: s.reviews.length > 0,
       etaText: store.eta || '—',
+      closed: !!store.id && !M.isOpen(store), closedText: M.openNote(store),
+      rules: [store.minOrder > 0 ? 'Pedido mínimo: ' + M.kz(store.minOrder) : '', store.freeFrom > 0 && store.fee > 0 ? 'Entrega grátis a partir de ' + M.kz(store.freeFrom) : ''].filter((t) => t).join(' · '),
       fee: store.fee === 0 ? 'Grátis' : M.kz(store.fee),
       feeColor: store.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)',
       fav: M.isFav('store', store.id),
