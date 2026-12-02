@@ -52,8 +52,10 @@
       on.onclick = function () {
         on.disabled = true; on.textContent = 'A ativar…';
         P.enable().then(function (st) {
-          if (st === 'on' && window.MovaSound) { window.MovaSound.play('success'); }
+          if (st === 'on' && !(P.error && P.error()) && window.MovaSound) { window.MovaSound.play('success'); }
           draw();
+          var er = P.error && P.error();
+          if (er) { app.insertAdjacentHTML('afterbegin', '<p role="alert" style="margin:10px 4px;font-size:13px;line-height:1.45;font-weight:700;color:var(--danger)">' + esc('Não foi possível ligar as notificações: ' + er + '.') + '</p>'); }
         });
       };
     }

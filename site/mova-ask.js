@@ -8,7 +8,7 @@
    Atributo data-queue="1" no <script> liga os cartões (só no ecrã Início). */
 (function () {
   'use strict';
-  var PUSH_DISMISS = 'mova.push.dismissed', GEO_DISMISS = 'mova.geo.dismissed';
+  var PUSH_DISMISS = 'mova.push.dismissed', GEO_DISMISS = 'mova.geo.dismissed', INSTALL_DISMISS = 'mova.install.dismissed';
   var DISMISS_MS = 14 * 24 * 3600 * 1000;
   var scriptEl = document.currentScript;
   var wantsQueue = !!(scriptEl && scriptEl.getAttribute('data-queue'));
@@ -113,10 +113,22 @@
       title: 'Não percas as ofertas', text: 'Ativa as notificações e avisamos-te das novidades e ofertas da MOVA.',
       accept: function () {
         return P.enable().then(function (st) {
-          if (st === 'on') { say('Notificações ativadas.'); if (window.MovaSound) { window.MovaSound.play('success'); } }
+          if (P.error && P.error()) { say('Não foi possível ligar as notificações: ' + P.error() + '.'); }
+          else if (st === 'on') { say('Notificações ativadas.'); if (window.MovaSound) { window.MovaSound.play('success'); } }
           else if (st === 'blocked') { store('set', PUSH_DISMISS, String(Date.now())); }
         });
       }
+    });
+  }
+  /* iPhone no Safari normal: a Apple só deixa receber avisos a uma app adicionada ao Ecrã principal. Explicamos como. */
+  function installCard() {
+    var P = window.MovaPush;
+    if (!P || P.status() !== 'ios-install' || recentlyDismissed(INSTALL_DISMISS)) { return Promise.resolve(); }
+    return card({
+      id: 'mv-install', icon: 'bell', label: 'Instalar a MOVA no iPhone', dismissKey: INSTALL_DISMISS, yes: 'Percebi',
+      title: 'Instala a MOVA para receber avisos',
+      text: 'No iPhone, os avisos só funcionam com a MOVA no Ecrã principal: toca em Partilhar (o quadrado com a seta), escolhe «Adicionar ao Ecrã principal» e abre a MOVA pelo novo ícone.',
+      accept: function () { store('set', INSTALL_DISMISS, String(Date.now())); return Promise.resolve(); }
     });
   }
   function geoCard() {
@@ -162,7 +174,7 @@
     if (!wantsQueue || !uid()) { return; }
     window.setTimeout(function () {
       if (document.hidden) { return; }
-      pushCard().then(function () { return new Promise(function (r) { window.setTimeout(r, 1200); }); }).then(geoCard).catch(function () { /* nunca estraga o ecrã */ });
+      pushCard().then(installCard).then(function () { return new Promise(function (r) { window.setTimeout(r, 1200); }); }).then(geoCard).catch(function () { /* nunca estraga o ecrã */ });
     }, 4000);
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); } else { boot(); }

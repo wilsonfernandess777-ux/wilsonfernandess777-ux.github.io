@@ -10,6 +10,8 @@
   var APP_ID = '2b7bb45e-f5f6-4f62-a7c0-897cd90d036d';
   var SDK_URL = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
   var loading = null;
+  var lastError = '';
+  var ready = false;
 
   function standalone() {
     try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) { return false; }
@@ -30,6 +32,14 @@
     return p === 'granted' ? 'on' : (p === 'denied' ? 'blocked' : 'off');
   }
 
+  /* Explica em português porque é que o OneSignal não arrancou (para o dono perceber o que corrigir). */
+  function explain(e) {
+    var m = String((e && e.message) || e || '');
+    if (/can only be used on|origin|domain/i.test(m)) { return 'o endereço deste site não está autorizado no OneSignal (Site URL)'; }
+    if (m === 'timeout' || m === 'sdk') { return 'sem ligação ao serviço de notificações, tenta outra vez'; }
+    return 'erro técnico: ' + m.slice(0, 80);
+  }
+
   /* Carrega e inicia o OneSignal uma só vez. */
   function load() {
     if (loading) { return loading; }
@@ -43,7 +53,7 @@
           serviceWorkerParam: { scope: '/' },
           notifyButton: { enable: false },
           allowLocalhostAsSecureOrigin: true
-        })).then(function () { window.clearTimeout(timer); resolve(OneSignal); }, function (e) { window.clearTimeout(timer); reject(e); });
+        })).then(function () { ready = true; window.clearTimeout(timer); resolve(OneSignal); }, function (e) { window.clearTimeout(timer); reject(e); });
       });
       var s = document.createElement('script');
       s.src = SDK_URL; s.defer = true;
@@ -68,17 +78,38 @@
     }).catch(function () { /* sem rede: volta a tentar na próxima página */ });
   }
 
+  /* Pedido nativo de permissão (aceita as duas formas do navegador: promessa ou função de retorno). */
+  function nativeAsk() {
+    return new Promise(function (resolve) {
+      try {
+        var r = window.Notification.requestPermission(resolve);
+        if (r && r.then) { r.then(resolve, resolve); }
+      } catch (e) { resolve(permission()); }
+    });
+  }
+
   /* Toque em «Ativar»: pede a permissão e liga o telemóvel à conta. Responde com o estado final. */
   function enable() {
     var st = status();
+    lastError = '';
     if (st === 'no' || st === 'ios-install' || st === 'blocked') { return Promise.resolve(st); }
-    return load().then(function (OS) {
-      return Promise.resolve(OS.Notifications.requestPermission()).then(function () {
-        if (permission() !== 'granted') { return; }
-        var u = uid();
-        return Promise.resolve(u ? OS.login(u) : null).then(function () { return OS.User.PushSubscription.optIn(); });
+    // Se o OneSignal ainda não arrancou, o pedido nativo sai já no toque (o iPhone ignora pedidos feitos depois de esperar pela rede).
+    var first = ready ? Promise.resolve() : nativeAsk();
+    return first.then(function () {
+      if (permission() === 'denied') { return; }
+      return load().then(function (OS) {
+        var ask = permission() === 'granted' ? null : OS.Notifications.requestPermission();
+        return Promise.resolve(ask).then(function () {
+          if (permission() !== 'granted') { return; }
+          var u = uid();
+          return Promise.resolve(u ? OS.login(u) : null).then(function () { return OS.User.PushSubscription.optIn(); });
+        });
       });
-    }).then(status, status);
+    }).then(status, function (e) {
+      lastError = explain(e);
+      try { window.console.warn('MovaPush: não foi possível ativar', e); } catch (x) { /* sem consola */ }
+      return status();
+    });
   }
 
   /* Ao terminar sessão: este telemóvel deixa de receber os avisos desta conta. */
@@ -87,7 +118,7 @@
     return loading.then(function (OS) { return OS.logout(); }).catch(function () { /* o importante é sair */ });
   }
 
-  window.MovaPush = { status: status, enable: enable, warm: warm, sync: sync, logout: logout };
+  window.MovaPush = { status: status, error: function () { return lastError; }, enable: enable, warm: warm, sync: sync, logout: logout };
 
   function boot() {
     if (status() === 'on' && uid()) { window.setTimeout(sync, 2500); }
