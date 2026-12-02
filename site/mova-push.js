@@ -112,13 +112,27 @@
     });
   }
 
+  /* Volta a ligar este telemóvel à conta: serve quando a permissão já estava dada mas a ligação ao OneSignal tinha falhado.
+     Responde true se ficou ligado; se falhar, error() diz porquê. */
+  function relink() {
+    lastError = '';
+    var u = uid();
+    if (status() !== 'on' || !u) { return Promise.resolve(false); }
+    return load().then(function (OS) {
+      return Promise.resolve(OS.login(u)).then(function () {
+        var sub = OS.User && OS.User.PushSubscription;
+        if (sub && sub.optedIn === false) { return sub.optIn(); }
+      });
+    }).then(function () { return true; }, function (e) { lastError = explain(e); return false; });
+  }
+
   /* Ao terminar sessão: este telemóvel deixa de receber os avisos desta conta. */
   function logout() {
     if (!loading || status() !== 'on') { return Promise.resolve(); }
     return loading.then(function (OS) { return OS.logout(); }).catch(function () { /* o importante é sair */ });
   }
 
-  window.MovaPush = { status: status, error: function () { return lastError; }, enable: enable, warm: warm, sync: sync, logout: logout };
+  window.MovaPush = { status: status, error: function () { return lastError; }, relink: relink, enable: enable, warm: warm, sync: sync, logout: logout };
 
   function boot() {
     if (status() === 'on' && uid()) { window.setTimeout(sync, 2500); }

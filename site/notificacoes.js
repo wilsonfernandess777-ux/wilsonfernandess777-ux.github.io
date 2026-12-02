@@ -34,6 +34,7 @@
     if (st === 'off') { return '<div class="tip" id="tip"><span>Ativa os avisos para os receberes direto no ecrã do telemóvel, mesmo com a app fechada.</span><button type="button" id="tip-on">Ativar</button></div>'; }
     if (st === 'ios-install') { return '<div class="tip"><span>No iPhone, para receber avisos no ecrã: toca em Partilhar e escolhe «Adicionar ao Ecrã principal». Depois abre a MOVA por lá.</span></div>'; }
     if (st === 'blocked') { return '<div class="tip"><span>Os avisos no ecrã estão bloqueados. Podes voltar a permiti-los nas definições do navegador.</span></div>'; }
+    if (st === 'on') { return '<div class="tip"><span>Os avisos estão permitidos neste telemóvel. Se não estiverem a chegar, toca para voltar a ligar.</span><button type="button" id="tip-relink">Ligar</button></div>'; }
     return '';
   }
   function draw() {
@@ -60,11 +61,23 @@
       };
     }
   }
+  function relinkHook() {
+    var rl = document.getElementById('tip-relink');
+    if (!rl) { return; }
+    rl.onclick = function () {
+      rl.disabled = true; rl.textContent = 'A ligar…';
+      P.relink().then(function (ok) {
+        draw(); relinkHook();
+        var m = ok ? 'Este telemóvel está ligado à tua conta. Já podes receber avisos.' : 'Não foi possível ligar: ' + P.error() + '.';
+        app.insertAdjacentHTML('afterbegin', '<p role="status" style="margin:10px 4px;font-size:13px;line-height:1.45;font-weight:700;color:' + (ok ? 'var(--green-ink)' : 'var(--danger)') + '">' + esc(m) + '</p>');
+      });
+    };
+  }
   function start() {
-    draw();
+    draw(); relinkHook();
     // os avisos novos ficam marcados como lidos (o ponto ainda aparece neste ecrã)
     M.markNotificationsRead();
   }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { M.reloadNotifs().then(draw); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { M.reloadNotifs().then(function () { draw(); relinkHook(); }); } });
   if (M && M.ready) { start(); } else { document.addEventListener('mova:ready', start); }
 })();
