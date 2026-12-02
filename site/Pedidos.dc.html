@@ -148,6 +148,9 @@
             <div style="flex:none;text-align:right">
               <div style="font-size:12.5px;font-weight:600;color:var(--muted)">Total</div>
               <div style="margin-top:4px;font-size:18px;font-weight:800;letter-spacing:-0.02em;color:var(--brand-ink)">{{a.total}}</div>
+              <sc-if value="{{a.hasDiscount}}" hint-placeholder-val="{{ false }}">
+                <div style="margin-top:3px;font-size:12px;font-weight:700;color:var(--green-ink)">{{a.discountText}}</div>
+              </sc-if>
             </div>
           </section>
 
@@ -188,6 +191,9 @@
             <span style="font-size:13px;font-weight:500;color:var(--muted)">{{o.items}}</span>
             <span style="flex:none;font-size:15px;font-weight:800;letter-spacing:-0.02em">{{o.totalText}}</span>
           </div>
+          <sc-if value="{{o.hasDiscount}}" hint-placeholder-val="{{ false }}">
+            <div style="margin-top:4px;text-align:right;font-size:12px;font-weight:700;color:var(--green-ink)">{{o.discountText}}</div>
+          </sc-if>
           <sc-if value="{{o.hasCourier}}" hint-placeholder-val="{{ false }}">
             <div style="margin-top:12px;display:flex;align-items:center;gap:10px">
               <span class="mini-av sm" aria-hidden="true"><sc-if value="{{o.cImg}}" hint-placeholder-val="{{ false }}"><img src="{{o.cImg}}" alt="" width="44" height="44" loading="lazy" decoding="async"></sc-if><sc-if value="{{o.cNoImg}}" hint-placeholder-val="{{ true }}">{{o.cInitials}}</sc-if></span>
@@ -314,7 +320,7 @@ class Component extends DCLogic {
       return {
         art: art, artAnim: artAnim, bannerTitle: bannerTitle, bannerText: bannerText,
         eta: act.eta || 'A caminho em breve', etaSize: act.eta ? 30 : 20, stage: act.steps[act.step].label, initials: act.initials, storeName: act.storeName,
-        id: act.id, items: act.items, total: M.kz(act.total), steps: steps,
+        id: act.id, items: act.items, total: M.kz(act.total), hasDiscount: act.discount > 0, discountText: act.discount > 0 ? 'Desconto' + (act.couponCode ? ' ' + act.couponCode : '') + ' incluído: −' + M.kz(act.discount) : '', steps: steps,
         hasPay: pay.state !== 'none', payText: pay.text, payMethod: pay.method, payNote: pay.note, payDot: PAY_DOT[pay.state] || 'var(--faint-2)',
         canSend: pay.canSend, sendHref: '/finalizar?compra=' + pay.checkout,
         sendLabel: pay.state === 'rejected' ? 'Enviar novo comprovativo' : 'Enviar comprovativo',
@@ -347,7 +353,7 @@ class Component extends DCLogic {
       past: M.orders.past.map((o) => {
         const bad = o.status === 'cancelled';
         return {
-          initials: o.initials, storeName: o.storeName, date: o.date, id: o.id, status: o.label, items: o.items, totalText: M.kz(o.total),
+          initials: o.initials, storeName: o.storeName, date: o.date, id: o.id, status: o.label, items: o.items, totalText: M.kz(o.total), hasDiscount: o.discount > 0, discountText: o.discount > 0 ? 'Desconto' + (o.couponCode ? ' ' + o.couponCode : '') + ' incluído: −' + M.kz(o.discount) : '',
           badgeBg: bad ? 'var(--danger-tint)' : 'var(--green-tint-2)', badgeFg: bad ? 'var(--danger)' : 'var(--green-ink)', badgeGlyph: bad ? 'x' : 'check',
           canReview: !!o.canReview, reviewed: !!o.reviewed, reviewHref: o.reviewHref, myStars: o.myStars, myStarsText: '★★★★★'.slice(0, o.myStars || 0),
           hasCourier: !!o.courier, cName: o.courier ? o.courier.name : '', cImg: o.courier ? o.courier.img : '', cNoImg: o.courier ? o.courier.noImg : false,

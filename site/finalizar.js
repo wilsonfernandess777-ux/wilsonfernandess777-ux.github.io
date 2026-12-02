@@ -19,6 +19,9 @@
   var REQ_KEY = 'mova.checkout.key';
   var geo = null;
   var submitting = false;
+  var COUPON_KEY = 'mova.coupon.v1';
+  var coupon = null;   // { code, title, discount } — só vale depois de o servidor confirmar
+  var tot = { gs: [], sub: 0, fees: 0 };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -73,6 +76,81 @@
   var pollTimer = null;
   function stopPoll() { if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; } }
 
+  /* ------------------------------------------------------------------ código de desconto */
+  function savedCode() { try { return window.sessionStorage.getItem(COUPON_KEY) || ''; } catch (e) { return ''; } }
+  function saveCode(code) {
+    try { if (code) { window.sessionStorage.setItem(COUPON_KEY, code); } else { window.sessionStorage.removeItem(COUPON_KEY); } } catch (e) { /* sem armazenamento */ }
+  }
+  function currentTotal() { return Math.max(0, tot.sub + tot.fees - (coupon ? coupon.discount : 0)); }
+  /* Pergunta ao servidor se o código vale para este carrinho (o servidor volta a conferir ao encomendar). */
+  function checkCoupon(code, gs) {
+    var stores = gs.map(function (g) { return { store_id: g.store.id, subtotal: g.sub }; });
+    return G.rpc('check_coupon', { p_code: code, p_stores: stores }).then(function (r) {
+      if (!r.ok) { return { ok: false, error: netMsg(r) }; }
+      if (!r.data || r.data.ok !== true) { return { ok: false, error: (r.data && r.data.error) || 'Este código não é válido.', rejected: true }; }
+      return { ok: true, coupon: { code: r.data.code, title: r.data.title || '', discount: Number(r.data.discount) || 0 } };
+    });
+  }
+  function couponMsg(text, kind) {
+    var m = $('cp-msg');
+    if (!m) { return; }
+    m.textContent = text || '';
+    m.className = 'cp-msg' + (kind ? ' ' + kind : '');
+    m.hidden = !text;
+  }
+  /* Totais (com o desconto, se houver) e o botão de pagar. Não mexe nos campos do formulário. */
+  function drawTotals() {
+    var box = $('tot');
+    if (!box) { return; }
+    var d = coupon ? coupon.discount : 0;
+    box.innerHTML = '<div class="row"><span>Produtos</span><span>' + M.kz(tot.sub) + '</span></div>' +
+      '<div class="row"><span>Taxa de entrega</span><span>' + (tot.fees === 0 ? 'Grátis' : M.kz(tot.fees)) + '</span></div>' +
+      (coupon ? '<div class="row disc"><span>Desconto (' + esc(coupon.code) + ')</span><span>−' + M.kz(d) + '</span></div>' : '') +
+      '<div class="row big"><span>Total</span><span>' + M.kz(currentTotal()) + '</span></div>';
+    var cp = $('cp');
+    if (cp) {
+      if (coupon) {
+        cp.innerHTML = '<div class="cp-on"><span class="cp-tag">' + esc(coupon.code) + '</span><span class="cp-tx">' + esc(coupon.title || 'Código aplicado') + '</span>' +
+          '<button type="button" id="cp-rm">Remover</button></div><p class="cp-msg ok" id="cp-msg" role="status">Poupas ' + M.kz(d) + ' nesta compra.</p>';
+        $('cp-rm').addEventListener('click', function () { coupon = null; saveCode(''); drawTotals(); sound('tap'); });
+      } else {
+        cp.innerHTML = '<details class="cp-d" id="cp-d"><summary>Tens um código de desconto?</summary>' +
+          '<div class="cp-form"><input id="cp-in" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escreve o código" aria-label="Código de desconto">' +
+          '<button type="button" id="cp-ok">Aplicar</button></div><p class="cp-msg" id="cp-msg" role="status" hidden></p></details>';
+        $('cp-ok').addEventListener('click', applyTyped);
+        $('cp-in').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyTyped(); } });
+      }
+    }
+    var go = $('co-go');
+    if (go && !go.disabled) { go.textContent = 'Pagar · ' + M.kz(currentTotal()); }
+  }
+  function applyTyped() {
+    var inp = $('cp-in'), btn = $('cp-ok');
+    if (!inp || btn.disabled) { return; }
+    var code = inp.value.trim().toUpperCase();
+    if (!code) { couponMsg('Escreve o código.', 'err'); inp.focus(); return; }
+    btn.disabled = true; btn.textContent = 'A verificar…'; couponMsg('', '');
+    checkCoupon(code, tot.gs).then(function (res) {
+      if (!res.ok) {
+        var b = $('cp-ok'); if (b) { b.disabled = false; b.textContent = 'Aplicar'; }
+        couponMsg(res.error, 'err'); sound('error');
+        return;
+      }
+      coupon = res.coupon; saveCode(coupon.code); drawTotals(); sound('success');
+    });
+  }
+  /* Ao abrir o ecrã, volta a conferir o código guardado (o carrinho pode ter mudado). */
+  function restoreCoupon(gs) {
+    var code = savedCode();
+    if (!code) { return; }
+    checkCoupon(code, gs).then(function (res) {
+      if (res.ok) { coupon = res.coupon; saveCode(coupon.code); drawTotals(); return; }
+      if (res.rejected) { saveCode(''); }
+      var d = $('cp-d'); if (d) { d.open = true; }
+      couponMsg(res.rejected ? 'O código ' + code + ' já não pode ser usado: ' + res.error : res.error, 'err');
+    });
+  }
+
   /* ------------------------------------------------------------------ 1. formulário curto */
   function showForm() {
     stopPoll();
@@ -106,7 +184,8 @@
         }).join('') +
         '<div class="fee"><span>Entrega</span><span>' + (fee === 0 ? 'Grátis' : M.kz(fee)) + '</span></div></div>';
     }).join('');
-    var total = sub + fees;
+    tot = { gs: gs, sub: sub, fees: fees };
+    var total = currentTotal();
 
     var u = M.user || {};
     if (!geo && u.lat != null && u.lng != null) { geo = { lat: u.lat, lng: u.lng, accuracy: u.accuracy || 0, saved: true }; }
@@ -115,9 +194,7 @@
     app.innerHTML =
       '<section class="card" aria-label="O teu pedido"><details class="sum"><summary><span>O teu pedido<small>' + nItems + (nItems === 1 ? ' item' : ' itens') + (gs.length > 1 ? ' · ' + gs.length + ' lojas' : ' · ' + esc(gs[0].store.name)) + '</small></span>' + chev + '</summary>' +
         (gs.length > 1 ? '<p class="lead">Vais receber ' + gs.length + ' encomendas, uma por loja, com taxa de entrega em cada.</p>' : '') + summary + '</details>' +
-        '<div class="totals"><div class="row"><span>Produtos</span><span>' + M.kz(sub) + '</span></div>' +
-        '<div class="row"><span>Taxa de entrega</span><span>' + (fees === 0 ? 'Grátis' : M.kz(fees)) + '</span></div>' +
-        '<div class="row big"><span>Total</span><span>' + M.kz(total) + '</span></div></div></section>' +
+        '<div class="totals"><div id="tot"></div><div id="cp" class="cp"></div></div></section>' +
 
       '<form id="co" novalidate>' +
       '<section class="card" aria-labelledby="h-dados"><h2 id="h-dados">Onde entregamos</h2>' +
@@ -139,7 +216,9 @@
       '</form>';
 
     renderGeo(geo ? 'ok' : 'idle');
-    $('co').addEventListener('submit', function (e) { e.preventDefault(); validateAndPay(gs, total); });
+    drawTotals();
+    restoreCoupon(gs);
+    $('co').addEventListener('submit', function (e) { e.preventDefault(); validateAndPay(gs, currentTotal()); });
     ['f-name', 'f-phone', 'f-ref'].forEach(function (id) {
       $(id).addEventListener('input', function () { this.removeAttribute('aria-invalid'); });
     });
@@ -255,6 +334,11 @@
       placeOrder(ctx, m).then(function (res) {
         submitting = false;
         if (res.ok) { document.removeEventListener('keydown', onKey); if (ov.parentNode) { ov.parentNode.removeChild(ov); } document.body.style.overflow = ''; return; }
+        if (res.couponDropped) {
+          document.removeEventListener('keydown', onKey); if (ov.parentNode) { ov.parentNode.removeChild(ov); } document.body.style.overflow = '';
+          sound('error'); formError(res.error);
+          return;
+        }
         Array.prototype.forEach.call(ov.querySelectorAll('.pick'), function (x) { x.disabled = false; });
         b.querySelector('.dt').textContent = methodHint(m);
         var er = $('sh-err'); er.textContent = res.error; er.hidden = false;
@@ -271,8 +355,15 @@
       p_items: items,
       p_customer: { full_name: ctx.name, phone: ctx.phone, address: ctx.ref, reference: '', notes: ctx.notes },
       p_payment_method: m.id,
-      p_location: geo ? { lat: geo.lat, lng: geo.lng, accuracy: geo.accuracy } : null
+      p_location: geo ? { lat: geo.lat, lng: geo.lng, accuracy: geo.accuracy } : null,
+      p_coupon: coupon ? coupon.code : null
     }).then(function (r) {
+      if (r.ok && r.data && r.data.coupon_error) {
+        // O servidor recusou o código e não criou nenhuma encomenda: tiramos o código e o cliente confirma o novo total.
+        var why = String(r.data.coupon_error), code = coupon ? coupon.code : '';
+        coupon = null; saveCode(''); drawTotals();
+        return { ok: false, couponDropped: true, error: 'O código ' + code + ' não pôde ser usado: ' + why + ' Tirámos o código. Confirma o novo total e paga de novo.' };
+      }
       if (!r.ok || !r.data || !r.data.checkout_id) {
         var msg = netMsg(r);
         if (/já não está disponível|já não existe|Escolha uma opção|Só pode escolher|fechada neste momento|pedido mínimo/i.test(msg)) { msg += ' Volta ao carrinho para rever o pedido.'; }
@@ -280,6 +371,7 @@
       }
       M.cartClear();
       clearRequestKey();
+      coupon = null; saveCode('');
       saveDelivery(ctx);
       try { window.history.replaceState(null, '', '/finalizar?compra=' + r.data.checkout_id); } catch (e) { /* nada */ }
       sound('processing');
@@ -303,12 +395,12 @@
     stopPoll();
     head(ctx.fresh ? 'Encomenda recebida' : 'Pagamento', ctx.fresh ? 'Falta só o pagamento.' : 'Paga e envia o comprovativo.', '/Pedidos.dc.html');
     if (!ctx.quiet) { app.innerHTML = '<div class="spin">A carregar…</div>'; }
-    G.api('GET', '/rest/v1/orders?select=id,code,total,status,stores(name),payments(id,method,status,amount,proof_path,review_note,payment_method_id)&checkout_id=eq.' + checkoutId + '&order=code.asc').then(function (r) {
+    G.api('GET', '/rest/v1/orders?select=id,code,total,discount,coupon_code,status,stores(name),payments(id,method,status,amount,proof_path,review_note,payment_method_id)&checkout_id=eq.' + checkoutId + '&order=code.asc').then(function (r) {
       var orders = r.ok && Array.isArray(r.data) ? r.data : null;
       if ((!orders || !orders.length) && ctx.fresh && ctx.data) {
         // A encomenda foi criada mas a leitura falhou: mostramos o que o servidor acabou de responder.
         orders = (ctx.data.orders || []).map(function (o) {
-          return { code: o.code, total: o.total, stores: { name: o.store }, payments: [{ method: ctx.data.method, status: 'pending', amount: o.total, proof_path: null, payment_method_id: null }] };
+          return { code: o.code, total: o.total, discount: o.discount, stores: { name: o.store }, payments: [{ method: ctx.data.method, status: 'pending', amount: o.total, proof_path: null, payment_method_id: null }] };
         });
       }
       if (!orders || !orders.length) {
@@ -382,6 +474,9 @@
 
     orders.forEach(function (o) {
       html += '<div class="order-row"><span>' + esc(o.code) + ' · ' + esc((o.stores && o.stores.name) || 'Loja') + '</span><span>' + M.kz(o.total) + '</span></div>';
+      if (Number(o.discount) > 0) {
+        html += '<div class="order-row disc"><span>Desconto' + (o.coupon_code ? ' (' + esc(o.coupon_code) + ')' : '') + ' já incluído</span><span>−' + M.kz(o.discount) + '</span></div>';
+      }
     });
 
     if (ps.state === 'confirmed') {

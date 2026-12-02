@@ -54,6 +54,22 @@
   .fee{display:flex;justify-content:space-between;margin-top:10px;font-size:12.5px;font-weight:600;color:var(--muted)}
   .totals{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line-3)}
   .totals .row{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600;color:var(--ink-3);margin-top:6px}
+  .totals .row.disc{color:var(--green-ink)}
+  .order-row.disc{color:var(--green-ink);font-size:12.5px}
+  .cp{margin-top:14px}
+  .cp-d summary{cursor:pointer;list-style:none;display:inline-block;min-height:36px;padding:8px 0;font-size:13px;font-weight:800;color:var(--brand-ink);text-decoration:underline;text-underline-offset:3px}
+  .cp-d summary::-webkit-details-marker{display:none}
+  .cp-form{display:flex;gap:8px;margin-top:4px}
+  .cp-form input[type=text]{flex:1;min-width:0;height:48px;text-transform:uppercase;letter-spacing:.04em}
+  .cp-form button{flex:none;min-height:48px;padding:0 18px;border:0;border-radius:999px;background:var(--brand-tint);color:var(--brand-ink);font-size:13.5px;font-weight:800;cursor:pointer}
+  .cp-form button[disabled]{opacity:.6;cursor:progress}
+  .cp-msg{margin-top:8px;font-size:12.5px;line-height:1.45;font-weight:600}
+  .cp-msg.err{color:var(--danger)}
+  .cp-msg.ok{color:var(--green-ink)}
+  .cp-on{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:var(--green-tint-2);color:var(--green-ink)}
+  .cp-tag{flex:none;padding:4px 10px;border-radius:999px;background:var(--card);font-size:12px;font-weight:800;letter-spacing:.04em}
+  .cp-tx{flex:1;min-width:0;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cp-on button{flex:none;border:0;background:none;padding:8px 4px;color:var(--green-ink);font-size:12.5px;font-weight:800;text-decoration:underline;cursor:pointer}
   .totals .row.big{margin-top:12px;font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-0.02em}
 
   label{display:block;margin:16px 0 6px;font-size:12.5px;font-weight:700}

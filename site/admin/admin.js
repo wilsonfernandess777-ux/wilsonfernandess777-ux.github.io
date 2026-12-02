@@ -184,7 +184,7 @@
      Tudo passa pelo RLS: só uma conta que está em "admins" consegue ler/escrever o que os módulos usam. */
   function friendlyError(status, d) {
     var code = d && d.code, msg = String((d && (d.message || d.error)) || '');
-    if (code === '23505') { return /slug/.test(msg) ? 'Já existe um registo com este nome.' : 'Já existe um registo igual.'; }
+    if (code === '23505') { if (/coupons_code_key/.test(msg)) { return 'Já existe um código de desconto com este nome. Escolhe outro.'; } return /slug/.test(msg) ? 'Já existe um registo com este nome.' : 'Já existe um registo igual.'; }
     if (code === '23514') {
       if (/payment_methods_active_needs_details/.test(msg)) { return 'Para ativar este método, preenche os dados para pagar (IBAN ou número).'; }
       if (/app_settings_webhook/.test(msg)) { return 'O endereço do webhook não é válido: tem de começar por https:// e ser público.'; }

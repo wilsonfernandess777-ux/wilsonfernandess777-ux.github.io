@@ -496,14 +496,14 @@
       id: o.code, uuid: o.id, status: o.status, storeName: st.name || 'Loja', storeId: o.store_id, hasCourier: !!o.courier_id,
       reviewed: !!rv, myStars: rv ? Number(rv.store_stars) || 0 : 0, canReview: o.status === 'delivered' && !rv,
       reviewHref: '/avaliar.html?pedido=' + o.id, initials: initialsOf(st.name || 'Loja'),
-      eta: etaText(st.eta_min_minutes, st.eta_max_minutes), items: items.join(', '), total: Number(o.total) || 0,
+      eta: etaText(st.eta_min_minutes, st.eta_max_minutes), items: items.join(', '), total: Number(o.total) || 0, discount: Number(o.discount) || 0, couponCode: o.coupon_code || '',
       step: step == null ? 0 : step, steps: steps, date: fmtDay(o.created_at),
       label: o.status === 'cancelled' ? 'Cancelada' : 'Entregue', payment: paymentOf(o),
       received: o.received_answer || '', paid: !!(o.payments || []).length && (o.payments || []).every(function (p) { return p.status === 'confirmed'; })
     };
   }
   function loadOrders() {
-    return rest('orders?select=id,code,status,total,created_at,updated_at,checkout_id,received_answer,store_id,courier_id,reviews(store_stars,courier_stars),stores(name,eta_min_minutes,eta_max_minutes),order_items(product_name,quantity),payments(id,method,status,proof_path,review_note,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
+    return rest('orders?select=id,code,status,total,discount,coupon_code,created_at,updated_at,checkout_id,received_answer,store_id,courier_id,reviews(store_stars,courier_stars),stores(name,eta_min_minutes,eta_max_minutes),order_items(product_name,quantity),payments(id,method,status,proof_path,review_note,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
       var list = r.ok && r.data ? r.data.map(mapOrder) : [];
       M.orders = {
         active: list.filter(function (o) { return o.status !== 'delivered' && o.status !== 'cancelled'; }),

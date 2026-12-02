@@ -266,6 +266,14 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 - **Relatórios** (painel → «Relatórios», função `admin_report`, migração `20261201233259_relatorios.sql`): período à escolha (hoje, 7 dias, 30 dias, este mês ou datas, até 1 ano); pedidos, entregues, cancelados, clientes novos, receita confirmada, valor médio, fretes cobrados, gráfico por dia (ou por semana em períodos longos), lojas e produtos mais pedidos, pagamentos por método, entregadores; **descarregar CSV** (abre no Excel). «Receita» = pagamentos confirmados de pedidos feitos no período (o mesmo critério da Visão geral). Dias à hora de Luanda. Verificado contra contas diretas na base de dados.
 - Testes: `e2e8e` (IA, com a IA simulada), `e2e8f` (Relatórios) e a função `admin-ai` testada fora do Deno com Supabase e Anthropic simulados.
 
+## Códigos de desconto (Etapa 10a)
+
+- **Painel → Promoções**: o administrador cria códigos (3 a 20 letras, números, `-` ou `_`) com **percentagem** (com teto opcional em Kz) ou **valor fixo**, pedido mínimo, **uma loja** ou todas, datas de início e fim (o fim é o último dia em que vale), limite total de usos e usos por cliente. Cada código mostra o estado (Ativo, Agendado, Terminado, Esgotado, Inativo), quantas vezes foi usado e quanto já descontou. Um código já usado não se remove (fica o histórico): desativa-se.
+- **Cliente**: ao finalizar a compra, «Tens um código de desconto?». O ecrã pergunta ao servidor (`check_coupon`), mostra «Desconto (CÓDIGO)» e o novo total. O código fica guardado só nesta sessão do navegador e é reconferido ao reabrir. Ao pagar, o servidor (`place_order` com `p_coupon`) **volta a validar tudo** e calcula o desconto; se recusar, nenhuma encomenda é criada, o código sai e o cliente confirma o novo total.
+- **Regras (no servidor)**: o desconto incide só nos produtos (a taxa de entrega não muda), é repartido pelas lojas da compra e nunca passa do valor dos produtos. Quem paga o desconto é a loja ou a MOVA. Códigos errados são limitados por cliente (travão contra tentativas de adivinhar). O cliente nunca consegue listar os códigos.
+- O desconto aparece na página de pagamento, em «Pedidos» e no detalhe da encomenda do painel.
+- Ficheiros: migração `20261201234419_cupoes.sql`, `site/finalizar.js`, `site/Pedidos.dc.html`, `site/admin/modules.js` (módulo Promoções).
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de

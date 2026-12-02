@@ -595,3 +595,7 @@ iframe#nl-badge-frame { display: none !important; }
 .rep-none { padding: 14px 0 4px; font-size: 14px; color: var(--muted); }
 @media (max-width: 900px) { .rep-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rep-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .rep-svg .lbl, .rep-svg .val { font-size: 19px; } }
+
+/* Promoções (códigos de desconto) */
+.cp-ico { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 22px; font-weight: 800; color: var(--brand-ink, #5b21b6); background: var(--brand-tint, #efe7ff); }
+.kv-disc strong { color: var(--ok-ink, #0b7a3b); }

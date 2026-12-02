@@ -853,6 +853,7 @@
       '<h3 class="sec">Pagamento</h3>' + payHtml + '</div></div></section>' +
       '<section class="card" aria-labelledby="h-it"><div class="card-head"><h2 class="card-title" id="h-it">Artigos</h2></div>' + lines +
       '<div class="totals"><div class="kv"><span>Subtotal</span><strong class="num">' + kz(o.subtotal) + '</strong></div><div class="kv"><span>Entrega</span><strong class="num">' + kz(o.delivery_fee) + '</strong></div>' +
+      (Number(o.discount) > 0 ? '<div class="kv kv-disc"><span>Desconto' + (o.coupon_code ? ' (' + esc(o.coupon_code) + ')' : '') + '</span><strong class="num">−' + kz(o.discount) + '</strong></div>' : '') +
       '<div class="kv kv-total"><span>Total</span><strong class="num">' + kz(o.total) + '</strong></div></div></section>' +
       '<section class="card" aria-labelledby="h-st"><div class="card-head"><h2 class="card-title" id="h-st">Estado e entrega</h2></div>' + actions + '</section>';
 
@@ -1410,6 +1411,108 @@
       });
     };
   }
+
+  /* ---------------------------------------------------------------- Promoções: códigos de desconto (cupões)
+     O cliente escreve o código ao finalizar a compra; o SERVIDOR confirma as regras e calcula o desconto.
+     Quem paga o desconto é a loja ou a MOVA: o valor dos produtos desce, a taxa de entrega não muda. */
+  var couponUse = {};
+  function couponWhen(c) {
+    var now = Date.now();
+    if (!c.is_active) { return ['off', 'Inativo']; }
+    if (c.starts_at && new Date(c.starts_at).getTime() > now) { return ['brand', 'Agendado']; }
+    if (c.ends_at && new Date(c.ends_at).getTime() <= now) { return ['off', 'Terminado']; }
+    var u = couponUse[c.id];
+    if (c.max_uses && u && u.uses >= c.max_uses) { return ['off', 'Esgotado']; }
+    return ['ok', 'Ativo'];
+  }
+  function couponValueText(c) {
+    return c.kind === 'percent' ? Number(c.value) + '%' + (c.max_discount ? ' (até ' + kz(c.max_discount) + ')' : '') : kz(c.value);
+  }
+  var couponForm = makeModule({
+    route: 'promocoes', table: 'coupons', title: 'Promoções', singular: 'código', backLabel: 'Voltar às promoções', newLabel: 'Criar código', createdMsg: 'Código criado.',
+    sub: 'Códigos de desconto que os clientes escrevem ao finalizar a compra. O desconto sai do valor dos produtos; a taxa de entrega não muda.',
+    formSub: 'Os campos com * são obrigatórios.',
+    remove: function (it) {
+      var u = couponUse[it.id];
+      if (u && u.uses > 0) { return Promise.resolve({ ok: false, error: 'Este código já foi usado em ' + u.uses + (u.uses === 1 ? ' compra' : ' compras') + ', por isso não pode ser removido (o histórico fica guardado). Usa «Desativar» para o tirar de uso.' }); }
+      return api('DELETE', '/rest/v1/coupons?id=eq.' + encodeURIComponent(it.id), { prefer: 'return=representation' }).then(function (r) {
+        if (r.ok && r.data && r.data.length) { return { ok: true, msg: 'Código removido.' }; }
+        return { ok: false, error: r.error || 'Não foi possível remover (sem permissão ou já não existe).' };
+      });
+    },
+    toggle: { key: 'is_active', on: 'Desativar', off: 'Ativar' },
+    empty: { icon: 'percent', title: 'Ainda não há códigos de desconto', text: 'Cria o primeiro código (por exemplo BEMVINDO, 10% no primeiro pedido). Os clientes escrevem-no em «Tens um código de desconto?» ao finalizar a compra.' },
+    listPrepare: function () {
+      return api('POST', '/rest/v1/rpc/admin_coupon_usage', { body: {} }).then(function (r) {
+        couponUse = {};
+        ((r.ok && Array.isArray(r.data)) ? r.data : []).forEach(function (x) { couponUse[x.coupon_id] = { uses: Number(x.uses) || 0, discount: Number(x.discount) || 0 }; });
+      });
+    },
+    listPath: function () { return '/rest/v1/coupons?select=*,stores(name)&order=created_at.desc&limit=500'; },
+    search: function (c) { return c.code + ' ' + (c.title || '') + ' ' + ((c.stores && c.stores.name) || ''); },
+    renderItem: function (c) {
+      var st = couponWhen(c), u = couponUse[c.id] || { uses: 0, discount: 0 };
+      var meta = esc(couponValueText(c)) + ' · ' + (c.stores && c.stores.name ? 'só ' + esc(c.stores.name) : 'todas as lojas') + (Number(c.min_order) > 0 ? ' · mínimo ' + esc(kz(c.min_order)) : '');
+      var tags = tag(st[1], st[0]) + tag('Usado ' + u.uses + (c.max_uses ? ' de ' + c.max_uses : '') + (u.uses === 1 ? ' vez' : ' vezes'), '') +
+        (u.discount > 0 ? tag('Descontado ' + kz(u.discount), '') : '') +
+        (c.ends_at ? tag('Até ' + localDay(c.ends_at, 1).split('-').reverse().join('/'), '') : '');
+      return { thumb: '<span class="cp-ico" aria-hidden="true">%</span>', title: c.code + (c.title ? ' · ' + c.title : ''), meta: meta, tags: tags };
+    },
+    prepare: function (item) {
+      return api('GET', '/rest/v1/stores?select=id,name&order=name.asc&limit=500').then(function (r) {
+        if (item) { item.starts_day = localDay(item.starts_at); item.ends_day = localDay(item.ends_at, 1); }
+        return { stores: (r.ok && r.data) || [] };
+      });
+    },
+    defaults: function () { return { kind: 'percent', min_order: 0, per_customer: 1, is_active: true, starts_day: '', ends_day: '' }; },
+    fields: function (d) {
+      return [
+        { key: 'code', label: 'Código', type: 'text', required: true, max: 20, placeholder: 'Ex.: BEMVINDO', group: 'O código', hint: 'De 3 a 20 letras, números, - ou _. O cliente escreve-o ao finalizar (maiúsculas ou minúsculas).' },
+        { key: 'title', label: 'Descrição (o cliente vê)', type: 'text', max: 80, placeholder: 'Ex.: 10% no primeiro pedido', full: true },
+        { key: 'kind', label: 'Tipo de desconto', type: 'select', group: 'Desconto', options: [['percent', 'Percentagem (%) dos produtos'], ['fixed', 'Valor fixo (Kz)']] },
+        { key: 'value', label: 'Valor *', type: 'money', required: true, placeholder: 'Ex.: 10', hint: 'Em percentagem: de 1 a 100. Em valor fixo: o desconto em Kz.' },
+        { key: 'max_discount', label: 'Desconto máximo (Kz)', type: 'money', placeholder: 'Vazio = sem limite', hint: 'Só para percentagens: o desconto nunca passa deste valor.' },
+        { key: 'min_order', label: 'Pedido mínimo (Kz)', type: 'money', placeholder: '0 = sem mínimo', hint: 'Valor mínimo dos produtos para o código valer.' },
+        { key: 'store_id', label: 'Vale para', type: 'select', blank: 'Todas as lojas', options: d.stores.map(function (s) { return [s.id, 'Só a loja ' + s.name]; }), group: 'Onde e quando', hint: 'Com uma loja escolhida, só os produtos dessa loja têm desconto.' },
+        { key: 'starts_day', label: 'Começa em (opcional)', type: 'date', skip: true },
+        { key: 'ends_day', label: 'Termina em (opcional)', type: 'date', skip: true, hint: 'O código deixa de valer no fim deste dia.' },
+        { key: 'max_uses', label: 'Limite total de usos (opcional)', type: 'whole', group: 'Limites', placeholder: 'Vazio = sem limite', hint: 'Número máximo de compras que podem usar este código.' },
+        { key: 'per_customer', label: 'Usos por cliente *', type: 'whole', required: true, hint: '1 = cada cliente só pode usar uma vez.' },
+        { key: 'is_active', label: 'Código ativo (os clientes podem usar)', type: 'check' }
+      ];
+    },
+    afterRender: function (form) {
+      var codeIn = form.querySelector('#f-code'), kindSel = form.querySelector('#f-kind');
+      codeIn.addEventListener('input', function () { var p = this.selectionStart; this.value = this.value.toUpperCase().replace(/\s/g, ''); try { this.setSelectionRange(p, p); } catch (e) { /* nada */ } });
+      function sync() {
+        var w = form.querySelector('[data-fld="max_discount"]');
+        if (w) { w.hidden = kindSel.value !== 'percent'; }
+      }
+      kindSel.addEventListener('change', sync);
+      sync();
+    },
+    validate: function (v) {
+      var code = String(v.code || '').toUpperCase();
+      if (!/^[A-Z0-9_-]{3,20}$/.test(code)) { return { error: 'O código deve ter de 3 a 20 caracteres: letras sem acentos, números, - ou _ (sem espaços).', field: 'code' }; }
+      if (!(v.value > 0)) { return { error: 'Escreve o valor do desconto (maior que 0).', field: 'value' }; }
+      if (v.kind === 'percent' && v.value > 100) { return { error: 'Uma percentagem não pode passar de 100.', field: 'value' }; }
+      if (v.max_uses != null && v.max_uses < 1) { return { error: 'O limite total de usos tem de ser 1 ou mais (ou deixa vazio).', field: 'max_uses' }; }
+      if (!(v.per_customer >= 1)) { return { error: 'Os usos por cliente têm de ser 1 ou mais.', field: 'per_customer' }; }
+      if (v.starts_day && v.ends_day && v.ends_day < v.starts_day) { return { error: 'A data de fim não pode ser antes da data de início.', field: 'ends_day' }; }
+      return null;
+    },
+    payload: function (p, vv) {
+      p.code = String(p.code || '').toUpperCase().trim();
+      p.title = p.title || null;
+      p.store_id = p.store_id || null;
+      if (p.kind !== 'percent') { p.max_discount = null; }
+      if (p.min_order == null) { p.min_order = 0; }
+      p.starts_at = vv.starts_day ? dayStart(vv.starts_day) : null;
+      p.ends_at = vv.ends_day ? dayAfter(vv.ends_day) : null;
+      return p;
+    }
+  });
+  A.register('promocoes', couponForm);
 
   A.register('configuracoes', { mount: function (el, sub) { if (sub) { methodForm.mount(el, sub); } else { settingsView(el); } } });
 })();
