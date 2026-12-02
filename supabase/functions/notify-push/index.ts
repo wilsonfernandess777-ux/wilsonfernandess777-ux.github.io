@@ -6,9 +6,9 @@
 //   { "action": "send", "campaign_id": "…" }   -> { ok, push }         push: sent | nobody | not_configured | failed
 //
 // - Só um administrador autenticado pode chamar (o token é verificado e o utilizador tem de existir em public.admins).
-// - A chave do OneSignal (ONESIGNAL_API_KEY) é um segredo desta função, definido no painel do Supabase
-//   (Edge Functions > Secrets). Nunca está neste código nem no site. Sem ela, as notificações continuam a chegar
-//   dentro da app e o push fica "por ligar".
+// - A chave do OneSignal nunca está neste código nem no site. Lê-se de ONESIGNAL_API_KEY (Edge Functions > Secrets) ou,
+//   se não existir, do Vault do Supabase (segredo ONESIGNAL_REST_API_KEY) através de public.get_vault_secret (só service_role).
+//   Sem chave, as notificações continuam a chegar dentro da app e o push fica "por ligar".
 // - O telemóvel de cada cliente é identificado pelo id da conta (external_id), que a app define quando o cliente ativa o push.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -84,7 +84,12 @@ Deno.serve(async (req: Request) => {
   if (adm.error) return json({ error: "server_error" }, 500);
   if (!adm.data || adm.data.length === 0) return json({ error: "forbidden" }, 403);
 
-  const apiKey = (Deno.env.get("ONESIGNAL_API_KEY") ?? "").trim();
+  // chave do OneSignal: segredo da função ou, se não existir, o Vault do Supabase
+  let apiKey = (Deno.env.get("ONESIGNAL_API_KEY") ?? "").trim();
+  if (!apiKey) {
+    const v = await sb.rpc("get_vault_secret", { p_name: "ONESIGNAL_REST_API_KEY" });
+    if (!v.error && typeof v.data === "string") apiKey = v.data.trim();
+  }
   if (action === "status") return json({ ok: true, configured: apiKey.length > 0 });
 
   // ---- send
