@@ -34,17 +34,17 @@
   /* Explica em português porque é que o OneSignal não arrancou (para o dono perceber o que corrigir). */
   function explain(e) {
     var m = String((e && e.message) || e || '');
-    if (/can only be used on|origin|domain/i.test(m)) { return 'o endereço deste site não está autorizado no OneSignal (Site URL)'; }
+    if (/can only be used on|origin|domain/i.test(m)) { return 'o endereço deste site não está autorizado no OneSignal (Site URL); depois de corrigir, fecha a app e abre-a de novo'; }
     if (m === 'sdk') { return 'sem ligação ao serviço de notificações, tenta outra vez'; }
     if (m === 'timeout') { return 'o telemóvel demorou a responder, tenta outra vez'; }
     return 'erro técnico: ' + m.slice(0, 80);
   }
 
-  /* Carrega e inicia o OneSignal uma só vez. */
+  /* Carrega e inicia o OneSignal uma só vez por página. Quem pedir depois recebe a mesma promessa (ou o mesmo erro, até recarregar).
+     Só uma falha de rede ao descarregar o SDK deixa tentar de novo. O tempo limite está em quem chama (enable/relink). */
   function load() {
     if (loading) { return loading; }
     loading = new Promise(function (resolve, reject) {
-      var timer = window.setTimeout(function () { reject(new Error('timeout')); }, 20000);
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       window.OneSignalDeferred.push(function (OneSignal) {
         Promise.resolve(OneSignal.init({
@@ -53,14 +53,20 @@
           serviceWorkerParam: { scope: '/' },
           notifyButton: { enable: false },
           allowLocalhostAsSecureOrigin: true
-        })).then(function () { window.clearTimeout(timer); resolve(OneSignal); }, function (e) { window.clearTimeout(timer); reject(e); });
+        })).then(function () { resolve(OneSignal); }, function (e) {
+          if (/already initialized/i.test(String((e && e.message) || e))) { resolve(OneSignal); } else { reject(e); }
+        });
       });
       var s = document.createElement('script');
       s.src = SDK_URL; s.defer = true;
-      s.onerror = function () { window.clearTimeout(timer); reject(new Error('sdk')); };
+      s.onerror = function () {
+        if (s.parentNode) { s.parentNode.removeChild(s); }
+        window.OneSignalDeferred = [];   // a tentativa seguinte volta a pôr o seu pedido
+        loading = null;
+        reject(new Error('sdk'));
+      };
       document.head.appendChild(s);
     });
-    loading.catch(function () { loading = null; }); // deixa tentar de novo mais tarde
     return loading;
   }
   /* Prepara o OneSignal em segundo plano, para o toque em «Ativar» ser imediato. */
