@@ -8,7 +8,8 @@
 (function () {
   'use strict';
   var APP_ID = '2b7bb45e-f5f6-4f62-a7c0-897cd90d036d';
-  var SDK_URL = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+  var SAFARI_WEB_ID = 'web.onesignal.auto.4a2f472e-2de1-469e-8f55-0b3384f6ae6c';   // público, vem do painel do OneSignal
+  var SDK_URL ='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
   var loading = null;
   var lastError = '';
   var trace = [];   // últimos passos feitos (para saber onde parou, se algo falhar)
@@ -84,9 +85,9 @@
         mark('a iniciar o OneSignal');
         try { OneSignal.Debug.setLogLevel('trace'); } catch (e) { /* versão sem registo */ }
         Promise.resolve(OneSignal.init({
+          // Igual ao código oficial que o OneSignal gera para esta app (worker e âmbito por defeito: OneSignalSDKWorker.js na raiz).
           appId: APP_ID,
-          serviceWorkerPath: 'OneSignalSDKWorker.js',
-          serviceWorkerParam: { scope: '/' },
+          safari_web_id: SAFARI_WEB_ID,
           notifyButton: { enable: false },
           allowLocalhostAsSecureOrigin: true
         })).then(function () { mark('OneSignal iniciado'); resolve(OneSignal); }, function (e) {
