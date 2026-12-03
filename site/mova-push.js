@@ -15,16 +15,46 @@
   var trace = [];   // últimos passos feitos (para saber onde parou, se algo falhar)
   function mark(t) { trace.push(t); if (trace.length > 14) { trace.shift(); } }
   var sdkLog = [];   // últimas linhas que o próprio OneSignal escreveu
+  var allLog = [];   // histórico maior (painel «Detalhes técnicos») com os pedidos de rede ao OneSignal
+  var pending = {};  // pedidos ao OneSignal que ainda não responderam
+  var seq = 0;
+  function put(t) { allLog.push(t); if (allLog.length > 40) { allLog.shift(); } }
+  function hookNet() {
+    var f = window.fetch;
+    if (typeof f !== 'function' || hookNet.done) { return; }
+    hookNet.done = true;
+    window.fetch = function (input, init) {
+      var u = '';
+      try { u = typeof input === 'string' ? input : String((input && input.url) || ''); } catch (e) { u = ''; }
+      if (!/onesignal\.com/i.test(u)) { return f.apply(this, arguments); }
+      var id = ++seq, t0 = Date.now();
+      var m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+      var label = m + ' ' + u.replace(/^https?:\/\//, '').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '…').slice(0, 70);
+      pending[id] = { label: label, t0: t0 };
+      return f.apply(this, arguments).then(function (r) {
+        delete pending[id]; put('rede: ' + label + ' → ' + r.status + ' (' + (Date.now() - t0) + ' ms)'); return r;
+      }, function (e) {
+        delete pending[id]; put('rede: ' + label + ' → FALHOU: ' + String((e && e.message) || e).slice(0, 50)); throw e;
+      });
+    };
+  }
+  /* Linhas para o painel «Detalhes técnicos». */
+  function details() {
+    var out = allLog.slice(), now = Date.now();
+    Object.keys(pending).forEach(function (k) { out.push('rede: ' + pending[k].label + ' → SEM RESPOSTA há ' + Math.round((now - pending[k].t0) / 1000) + ' s'); });
+    return out.slice(-30);
+  }
   function hookLogs() {
     if (hookLogs.done) { return; }
     hookLogs.done = true;
+    hookNet();
     ['log', 'info', 'debug', 'warn', 'error'].forEach(function (k) {
       var orig = window.console && window.console[k];
       if (typeof orig !== 'function') { return; }
       window.console[k] = function () {
         try {
           var t = Array.prototype.slice.call(arguments).map(function (x) { return typeof x === 'string' ? x : ((x && x.message) || ''); }).join(' ');
-          if (/onesignal/i.test(t)) { sdkLog.push(t.replace(/\s+/g, ' ').slice(0, 90)); if (sdkLog.length > 8) { sdkLog.shift(); } }
+          if (/onesignal/i.test(t)) { var one = t.replace(/\s+/g, ' ').slice(0, 110); sdkLog.push(one.slice(0, 90)); if (sdkLog.length > 8) { sdkLog.shift(); } put('sdk: ' + one); }
         } catch (e) { /* não atrapalha */ }
         return orig.apply(this, arguments);
       };
@@ -200,7 +230,7 @@
     return loading.then(function (OS) { return OS.logout(); }).catch(function () { /* o importante é sair */ });
   }
 
-  window.MovaPush = { status: status, error: function () { return lastError; }, trace: function () { return trace.slice(); }, relink: relink, reset: reset, enable: enable, warm: warm, sync: sync, logout: logout };
+  window.MovaPush = { status: status, error: function () { return lastError; }, trace: function () { return trace.slice(); }, details: details, relink: relink, reset: reset, enable: enable, warm: warm, sync: sync, logout: logout };
 
   function boot() {
     if (status() === 'on' && uid()) { window.setTimeout(sync, 2500); }

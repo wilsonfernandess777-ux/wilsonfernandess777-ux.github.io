@@ -61,10 +61,16 @@
       };
     }
   }
+  /* Painel com o que o telemóvel e o OneSignal fizeram (para o dono mostrar a quem ajuda a resolver). */
+  function detailsHtml() {
+    var l = P.details ? P.details() : [];
+    if (!l.length) { return ''; }
+    return '<details open style="margin-top:10px"><summary style="font-size:12px;font-weight:800;color:var(--ink-2,#555);cursor:pointer">Detalhes técnicos</summary><pre style="margin:6px 0 0;padding:8px;border-radius:10px;background:#fff;border:1px solid var(--line,#ddd);font-size:10px;line-height:1.4;white-space:pre-wrap;word-break:break-all;color:#333">' + esc(l.join('\n')) + '</pre></details>';
+  }
   /* Mostra o resultado no topo; em caso de erro, oferece repor a ligação (apaga o worker preso e recarrega). */
   function note(text, good) {
     app.insertAdjacentHTML('afterbegin', '<div role="status" style="margin:10px 4px"><p style="margin:0;font-size:13px;line-height:1.45;font-weight:700;color:' + (good ? 'var(--green-ink)' : 'var(--danger)') + '">' + esc(text) + '</p>' +
-      (good ? '' : '<button type="button" id="tip-reset" style="margin-top:8px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--brand-tint);color:var(--brand-ink);font-weight:800;font-size:13px;cursor:pointer">Repor a ligação e tentar de novo</button>') + '</div>');
+      (good ? '' : '<button type="button" id="tip-reset" style="margin-top:8px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--brand-tint);color:var(--brand-ink);font-weight:800;font-size:13px;cursor:pointer">Repor a ligação e tentar de novo</button>' + detailsHtml()) + '</div>');
     var rb = document.getElementById('tip-reset');
     if (rb) { rb.onclick = function () { rb.disabled = true; rb.textContent = 'A repor…'; P.reset(); }; }
   }
