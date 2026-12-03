@@ -11,6 +11,22 @@
   var SDK_URL = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
   var loading = null;
   var lastError = '';
+  var trace = [];   // últimos passos feitos (para saber onde parou, se algo falhar)
+  function mark(t) { trace.push(t); if (trace.length > 14) { trace.shift(); } }
+  function limit() { return Number(window.__MOVA_PUSH_TIMEOUT) || 45000; }
+  /* Estado do «worker» (o programa de fundo que recebe os avisos), para diagnóstico. */
+  function workerInfo() {
+    try {
+      return window.navigator.serviceWorker.getRegistrations().then(function (list) {
+        if (!list.length) { return 'worker: nenhum'; }
+        return 'worker: ' + list.map(function (r) { return (r.active ? 'ativo' : (r.installing ? 'a instalar' : (r.waiting ? 'à espera' : '?'))) + ' ' + String(r.scope).replace(/^https?:\/\/[^/]+/, ''); }).join(', ');
+      }, function () { return 'worker: erro'; });
+    } catch (e) { return Promise.resolve('worker: n/d'); }
+  }
+  /* Texto do erro + onde parou (só quando algo falha). */
+  function failText(e) {
+    return workerInfo().then(function (w) { return explain(e) + ' [parou em: ' + (trace[trace.length - 1] || 'início') + ' | ' + w + ']'; });
+  }
 
   function standalone() {
     try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) { return false; }
@@ -45,16 +61,18 @@
   function load() {
     if (loading) { return loading; }
     loading = new Promise(function (resolve, reject) {
+      mark('a descarregar o OneSignal');
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       window.OneSignalDeferred.push(function (OneSignal) {
+        mark('a iniciar o OneSignal');
         Promise.resolve(OneSignal.init({
           appId: APP_ID,
           serviceWorkerPath: 'OneSignalSDKWorker.js',
           serviceWorkerParam: { scope: '/' },
           notifyButton: { enable: false },
           allowLocalhostAsSecureOrigin: true
-        })).then(function () { resolve(OneSignal); }, function (e) {
-          if (/already initialized/i.test(String((e && e.message) || e))) { resolve(OneSignal); } else { reject(e); }
+        })).then(function () { mark('OneSignal iniciado'); resolve(OneSignal); }, function (e) {
+          if (/already initialized/i.test(String((e && e.message) || e))) { mark('OneSignal iniciado'); resolve(OneSignal); } else { mark('erro ao iniciar o OneSignal'); reject(e); }
         });
       });
       var s = document.createElement('script');
@@ -76,12 +94,7 @@
   function sync() {
     var u = uid();
     if (status() !== 'on' || !u) { return Promise.resolve(); }
-    return load().then(function (OS) {
-      return Promise.resolve(OS.login(u)).then(function () {
-        var sub = OS.User && OS.User.PushSubscription;
-        if (sub && sub.optedIn === false) { return sub.optIn(); }
-      });
-    }).catch(function () { /* sem rede: volta a tentar na próxima página */ });
+    return load().then(connect).catch(function () { /* sem rede: volta a tentar na próxima página */ });
   }
 
   /* Nunca deixa o botão preso: se o telemóvel não responder a tempo, desiste com um aviso. */
@@ -109,21 +122,33 @@
     if (st === 'no' || st === 'ios-install' || st === 'blocked') { return Promise.resolve(st); }
     // O pedido do navegador sai logo no toque, sempre (o iPhone ignora pedidos feitos depois de esperar por outra coisa,
     // e o pedido do próprio OneSignal pode ficar pendurado). O OneSignal só entra depois, para ligar o telemóvel à conta.
+    mark('a pedir a permissão ao telemóvel');
     var chain = nativeAsk().then(function () {
+      mark('permissão: ' + permission());
       if (permission() === 'denied') { return; }
       return load().then(function (OS) {
         var ask = permission() === 'granted' ? null : OS.Notifications.requestPermission();
         return Promise.resolve(ask).then(function () {
           if (permission() !== 'granted') { return; }
-          var u = uid();
-          return Promise.resolve(u ? OS.login(u) : null).then(function () { return OS.User.PushSubscription.optIn(); });
+          return connect(OS);
         });
       });
     });
-    return withTimeout(chain, 45000).then(status, function (e) {
-      lastError = explain(e);
+    return withTimeout(chain, limit()).then(status, function (e) {
       try { window.console.warn('MovaPush: não foi possível ativar', e); } catch (x) { /* sem consola */ }
-      return status();
+      return failText(e).then(function (t) { lastError = t; return status(); });
+    });
+  }
+
+  /* Cria a subscrição deste telemóvel e liga-a à conta (external_id). A subscrição vem primeiro: não depende da rede da conta. */
+  function connect(OS) {
+    var u = uid(), sub = OS.User && OS.User.PushSubscription;
+    mark('a criar a subscrição');
+    return Promise.resolve(sub && sub.optedIn === false ? sub.optIn() : null).then(function () {
+      mark('subscrição criada');
+      if (!u) { return; }
+      mark('a ligar à conta');
+      return Promise.resolve(OS.login(u)).then(function () { mark('ligado à conta'); });
     });
   }
 
@@ -133,12 +158,9 @@
     lastError = '';
     var u = uid();
     if (status() !== 'on' || !u) { return Promise.resolve(false); }
-    return withTimeout(load().then(function (OS) {
-      return Promise.resolve(OS.login(u)).then(function () {
-        var sub = OS.User && OS.User.PushSubscription;
-        if (sub && sub.optedIn === false) { return sub.optIn(); }
-      });
-    }), 30000).then(function () { return true; }, function (e) { lastError = explain(e); return false; });
+    return withTimeout(load().then(connect), limit() - 15000 > 5000 ? limit() - 15000 : limit()).then(function () { return true; }, function (e) {
+      return failText(e).then(function (t) { lastError = t; return false; });
+    });
   }
 
   /* Ao terminar sessão: este telemóvel deixa de receber os avisos desta conta. */
@@ -147,7 +169,7 @@
     return loading.then(function (OS) { return OS.logout(); }).catch(function () { /* o importante é sair */ });
   }
 
-  window.MovaPush = { status: status, error: function () { return lastError; }, relink: relink, enable: enable, warm: warm, sync: sync, logout: logout };
+  window.MovaPush = { status: status, error: function () { return lastError; }, trace: function () { return trace.slice(); }, relink: relink, enable: enable, warm: warm, sync: sync, logout: logout };
 
   function boot() {
     if (status() === 'on' && uid()) { window.setTimeout(sync, 2500); }
