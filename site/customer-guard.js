@@ -116,20 +116,24 @@
     rpc: function (name, args) { return api('POST', '/rest/v1/rpc/' + name, { body: args || {} }); },
     signOut: function () {
       var s = load();
-      try { window.localStorage.removeItem(KEY); } catch (e) { /* sem armazenamento: nada a limpar */ }
-      var c = window.MOVA_CONFIG;
-      if (s && s.access_token && c) {
-        try {
-          window.fetch(c.supabaseUrl + '/auth/v1/logout', {
-            method: 'POST',
-            headers: { apikey: c.supabaseKey, Authorization: 'Bearer ' + s.access_token },
-            keepalive: true
-          });
-        } catch (e) { /* o importante é limpar este dispositivo */ }
-      }
-      var go = function () { window.location.replace('/entrar'); };
-      var P = window.MovaPush;
-      if (P && P.status() === 'on') { var t = window.setTimeout(go, 2500); P.logout().then(function () { window.clearTimeout(t); go(); }, go); } else { go(); }
+      // Primeiro este telemóvel deixa de receber os avisos da conta (precisa da sessão), depois a sessão é apagada.
+      var finish = function () {
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* sem armazenamento: nada a limpar */ }
+        var c = window.MOVA_CONFIG;
+        if (s && s.access_token && c) {
+          try {
+            window.fetch(c.supabaseUrl + '/auth/v1/logout', {
+              method: 'POST',
+              headers: { apikey: c.supabaseKey, Authorization: 'Bearer ' + s.access_token },
+              keepalive: true
+            });
+          } catch (e) { /* o importante é limpar este dispositivo */ }
+        }
+        window.location.replace('/entrar');
+      };
+      var P = window.MovaPush, done = false;
+      var once = function () { if (!done) { done = true; finish(); } };
+      if (P && P.status() === 'on') { window.setTimeout(once, 3000); P.logout().then(once, once); } else { once(); }
     }
   };
 

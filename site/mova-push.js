@@ -1,79 +1,21 @@
-/* MOVA · Notificações no telemóvel (push) — lado do cliente.
-   - Só carrega o OneSignal (de cdn.onesignal.com) quando o cliente quer ativar ou já tem as notificações ativas.
-   - Liga o telemóvel à conta do cliente (external_id = id da conta), é assim que o painel sabe a quem enviar.
+/* MOVA · Notificações no telemóvel (push) — lado do cliente. Push padrão (Web Push), sem serviços de terceiros.
    - Pede a permissão só quando o cliente toca em «Ativar» (o navegador exige um toque e o iPhone só deixa a partir da app
      adicionada ao Ecrã principal). O cartão bonito que antecede o pedido está em mova-ask.js.
-   - O identificador da app (APP_ID) é público. A chave de envio do OneSignal nunca está aqui: fica no Supabase.
-   window.MovaPush: status() → 'on' | 'off' | 'blocked' | 'ios-install' | 'no';  enable();  warm();  sync();  logout(). */
+   - Depois regista o telemóvel: pede ao Supabase a chave pública do servidor, instala o «worker» (sw.js), cria a subscrição
+     e grava-a na conta do cliente (função save_push_subscription). O painel envia então os avisos pelo Supabase (notify-push).
+   - A chave pública do servidor não é segredo. A privada fica só no Vault do Supabase.
+   window.MovaPush: status() → 'on' | 'off' | 'blocked' | 'ios-install' | 'no';  enable();  warm();  sync();  relink();  reset();  logout(). */
 (function () {
   'use strict';
-  var APP_ID = '2b7bb45e-f5f6-4f62-a7c0-897cd90d036d';
-  var SAFARI_WEB_ID = 'web.onesignal.auto.4a2f472e-2de1-469e-8f55-0b3384f6ae6c';   // público, vem do painel do OneSignal
-  var SDK_URL ='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
-  var loading = null;
+  var WORKER_URL = '/sw.js';
+  var KEY_CACHE = 'mova.push.key';
   var lastError = '';
-  var trace = [];   // últimos passos feitos (para saber onde parou, se algo falhar)
-  function mark(t) { trace.push(t); if (trace.length > 14) { trace.shift(); } }
-  var sdkLog = [];   // últimas linhas que o próprio OneSignal escreveu
-  var allLog = [];   // histórico maior (painel «Detalhes técnicos») com os pedidos de rede ao OneSignal
-  var pending = {};  // pedidos ao OneSignal que ainda não responderam
-  var seq = 0;
+  var trace = [];    // últimos passos feitos (para saber onde parou, se algo falhar)
+  var allLog = [];   // histórico para o painel «Detalhes técnicos»
+  var t0 = Date.now();
   function put(t) { allLog.push(t); if (allLog.length > 40) { allLog.shift(); } }
-  function hookNet() {
-    var f = window.fetch;
-    if (typeof f !== 'function' || hookNet.done) { return; }
-    hookNet.done = true;
-    window.fetch = function (input, init) {
-      var u = '';
-      try { u = typeof input === 'string' ? input : String((input && input.url) || ''); } catch (e) { u = ''; }
-      if (!/onesignal\.com/i.test(u)) { return f.apply(this, arguments); }
-      var id = ++seq, t0 = Date.now();
-      var m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
-      var label = m + ' ' + u.replace(/^https?:\/\//, '').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '…').slice(0, 70);
-      pending[id] = { label: label, t0: t0 };
-      return f.apply(this, arguments).then(function (r) {
-        delete pending[id]; put('rede: ' + label + ' → ' + r.status + ' (' + (Date.now() - t0) + ' ms)'); return r;
-      }, function (e) {
-        delete pending[id]; put('rede: ' + label + ' → FALHOU: ' + String((e && e.message) || e).slice(0, 50)); throw e;
-      });
-    };
-  }
-  /* Linhas para o painel «Detalhes técnicos». */
-  function details() {
-    var out = allLog.slice(), now = Date.now();
-    Object.keys(pending).forEach(function (k) { out.push('rede: ' + pending[k].label + ' → SEM RESPOSTA há ' + Math.round((now - pending[k].t0) / 1000) + ' s'); });
-    return out.slice(-30);
-  }
-  function hookLogs() {
-    if (hookLogs.done) { return; }
-    hookLogs.done = true;
-    hookNet();
-    ['log', 'info', 'debug', 'warn', 'error'].forEach(function (k) {
-      var orig = window.console && window.console[k];
-      if (typeof orig !== 'function') { return; }
-      window.console[k] = function () {
-        try {
-          var t = Array.prototype.slice.call(arguments).map(function (x) { return typeof x === 'string' ? x : ((x && x.message) || ''); }).join(' ');
-          if (/onesignal/i.test(t)) { var one = t.replace(/\s+/g, ' ').slice(0, 110); sdkLog.push(one.slice(0, 90)); if (sdkLog.length > 8) { sdkLog.shift(); } put('sdk: ' + one); }
-        } catch (e) { /* não atrapalha */ }
-        return orig.apply(this, arguments);
-      };
-    });
-  }
+  function mark(t) { trace.push(t); if (trace.length > 14) { trace.shift(); } put(Math.round((Date.now() - t0) / 100) / 10 + 's ' + t); }
   function limit() { return Number(window.__MOVA_PUSH_TIMEOUT) || 45000; }
-  /* Estado do «worker» (o programa de fundo que recebe os avisos), para diagnóstico. */
-  function workerInfo() {
-    try {
-      return window.navigator.serviceWorker.getRegistrations().then(function (list) {
-        if (!list.length) { return 'worker: nenhum'; }
-        return 'worker: ' + list.map(function (r) { return (r.active ? 'ativo' : (r.installing ? 'a instalar' : (r.waiting ? 'à espera' : '?'))) + ' ' + String(r.scope).replace(/^https?:\/\/[^/]+/, ''); }).join(', ');
-      }, function () { return 'worker: erro'; });
-    } catch (e) { return Promise.resolve('worker: n/d'); }
-  }
-  /* Texto do erro + onde parou (só quando algo falha). */
-  function failText(e) {
-    return workerInfo().then(function (w) { return explain(e) + ' [parou em: ' + (trace[trace.length - 1] || 'início') + ' | ' + w + (sdkLog.length ? ' | OneSignal disse: ' + sdkLog.slice(-3).join(' › ') : '') + ']'; });
-  }
 
   function standalone() {
     try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) { return false; }
@@ -94,64 +36,152 @@
     return p === 'granted' ? 'on' : (p === 'denied' ? 'blocked' : 'off');
   }
 
-  /* Explica em português porque é que o OneSignal não arrancou (para o dono perceber o que corrigir). */
+  /* Estado do «worker» (o programa de fundo que recebe os avisos), para diagnóstico. */
+  function workerInfo() {
+    try {
+      return window.navigator.serviceWorker.getRegistrations().then(function (list) {
+        if (!list.length) { return 'worker: nenhum'; }
+        return 'worker: ' + list.map(function (r) {
+          var w = r.active || r.waiting || r.installing;
+          return (r.active ? 'ativo' : (r.installing ? 'a instalar' : (r.waiting ? 'à espera' : '?'))) + ' ' + String((w && w.scriptURL) || r.scope).replace(/^https?:\/\/[^/]+/, '');
+        }).join(', ');
+      }, function () { return 'worker: erro'; });
+    } catch (e) { return Promise.resolve('worker: n/d'); }
+  }
+  /* Linhas para o painel «Detalhes técnicos». */
+  function details() {
+    var env = 'permissão: ' + permission() + ' | instalada no ecrã principal: ' + (standalone() ? 'sim' : 'não') + ' | sessão: ' + (uid() ? 'sim' : 'não');
+    return [env].concat(allLog.slice(-30));
+  }
+
+  /* Explica em português o que falhou (para o dono perceber o que corrigir). */
   function explain(e) {
     var m = String((e && e.message) || e || '');
-    if (/can only be used on|origin|domain/i.test(m)) { return 'o endereço deste site não está autorizado no OneSignal (Site URL); depois de corrigir, fecha a app e abre-a de novo'; }
-    if (m === 'sdk') { return 'sem ligação ao serviço de notificações, tenta outra vez'; }
+    var name = String((e && e.name) || '');
+    if (/^timeout:/.test(m)) { return 'o telemóvel demorou a responder (' + m.slice(8) + '), tenta outra vez'; }
     if (m === 'timeout') { return 'o telemóvel demorou a responder, tenta outra vez'; }
-    return 'erro técnico: ' + m.slice(0, 80);
+    if (m === 'key') { return 'não consegui obter a chave de segurança do servidor, verifica a ligação e tenta outra vez'; }
+    if (m === 'network') { return 'sem ligação à internet, tenta outra vez'; }
+    if (/not_authenticated|jwt|401/i.test(m)) { return 'a sessão expirou, sai da conta e entra de novo'; }
+    if (name === 'NotAllowedError') { return 'o telemóvel não deixou ativar as notificações (verifica as permissões da MOVA nas definições)'; }
+    if (name === 'AbortError' || /push service/i.test(m)) { return 'o serviço de notificações do telemóvel não respondeu (no Android precisa dos Serviços Google ativos), tenta outra vez'; }
+    return 'erro técnico: ' + (name && name !== 'Error' ? name + ': ' : '') + m.slice(0, 80);
+  }
+  /* Texto do erro + onde parou (só quando algo falha). */
+  function failText(e) {
+    return workerInfo().then(function (w) { put(w); put('erro: ' + String((e && e.name) || '') + ' ' + String((e && e.message) || e).slice(0, 90)); return explain(e) + ' [parou em: ' + (trace[trace.length - 1] || 'início') + ' | ' + w + ']'; });
   }
 
-  /* Carrega e inicia o OneSignal uma só vez por página. Quem pedir depois recebe a mesma promessa (ou o mesmo erro, até recarregar).
-     Só uma falha de rede ao descarregar o SDK deixa tentar de novo. O tempo limite está em quem chama (enable/relink). */
-  function load() {
-    if (loading) { return loading; }
-    loading = new Promise(function (resolve, reject) {
-      mark('a descarregar o OneSignal');
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      hookLogs();
-      window.OneSignalDeferred.push(function (OneSignal) {
-        mark('a iniciar o OneSignal');
-        try { OneSignal.Debug.setLogLevel('trace'); } catch (e) { /* versão sem registo */ }
-        Promise.resolve(OneSignal.init({
-          // Igual ao código oficial que o OneSignal gera para esta app (worker e âmbito por defeito: OneSignalSDKWorker.js na raiz).
-          appId: APP_ID,
-          safari_web_id: SAFARI_WEB_ID,
-          notifyButton: { enable: false },
-          allowLocalhostAsSecureOrigin: true
-        })).then(function () { mark('OneSignal iniciado'); resolve(OneSignal); }, function (e) {
-          if (/already initialized/i.test(String((e && e.message) || e))) { mark('OneSignal iniciado'); resolve(OneSignal); } else { mark('erro ao iniciar o OneSignal'); reject(e); }
-        });
-      });
-      var s = document.createElement('script');
-      s.src = SDK_URL; s.defer = true;
-      s.onerror = function () {
-        if (s.parentNode) { s.parentNode.removeChild(s); }
-        window.OneSignalDeferred = [];   // a tentativa seguinte volta a pôr o seu pedido
-        loading = null;
-        reject(new Error('sdk'));
-      };
-      document.head.appendChild(s);
-    });
-    return loading;
-  }
-  /* Prepara o OneSignal em segundo plano, para o toque em «Ativar» ser imediato. */
-  function warm() { if (supported() && status() !== 'blocked') { load().catch(function () { /* sem rede: tenta no toque */ }); } }
-
-  /* Liga o telemóvel à conta (quando as notificações já estão permitidas). */
-  function sync() {
-    var u = uid();
-    if (status() !== 'on' || !u) { return Promise.resolve(); }
-    return load().then(connect).catch(function () { /* sem rede: volta a tentar na próxima página */ });
-  }
-
-  /* Nunca deixa o botão preso: se o telemóvel não responder a tempo, desiste com um aviso. */
-  function withTimeout(p, ms) {
+  /* Nunca deixa um passo preso: desiste com o nome do passo. */
+  function step(p, ms, name) {
     return new Promise(function (resolve, reject) {
-      var t = window.setTimeout(function () { reject(new Error('timeout')); }, ms);
-      p.then(function (v) { window.clearTimeout(t); resolve(v); }, function (e) { window.clearTimeout(t); reject(e); });
+      var t = window.setTimeout(function () { reject(new Error('timeout:' + name)); }, ms);
+      Promise.resolve(p).then(function (v) { window.clearTimeout(t); resolve(v); }, function (e) { window.clearTimeout(t); reject(e); });
     });
+  }
+  function u8(b64u) {
+    var t = String(b64u).replace(/-/g, '+').replace(/_/g, '/');
+    var bin = window.atob(t + '='.repeat((4 - (t.length % 4)) % 4));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { out[i] = bin.charCodeAt(i); }
+    return out;
+  }
+  function b64u(buf) {
+    var b = new Uint8Array(buf), s = '';
+    for (var i = 0; i < b.length; i++) { s += String.fromCharCode(b[i]); }
+    return window.btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  /* 1) Chave pública do servidor (a função notify-push cria o par de chaves na primeira vez). */
+  var keyPromise = null;
+  function serverKey() {
+    if (keyPromise) { return keyPromise; }
+    var c = window.MOVA_CONFIG || {};
+    keyPromise = window.fetch(c.supabaseUrl + '/functions/v1/notify-push', {
+      method: 'POST',
+      headers: { apikey: c.supabaseKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'key' })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || typeof d.publicKey !== 'string' || d.publicKey.length < 80) { throw new Error('key'); }
+      try { window.localStorage.setItem(KEY_CACHE, d.publicKey); } catch (e) { /* sem armazenamento */ }
+      return d.publicKey;
+    }).catch(function (e) {
+      keyPromise = null;
+      var old = ''; try { old = window.localStorage.getItem(KEY_CACHE) || ''; } catch (x) { old = ''; }
+      if (old) { return old; }   // sem rede agora: usa a última chave conhecida
+      throw (e && e.message === 'key' ? e : new Error('network'));
+    });
+    return keyPromise;
+  }
+
+  /* 2) O «worker»: apaga o antigo do OneSignal (se ainda estiver) e instala o nosso. */
+  function ours(w) { return !!(w && /\/sw\.js(\?|$)/.test(w.scriptURL)); }
+  function worker() {
+    return window.navigator.serviceWorker.getRegistrations().then(function (list) {
+      return Promise.all(list.map(function (r) {
+        var w = r.active || r.waiting || r.installing;
+        return w && /OneSignal/i.test(w.scriptURL) ? r.unregister() : null;
+      }));
+    }).then(function () {
+      return window.navigator.serviceWorker.register(WORKER_URL, { scope: '/' });
+    }).then(function (reg) {
+      return new Promise(function (resolve, reject) {
+        var n = 0;
+        (function poll() {
+          if (reg.active && ours(reg.active)) { resolve(reg); return; }
+          if (++n > 60) { reject(new Error('timeout:worker')); return; }
+          window.setTimeout(poll, 200);
+        })();
+      });
+    });
+  }
+
+  /* 3) A subscrição deste telemóvel (se já houver uma com outra chave, recria-a). */
+  function subscribe(reg, pub) {
+    var pm = reg.pushManager;
+    var make = function () { return pm.subscribe({ userVisibleOnly: true, applicationServerKey: u8(pub) }); };
+    return pm.getSubscription().then(function (sub) {
+      if (!sub) { return make(); }
+      var same = true;
+      try { var k = sub.options && sub.options.applicationServerKey; same = !k || b64u(k) === pub; } catch (e) { same = true; }
+      return same ? sub : sub.unsubscribe().then(make);
+    });
+  }
+
+  /* 4) Grava a subscrição na conta do cliente. */
+  function save(sub) {
+    var j = sub.toJSON ? sub.toJSON() : {};
+    var k = j.keys || {};
+    return window.MovaCustomer.rpc('save_push_subscription', {
+      p_endpoint: sub.endpoint, p_p256dh: k.p256dh, p_auth: k.auth, p_user_agent: String(window.navigator.userAgent || '').slice(0, 250)
+    }).then(function (r) {
+      if (!r.ok) { throw new Error(r.error === 'network' ? 'network' : String(r.error || 'erro ' + r.status)); }
+    });
+  }
+
+  /* Liga este telemóvel à conta (a permissão já tem de estar dada). */
+  function connect() {
+    if (!uid()) { return Promise.resolve(false); }
+    mark('a pedir a chave ao servidor');
+    return step(serverKey(), 15000, 'chave').then(function (pub) {
+      mark('a instalar o worker');
+      return step(worker(), 20000, 'worker').then(function (reg) {
+        mark('a criar a subscrição');
+        return step(subscribe(reg, pub), 25000, 'subscrição');
+      });
+    }).then(function (sub) {
+      mark('a guardar na tua conta');
+      return step(save(sub), 15000, 'guardar');
+    }).then(function () { mark('ligado'); return true; });
+  }
+
+  /* Prepara a chave em segundo plano, para o toque em «Ativar» ser rápido. */
+  function warm() { if (supported() && status() !== 'blocked') { serverKey().catch(function () { /* sem rede: tenta no toque */ }); } }
+
+  /* Liga o telemóvel à conta quando as notificações já estão permitidas (em segundo plano, sem avisos). */
+  function sync() {
+    if (status() !== 'on' || !uid()) { return Promise.resolve(); }
+    return connect().catch(function () { /* volta a tentar na próxima página */ });
   }
 
   /* Pedido nativo de permissão (aceita as duas formas do navegador: promessa ou função de retorno). */
@@ -169,65 +199,54 @@
     var st = status();
     lastError = '';
     if (st === 'no' || st === 'ios-install' || st === 'blocked') { return Promise.resolve(st); }
-    // O pedido do navegador sai logo no toque, sempre (o iPhone ignora pedidos feitos depois de esperar por outra coisa,
-    // e o pedido do próprio OneSignal pode ficar pendurado). O OneSignal só entra depois, para ligar o telemóvel à conta.
+    // O pedido do navegador sai logo no toque, sempre (o iPhone ignora pedidos feitos depois de esperar por outra coisa).
     mark('a pedir a permissão ao telemóvel');
     var chain = nativeAsk().then(function () {
       mark('permissão: ' + permission());
-      if (permission() === 'denied') { return; }
-      return load().then(function (OS) {
-        var ask = permission() === 'granted' ? null : OS.Notifications.requestPermission();
-        return Promise.resolve(ask).then(function () {
-          if (permission() !== 'granted') { return; }
-          return connect(OS);
-        });
-      });
+      if (permission() !== 'granted') { return false; }
+      return connect();
     });
-    return withTimeout(chain, limit()).then(status, function (e) {
+    return step(chain, limit(), 'ativar').then(status, function (e) {
       try { window.console.warn('MovaPush: não foi possível ativar', e); } catch (x) { /* sem consola */ }
       return failText(e).then(function (t) { lastError = t; return status(); });
     });
   }
 
-  /* Cria a subscrição deste telemóvel e liga-a à conta (external_id). A subscrição vem primeiro: não depende da rede da conta. */
-  function connect(OS) {
-    var u = uid(), sub = OS.User && OS.User.PushSubscription;
-    mark('a criar a subscrição');
-    return Promise.resolve(sub && sub.optedIn === false ? sub.optIn() : null).then(function () {
-      mark('subscrição criada');
-      if (!u) { return; }
-      mark('a ligar à conta');
-      return Promise.resolve(OS.login(u)).then(function () { mark('ligado à conta'); });
-    });
-  }
-
-  /* Volta a ligar este telemóvel à conta: serve quando a permissão já estava dada mas a ligação ao OneSignal tinha falhado.
+  /* Volta a ligar este telemóvel à conta: serve quando a permissão já estava dada mas o registo tinha falhado.
      Responde true se ficou ligado; se falhar, error() diz porquê. */
   function relink() {
     lastError = '';
-    var u = uid();
-    if (status() !== 'on' || !u) { return Promise.resolve(false); }
-    return withTimeout(load().then(connect), limit() - 15000 > 5000 ? limit() - 15000 : limit()).then(function () { return true; }, function (e) {
+    if (status() !== 'on' || !uid()) { return Promise.resolve(false); }
+    return step(connect(), limit(), 'ligar').then(function () { return true; }, function (e) {
       return failText(e).then(function (t) { lastError = t; return false; });
     });
   }
 
-  /* Repõe a ligação: apaga o «worker» e os dados guardados do OneSignal neste telemóvel e recarrega a página.
-     Resolve o caso de um worker antigo preso que deixa o OneSignal sem resposta. */
+  /* Repõe a ligação: apaga os «workers» e dados antigos (incluindo os do OneSignal) neste telemóvel e recarrega a página. */
   function reset() {
     var jobs = [];
-    try { jobs.push(window.navigator.serviceWorker.getRegistrations().then(function (l) { return Promise.all(l.map(function (r) { return r.unregister(); })); })); } catch (e) { /* sem worker */ }
+    try {
+      jobs.push(window.navigator.serviceWorker.getRegistrations().then(function (l) {
+        return Promise.all(l.map(function (r) { return r.pushManager.getSubscription().then(function (s) { return s ? s.unsubscribe() : null; }).catch(function () { return null; }).then(function () { return r.unregister(); }); }));
+      }));
+    } catch (e) { /* sem worker */ }
     try {
       jobs.push(new Promise(function (res) { var q = window.indexedDB.deleteDatabase('ONE_SIGNAL_SDK_DB'); q.onsuccess = q.onerror = q.onblocked = function () { res(); }; }));
     } catch (e) { /* sem base de dados */ }
-    try { Object.keys(window.localStorage).forEach(function (k) { if (/^onesignal|^os[-_]/i.test(k)) { window.localStorage.removeItem(k); } }); } catch (e) { /* sem armazenamento */ }
+    try { Object.keys(window.localStorage).forEach(function (k) { if (/^onesignal|^os[-_]|^mova\.push\.key$/i.test(k)) { window.localStorage.removeItem(k); } }); } catch (e) { /* sem armazenamento */ }
     return Promise.race([Promise.all(jobs), new Promise(function (r) { window.setTimeout(r, 4000); })]).then(function () { window.location.reload(); });
   }
 
-  /* Ao terminar sessão: este telemóvel deixa de receber os avisos desta conta. */
+  /* Ao terminar sessão: este telemóvel deixa de receber os avisos desta conta (tem de correr ANTES de a sessão ser apagada). */
   function logout() {
-    if (!loading || status() !== 'on') { return Promise.resolve(); }
-    return loading.then(function (OS) { return OS.logout(); }).catch(function () { /* o importante é sair */ });
+    if (!supported() || status() !== 'on') { return Promise.resolve(); }
+    var job = window.navigator.serviceWorker.getRegistration('/').then(function (reg) {
+      return reg && reg.pushManager.getSubscription();
+    }).then(function (sub) {
+      if (!sub) { return null; }
+      return Promise.resolve(window.MovaCustomer.rpc('delete_push_subscription', { p_endpoint: sub.endpoint })).then(function () { return sub.unsubscribe(); });
+    });
+    return step(job, 2500, 'sair').catch(function () { /* o importante é sair */ });
   }
 
   window.MovaPush = { status: status, error: function () { return lastError; }, trace: function () { return trace.slice(); }, details: details, relink: relink, reset: reset, enable: enable, warm: warm, sync: sync, logout: logout };

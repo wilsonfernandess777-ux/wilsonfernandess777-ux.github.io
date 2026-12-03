@@ -61,7 +61,7 @@
       };
     }
   }
-  /* Painel com o que o telemóvel e o OneSignal fizeram (para o dono mostrar a quem ajuda a resolver). */
+  /* Painel com o que o telemóvel fez ao ligar (para o dono mostrar a quem ajuda a resolver). */
   function detailsHtml() {
     var l = P.details ? P.details() : [];
     if (!l.length) { return ''; }

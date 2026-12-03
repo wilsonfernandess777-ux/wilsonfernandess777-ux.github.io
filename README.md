@@ -60,7 +60,7 @@ ou ligações entre ecrãs. Se falhar, nada é publicado e fica no ar a última 
 - **Endereço atual**: `https://wilsonfernandess777-ux.github.io/`. O repositório chama-se `wilsonfernandess777-ux.github.io` (antes MOVA-STARTUP; o GitHub redireciona o nome antigo) e é público: nunca pôr segredos no código.
 - **Porquê a raiz**: a app usa endereços a partir da raiz (`/entrar`, `/media/…`), por isso tem de ficar na raiz de um domínio: `https://www.lojasmova.com` (Settings → Pages → Custom domain, mais um registo `CNAME` de `www` para `wilsonfernandess777-ux.github.io` no DNS do domínio, e ativar «Enforce HTTPS») ou um repositório chamado `<utilizador>.github.io`. Num endereço de projeto (`<utilizador>.github.io/MOVA-STARTUP/`) **não funciona**.
 - O GitHub Pages não lê o `netlify.toml`, por isso o build trata disto: gera `index.html` (cópia do ecrã Início), há uma `404.html` da MOVA e o `/admin` leva a política de conteúdo dentro da página (e esconde-se se for aberto dentro de outro site, porque não há cabeçalho `X-Frame-Options`). Também deixa de haver cabeçalhos de cache longa: o GitHub Pages guarda cada ficheiro 10 minutos no navegador e depois só pergunta se mudou.
-- Depois de mudar o endereço do site (por exemplo, para www.lojasmova.com): definir o segredo `SITE_URL` da função `notify-push` (por defeito usa o endereço do GitHub Pages) e o **Site URL** na app do OneSignal (Settings → Push & In-App → Web), para as ligações dos avisos e o push.
+- Depois de mudar o endereço do site (por exemplo, para www.lojasmova.com): definir o segredo `SITE_URL` da função `notify-push` (por defeito usa o endereço do GitHub Pages) (usado nas ligações dos avisos). Os telemóveis têm de voltar a ativar as notificações no novo endereço, porque o push é por site.
 
 ## Base de dados (Supabase)
 
@@ -206,13 +206,11 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 
 - **Painel → Notificações**: o administrador escreve título e mensagem, escolhe o destino (início, uma loja ou um produto) e quem recebe: todos os clientes, quem ainda não comprou, quem não compra há 30 dias, os 20 melhores clientes ou um cliente (também há «Notificar» na lista de Clientes). Vê a pré-visualização e o número de clientes, confirma, e o envio fica no histórico com o estado do push.
 - **Dentro da app** (sempre funciona): `admin_send_notification` cria o aviso para cada cliente do público (tabela `notifications`, com `link` e `campaign_id`) e regista o envio em `notification_campaigns` (só o administrador lê; só as funções escrevem). Aparece no sino e em «Novidades» (Pedidos) e abre a loja ou o produto ao tocar. O destino só pode ser uma página da própria app. Contas bloqueadas não recebem.
-- **No ecrã do telemóvel (push)**: Edge Function `notify-push` (só administradores) envia o mesmo aviso pelo OneSignal a quem ativou as notificações. O telemóvel liga-se à conta do cliente por `external_id` = id da conta. A app do cliente só carrega o OneSignal quando o cliente quer ativar (botão «Ativar» no Início, ou a linha «Notificações» no Perfil) e pede a permissão nesse toque.
-- **Ligar o push (uma vez, só tu podes fazer, a chave é secreta)**:
-  1. OneSignal → a app → **Settings → Keys & IDs** → copia a **REST API Key**.
-  2. Supabase → projeto «Mova Startup» → **Edge Functions → Secrets** → cria `ONESIGNAL_API_KEY` com essa chave. (Alternativa já em uso: guardá-la no **Vault** com o nome `ONESIGNAL_REST_API_KEY`; a função lê de lá se não houver segredo da função.) Nunca a coloques no código, no GitHub nem numa conversa.
-  3. No painel → Notificações, o aviso passa a «Push no telemóvel ligado». Faz um teste: envia a ti próprio («Um cliente») depois de ativares as notificações no teu telemóvel.
+- **No ecrã do telemóvel (push)**: push padrão (Web Push), sem serviços de terceiros. Quando o cliente toca em «Ativar», a app pede a permissão, instala o `sw.js` (o programa de fundo que mostra os avisos), cria a subscrição do telemóvel e grava-a na conta do cliente (`save_push_subscription` → tabela `push_subscriptions`). A Edge Function `notify-push` (só administradores) cifra e envia o aviso a cada telemóvel das contas do público, e apaga os telemóveis que já não existem.
+- **Chaves (não há nada para configurar)**: o par de chaves do servidor (VAPID) é criado sozinho na primeira vez. A chave **pública** fica em `push_config`; a **privada** fica só no **Vault** do Supabase (`VAPID_PRIVATE_KEY`), nunca no código nem no GitHub. Se mudares o endereço do site, define o segredo `SITE_URL` da função `notify-push`.
+- **Teste**: ativa as notificações no teu telemóvel, vai ao painel → Notificações (o painel mostra quantos telemóveis estão registados) e envia a ti próprio («Um cliente»).
 - **Android**: abre o site no Chrome e toca em «Ativar». **iPhone**: o iOS só deixa receber push se a MOVA estiver no Ecrã principal (Safari → Partilhar → **Adicionar ao Ecrã principal**), abrir a partir do ícone e tocar em «Ativar» (por isso o site tem `manifest.webmanifest` e ícones).
-- Ficheiros: `site/mova-push.js`, `site/OneSignalSDKWorker.js` (tem de ficar na raiz), `site/manifest.webmanifest`, `site/icons/`, `site/admin/notificacoes.js`, `supabase/functions/notify-push/`, migração `20261127063437_notificacoes_do_admin.sql`. O identificador da app OneSignal é público; a chave de envio nunca está no site.
+- Ficheiros: `site/mova-push.js`, `site/sw.js` (tem de ficar na raiz), `site/OneSignalSDKWorker.js` (só apaga o worker antigo dos telemóveis), `site/manifest.webmanifest`, `site/icons/`, `site/admin/notificacoes.js`, `supabase/functions/notify-push/` (`index.ts` e `webpush.ts`), migrações `20261127063437_notificacoes_do_admin.sql` e `20261203073927_push_proprio.sql`.
 - **Não faz** (por não ter sido pedido): enviar push automático a cada mudança de estado da encomenda, agendar avisos, nem e-mails.
 
 ### Etapa 7: acabamentos (tema, visitantes, categorias em fotos, ajuda)
@@ -282,7 +280,7 @@ dashboard com dados reais, Página inicial, Categorias, Lojas, Produtos e menus,
 pagamentos, Pagamentos, Entregadores, Configurações com webhook, sino); esquema, segurança e armazenamento no Supabase;
 build e publicação automática.
 
-Limites conhecidos: o administrador entra ainda com Gmail + palavra-passe; os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); os avisos push só chegam ao ecrã do telemóvel depois de ligada a chave do OneSignal e de o cliente ativar; não há
+Limites conhecidos: o administrador entra ainda com Gmail + palavra-passe; os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); os avisos push só chegam ao ecrã do telemóvel depois de o cliente ativar (no iPhone, só a partir do ícone no Ecrã principal); não há
 WhatsApp para clientes; a app ainda não mostra distância até à loja. Por desenvolver (próximas etapas, uma de cada vez): módulos Clientes, Promoções (descontos) e Relatórios.
 Se a leitura do dashboard falhar, os números aparecem a zero com um aviso; os dados de demonstração só aparecem com o
 interruptor ligado e vêm sempre identificados.

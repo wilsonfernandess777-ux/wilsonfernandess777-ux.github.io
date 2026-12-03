@@ -2,8 +2,8 @@
    O administrador escreve um aviso (título, mensagem e, se quiser, uma loja ou um produto para abrir) e escolhe quem o recebe:
    todos os clientes, quem ainda não comprou, quem não compra há 30 dias, os melhores clientes ou um cliente.
    1) A função admin_send_notification (Supabase) cria o aviso dentro da app de cada cliente e regista o envio.
-   2) A Edge Function notify-push envia o mesmo aviso para o ecrã do telemóvel de quem ativou as notificações (OneSignal).
-      Se a chave do OneSignal ainda não estiver ligada no Supabase, o aviso chega só dentro da app e o painel diz isso mesmo. */
+   2) A Edge Function notify-push envia o mesmo aviso para o ecrã do telemóvel de quem ativou as notificações (push padrão, enviado pelo Supabase).
+      O painel mostra quantos telemóveis estão registados; quem não ativou vê o aviso só dentro da app. */
 (function () {
   'use strict';
   var A = window.MovaAdmin;
@@ -38,10 +38,12 @@
   function custTitle(c) { return (c.full_name || c.phone || 'Cliente') + (c.full_name && c.phone ? ' · ' + c.phone : ''); }
 
   var pushConfigured = null; // null = ainda não sabemos
+  var pushDevices = null;    // quantos telemóveis estão registados
   function loadPushStatus() {
     if (pushConfigured !== null) { return Promise.resolve(pushConfigured); }
     return api('POST', '/functions/v1/notify-push', { body: { action: 'status' } }).then(function (r) {
       pushConfigured = r.ok && r.data && r.data.ok ? !!r.data.configured : null;
+      pushDevices = r.ok && r.data && typeof r.data.devices === 'number' ? r.data.devices : null;
       return pushConfigured;
     });
   }
@@ -91,8 +93,9 @@
     function paintPush() {
       var box = $('nt-push');
       if (!box) { return; }
-      if (pushConfigured === true) { box.innerHTML = '<div class="banner-ok" role="status">' + ic('check', 20) + '<span><strong>Push no telemóvel ligado.</strong> Quem ativou as notificações recebe o aviso no ecrã do telemóvel. Os restantes veem-no dentro da app.</span></div>'; }
-      else if (pushConfigured === false) { box.innerHTML = '<div class="banner-info" role="status">' + ic('info', 20) + '<span><strong>Push no telemóvel por ligar.</strong> Por agora o aviso chega só dentro da app (no sino e em «Novidades»). Para chegar também ao ecrã do telemóvel falta guardar a chave do OneSignal no Supabase. O passo a passo está no README.</span></div>'; }
+      if (pushConfigured === true && pushDevices === 0) { box.innerHTML = '<div class="banner-info" role="status">' + ic('info', 20) + '<span><strong>Push pronto, mas ainda nenhum telemóvel o ativou.</strong> Os avisos chegam já dentro da app (no sino e em «Novidades»). Para receberem também no ecrã do telemóvel, cada cliente toca em «Ativar» nas notificações da app.</span></div>'; }
+      else if (pushConfigured === true) { box.innerHTML = '<div class="banner-ok" role="status">' + ic('check', 20) + '<span><strong>Push no telemóvel ligado' + (pushDevices ? ' (' + pushDevices + (pushDevices === 1 ? ' telemóvel registado' : ' telemóveis registados') + ')' : '') + '.</strong> Quem ativou as notificações recebe o aviso no ecrã do telemóvel. Os restantes veem-no dentro da app.</span></div>'; }
+      else if (pushConfigured === false) { box.innerHTML = '<div class="banner-info" role="status">' + ic('info', 20) + '<span><strong>Push no telemóvel indisponível.</strong> Por agora o aviso chega só dentro da app (no sino e em «Novidades»).</span></div>'; }
       else { box.innerHTML = ''; }
     }
     loadPushStatus().then(function () { if (alive(el)) { paintPush(); } });
@@ -244,9 +247,9 @@
         api('POST', '/functions/v1/notify-push', { body: { action: 'send', campaign_id: r.data.campaign_id } }).then(function (p) {
           if (!alive(el)) { return; }
           var st = p.ok && p.data ? p.data.push : 'failed';
-          if (st === 'sent') { pushConfigured = true; result = { kind: 'ok', html: dentro + ' Também enviado para o telemóvel de quem ativou as notificações.' }; }
-          else if (st === 'nobody') { pushConfigured = true; result = { kind: 'ok', html: dentro + ' Ainda ninguém tem as notificações do telemóvel ativas, por isso só viram dentro da app.' }; }
-          else if (st === 'not_configured') { pushConfigured = false; result = { kind: 'warn', html: dentro + ' O push no telemóvel ainda não está ligado: falta a chave do OneSignal no Supabase.' }; }
+          if (st === 'sent') { pushConfigured = true; var dv = p.data && p.data.delivered; result = { kind: 'ok', html: dentro + ' Também enviado para ' + (dv ? dv + (dv === 1 ? ' telemóvel' : ' telemóveis') : 'o telemóvel de quem ativou as notificações') + '.' }; }
+          else if (st === 'nobody') { pushConfigured = true; pushDevices = 0; result = { kind: 'ok', html: dentro + ' Ainda ninguém tem as notificações do telemóvel ativas, por isso só viram dentro da app.' }; }
+          else if (st === 'not_configured') { pushConfigured = false; result = { kind: 'warn', html: dentro + ' O push no telemóvel está indisponível neste momento.' }; }
           else { result = { kind: 'warn', html: dentro + ' O envio para o telemóvel falhou' + (p.data && p.data.detail ? ' (' + esc(p.data.detail) + ')' : '') + '. Os clientes veem o aviso dentro da app.' }; }
           paintPush(); paintResult(); loadHistory();
         });

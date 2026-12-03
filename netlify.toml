@@ -70,7 +70,14 @@
   [headers.values]
     Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"
 
-# Notificações push (OneSignal): o ficheiro do service worker tem de estar na raiz, sem cache, e o manifesto da app instalável.
+# Notificações push: o ficheiro do service worker tem de estar na raiz, sem cache, e o manifesto da app instalável.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Content-Type = "application/javascript; charset=UTF-8"
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
+
 [[headers]]
   for = "/OneSignalSDKWorker.js"
   [headers.values]
