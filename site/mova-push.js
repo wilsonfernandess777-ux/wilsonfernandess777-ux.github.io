@@ -15,7 +15,8 @@
   var t0 = Date.now();
   function put(t) { allLog.push(t); if (allLog.length > 40) { allLog.shift(); } }
   function mark(t) { trace.push(t); if (trace.length > 14) { trace.shift(); } put(Math.round((Date.now() - t0) / 100) / 10 + 's ' + t); }
-  function limit() { return Number(window.__MOVA_PUSH_TIMEOUT) || 45000; }
+  function limit() { return Number(window.__MOVA_PUSH_TIMEOUT) || 90000; }
+  function subLimit() { return Number(window.__MOVA_PUSH_SUB_TIMEOUT) || 60000; }   // na primeira vez o iPhone pode demorar mais de 30 s
 
   function standalone() {
     try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) { return false; }
@@ -58,6 +59,7 @@
   function explain(e) {
     var m = String((e && e.message) || e || '');
     var name = String((e && e.name) || '');
+    if (m === 'timeout:subscrição') { return 'o telemóvel ainda está a preparar as notificações (da primeira vez pode demorar), espera um minuto e toca em «Ligar»'; }
     if (/^timeout:/.test(m)) { return 'o telemóvel demorou a responder (' + m.slice(8) + '), tenta outra vez'; }
     if (m === 'timeout') { return 'o telemóvel demorou a responder, tenta outra vez'; }
     if (m === 'key') { return 'não consegui obter a chave de segurança do servidor, verifica a ligação e tenta outra vez'; }
@@ -68,8 +70,12 @@
     return 'erro técnico: ' + (name && name !== 'Error' ? name + ': ' : '') + m.slice(0, 80);
   }
   /* Texto do erro + onde parou (só quando algo falha). */
+  function probe(url, name) {
+    var t = Date.now();
+    return step(window.fetch(url, { mode: 'no-cors', cache: 'no-store' }), 4000, name).then(function () { put('rede ' + name + ': ok (' + (Date.now() - t) + ' ms)'); }, function (e) { put('rede ' + name + ': FALHOU (' + String((e && e.message) || e).slice(0, 30) + ')'); });
+  }
   function failText(e) {
-    return workerInfo().then(function (w) { put(w); put('erro: ' + String((e && e.name) || '') + ' ' + String((e && e.message) || e).slice(0, 90)); return explain(e) + ' [parou em: ' + (trace[trace.length - 1] || 'início') + ' | ' + w + ']'; });
+    return Promise.all([workerInfo(), probe('https://web.push.apple.com/', 'apple'), probe('https://fcm.googleapis.com/', 'google')]).then(function (r) { var w = r[0]; put(w); put('erro: ' + String((e && e.name) || '') + ' ' + String((e && e.message) || e).slice(0, 90)); return explain(e) + ' [parou em: ' + (trace[trace.length - 1] || 'início') + ' | ' + w + ']'; });
   }
 
   /* Nunca deixa um passo preso: desiste com o nome do passo. */
@@ -117,12 +123,15 @@
   /* 2) O «worker»: apaga o antigo do OneSignal (se ainda estiver) e instala o nosso. */
   function ours(w) { return !!(w && /\/sw\.js(\?|$)/.test(w.scriptURL)); }
   function worker() {
+    var mine = null;
     return window.navigator.serviceWorker.getRegistrations().then(function (list) {
       return Promise.all(list.map(function (r) {
         var w = r.active || r.waiting || r.installing;
+        if (ours(r.active)) { mine = r; return null; }
         return w && /OneSignal/i.test(w.scriptURL) ? r.unregister() : null;
       }));
     }).then(function () {
+      if (mine) { put('worker nosso já ativo, a reutilizar'); return mine; }
       return window.navigator.serviceWorker.register(WORKER_URL, { scope: '/' });
     }).then(function (reg) {
       return new Promise(function (resolve, reject) {
@@ -140,7 +149,10 @@
   function subscribe(reg, pub) {
     var pm = reg.pushManager;
     var make = function () { return pm.subscribe({ userVisibleOnly: true, applicationServerKey: u8(pub) }); };
-    return pm.getSubscription().then(function (sub) {
+    var state = pm.permissionState ? pm.permissionState({ userVisibleOnly: true }).then(function (x) { put('permissão do serviço de push: ' + x); }, function (e) { put('permissão do serviço de push: erro ' + String((e && e.name) || e)); }) : Promise.resolve();
+    mark('a ler a subscrição atual');
+    return state.then(function () { return pm.getSubscription(); }).then(function (sub) {
+      mark(sub ? 'já existe uma subscrição' : 'sem subscrição, a pedir ao serviço de push');
       if (!sub) { return make(); }
       var same = true;
       try { var k = sub.options && sub.options.applicationServerKey; same = !k || b64u(k) === pub; } catch (e) { same = true; }
@@ -160,14 +172,28 @@
   }
 
   /* Liga este telemóvel à conta (a permissão já tem de estar dada). */
+  var connecting = null;
   function connect() {
     if (!uid()) { return Promise.resolve(false); }
+    // Só uma ligação de cada vez: duas subscrições em simultâneo deixam o iPhone pendurado.
+    if (connecting) { put('já há uma ligação em curso, a esperar por ela'); return connecting; }
+    connecting = run().then(function (v) { connecting = null; return v; }, function (e) { connecting = null; throw e; });
+    return connecting;
+  }
+  function run() {
     mark('a pedir a chave ao servidor');
     return step(serverKey(), 15000, 'chave').then(function (pub) {
       mark('a instalar o worker');
       return step(worker(), 20000, 'worker').then(function (reg) {
         mark('a criar a subscrição');
-        return step(subscribe(reg, pub), 25000, 'subscrição');
+        var sp = subscribe(reg, pub);
+        return step(sp, subLimit(), 'subscrição').catch(function (e) {
+          // O telemóvel continua a trabalhar: quando acabar, grava sozinho (e o toque seguinte em «Ligar» já é imediato).
+          if (e && e.message === 'timeout:subscrição') {
+            sp.then(function (late) { put('subscrição concluída com atraso'); return save(late); }).then(function () { put('ligado (com atraso)'); }, function () { /* tenta no próximo toque */ });
+          }
+          throw e;
+        });
       });
     }).then(function (sub) {
       mark('a guardar na tua conta');
@@ -178,10 +204,22 @@
   /* Prepara a chave em segundo plano, para o toque em «Ativar» ser rápido. */
   function warm() { if (supported() && status() !== 'blocked') { serverKey().catch(function () { /* sem rede: tenta no toque */ }); } }
 
-  /* Liga o telemóvel à conta quando as notificações já estão permitidas (em segundo plano, sem avisos). */
+  /* Liga o telemóvel à conta em segundo plano, sem incomodar o cliente: repete sozinho se falhar (a primeira vez no iPhone pode demorar).
+     Se tudo falhar, o motivo fica em error() e a ligação é tentada de novo na próxima página. */
+  var DELAYS = [0, 6000, 20000, 60000];
+  function linkSoon() {
+    (function attempt(i) {
+      if (status() !== 'on' || !uid()) { return; }
+      connect().then(function (ok) { if (ok) { lastError = ''; } }, function (e) {
+        if (i + 1 < DELAYS.length) { window.setTimeout(function () { attempt(i + 1); }, DELAYS[i + 1] - DELAYS[i]); }
+        else { failText(e).then(function (t) { lastError = t; }); }
+      });
+    })(0);
+  }
   function sync() {
     if (status() !== 'on' || !uid()) { return Promise.resolve(); }
-    return connect().catch(function () { /* volta a tentar na próxima página */ });
+    linkSoon();
+    return Promise.resolve();
   }
 
   /* Pedido nativo de permissão (aceita as duas formas do navegador: promessa ou função de retorno). */
@@ -194,19 +232,18 @@
     });
   }
 
-  /* Toque em «Ativar»: pede a permissão e liga o telemóvel à conta. Responde com o estado final. */
+  /* Toque em «Permitir»: pede a permissão e responde logo com o estado. O registo do telemóvel na conta corre em segundo plano. */
   function enable() {
     var st = status();
     lastError = '';
     if (st === 'no' || st === 'ios-install' || st === 'blocked') { return Promise.resolve(st); }
     // O pedido do navegador sai logo no toque, sempre (o iPhone ignora pedidos feitos depois de esperar por outra coisa).
     mark('a pedir a permissão ao telemóvel');
-    var chain = nativeAsk().then(function () {
+    return step(nativeAsk(), 120000, 'permissão').then(function () {
       mark('permissão: ' + permission());
-      if (permission() !== 'granted') { return false; }
-      return connect();
-    });
-    return step(chain, limit(), 'ativar').then(status, function (e) {
+      if (permission() === 'granted') { linkSoon(); }
+      return status();
+    }, function (e) {
       try { window.console.warn('MovaPush: não foi possível ativar', e); } catch (x) { /* sem consola */ }
       return failText(e).then(function (t) { lastError = t; return status(); });
     });
@@ -253,6 +290,10 @@
 
   function boot() {
     if (status() === 'on' && uid()) { window.setTimeout(sync, 2500); }
+    // O mesmo worker também guarda os ficheiros que nunca mudam (páginas mais leves em Android). Instala-se sem pressa, depois de a página estar pronta.
+    else if ('serviceWorker' in window.navigator) {
+      window.setTimeout(function () { try { window.navigator.serviceWorker.register(WORKER_URL, { scope: '/' }).catch(function () { /* sem worker: tudo continua a funcionar */ }); } catch (e) { /* idem */ } }, 4000);
+    }
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); } else { boot(); }
 })();

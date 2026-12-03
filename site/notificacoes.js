@@ -23,6 +23,9 @@
   };
   function icon(kind, unread) {
     var k = KIND[kind] || KIND.info;
+    if (!KIND[kind] || kind === 'info') {   // avisos da MOVA (ofertas e novidades): o logo simplificado da MOVA
+      return '<span class="ic ' + k[0] + '" aria-hidden="true"><img src="/icons/badge-96.png" alt="" width="26" height="26" decoding="async">' + (unread ? '<span class="dot"></span>' : '') + '</span>';
+    }
     return '<span class="ic ' + k[0] + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + SVG[k[1]] + '</svg>' +
       (unread ? '<span class="dot"></span>' : '') + '</span>';
   }
@@ -31,10 +34,10 @@
   function tip() {
     if (!P) { return ''; }
     var st = P.status();
-    if (st === 'off') { return '<div class="tip" id="tip"><span>Ativa os avisos para os receberes direto no ecrã do telemóvel, mesmo com a app fechada.</span><button type="button" id="tip-on">Ativar</button></div>'; }
+    if (st === 'off') { return '<div class="tip" id="tip"><span>Permite as notificações para receberes ofertas e o estado dos pedidos no ecrã do telemóvel, mesmo com a app fechada.</span><button type="button" id="tip-on">Permitir</button></div>'; }
     if (st === 'ios-install') { return '<div class="tip"><span>No iPhone, para receber avisos no ecrã: toca em Partilhar e escolhe «Adicionar ao Ecrã principal». Depois abre a MOVA por lá.</span></div>'; }
     if (st === 'blocked') { return '<div class="tip"><span>Os avisos no ecrã estão bloqueados. Podes voltar a permiti-los nas definições do navegador.</span></div>'; }
-    if (st === 'on') { return '<div class="tip"><span>Os avisos estão permitidos neste telemóvel. Se não estiverem a chegar, toca para voltar a ligar.</span><button type="button" id="tip-relink">Ligar</button></div>'; }
+    if (st === 'on') { return '<div class="tip ok"><span>Notificações ativas neste telemóvel.</span><button type="button" id="tip-relink">Não recebo</button></div>'; }
     return '';
   }
   function draw() {
@@ -51,12 +54,13 @@
     var on = document.getElementById('tip-on');
     if (on) {
       on.onclick = function () {
-        on.disabled = true; on.textContent = 'A ativar…';
+        on.disabled = true; on.textContent = 'A permitir…';
         P.enable().then(function (st) {
-          if (st === 'on' && !(P.error && P.error()) && window.MovaSound) { window.MovaSound.play('success'); }
+          if (st === 'on' && window.MovaSound) { window.MovaSound.play('success'); }
           draw(); relinkHook();
           var er = P.error && P.error();
-          if (er) { note('Não foi possível ligar as notificações: ' + er + '.', false); }
+          if (er) { note('Não foi possível permitir as notificações: ' + er + '.', false); }
+          else if (st === 'on') { note('Notificações ativadas. Já vais receber as ofertas e o estado dos teus pedidos.', true); }
         });
       };
     }
@@ -78,10 +82,12 @@
     var rl = document.getElementById('tip-relink');
     if (!rl) { return; }
     rl.onclick = function () {
-      rl.disabled = true; rl.textContent = 'A ligar…';
+      rl.disabled = true; rl.textContent = 'A verificar…';
+      var slow = window.setTimeout(function () { rl.textContent = 'A verificar… pode demorar um minuto'; }, 6000);
       P.relink().then(function (ok) {
+        window.clearTimeout(slow);
         draw(); relinkHook();
-        var m = ok ? 'Este telemóvel está ligado à tua conta. Já podes receber avisos.' : 'Não foi possível ligar: ' + P.error() + '.';
+        var m = ok ? 'Tudo certo: este telemóvel está ligado à tua conta e já recebe avisos.' : 'Não foi possível ligar: ' + P.error() + '.';
         note(m, ok);
       });
     };

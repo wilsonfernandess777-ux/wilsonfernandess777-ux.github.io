@@ -224,7 +224,8 @@ if (process.env.MOVA_SPEED !== 'off') {
     // O estilo vai para o fim do <head>: os scripts da página correm primeiro e começam já a pedir os dados.
     const cssTag = '<link rel="stylesheet" href="' + fp['/mova.css'] + '">';
     if (t.includes('</head>') && t.includes(cssTag)) t = t.replace(cssTag + '\n', '').replace(cssTag, '').replace('</head>', cssTag + '\n</head>');
-    let tags = '';
+    // Modo leve: Android (ou «poupar dados»/rede lenta) ganha a classe «lite» antes do primeiro desenho (ver «modo leve» em mova.css).
+    let tags = '<script>(function(){try{var d=document.documentElement,n=navigator,c=n.connection||{},o=null;try{o=localStorage.getItem("mova.lite")}catch(e){}var low=/Android/i.test(n.userAgent||"")||c.saveData===true||/(^|-)(2g|3g)$/.test(c.effectiveType||"");if(o==="1"||(o!=="0"&&low)){d.classList.add("lite")}}catch(e){}})()</script>\n';
     if (usesDb) tags += '<link rel="preconnect" href="' + url + '" crossorigin>\n';
     if (isScreen) {
       const need = closure(t);

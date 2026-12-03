@@ -93,7 +93,7 @@
     function paintPush() {
       var box = $('nt-push');
       if (!box) { return; }
-      if (pushConfigured === true && pushDevices === 0) { box.innerHTML = '<div class="banner-info" role="status">' + ic('info', 20) + '<span><strong>Push pronto, mas ainda nenhum telemóvel o ativou.</strong> Os avisos chegam já dentro da app (no sino e em «Novidades»). Para receberem também no ecrã do telemóvel, cada cliente toca em «Ativar» nas notificações da app.</span></div>'; }
+      if (pushConfigured === true && pushDevices === 0) { box.innerHTML = '<div class="banner-info" role="status">' + ic('info', 20) + '<span><strong>Push pronto, mas ainda nenhum telemóvel o ativou.</strong> Os avisos chegam já dentro da app (no sino e em «Novidades»). Para receberem também no ecrã do telemóvel, cada cliente toca em «Permitir» nas notificações da app.</span></div>'; }
       else if (pushConfigured === true) { box.innerHTML = '<div class="banner-ok" role="status">' + ic('check', 20) + '<span><strong>Push no telemóvel ligado' + (pushDevices ? ' (' + pushDevices + (pushDevices === 1 ? ' telemóvel registado' : ' telemóveis registados') + ')' : '') + '.</strong> Quem ativou as notificações recebe o aviso no ecrã do telemóvel. Os restantes veem-no dentro da app.</span></div>'; }
       else if (pushConfigured === false) { box.innerHTML = '<div class="banner-info" role="status">' + ic('info', 20) + '<span><strong>Push no telemóvel indisponível.</strong> Por agora o aviso chega só dentro da app (no sino e em «Novidades»).</span></div>'; }
       else { box.innerHTML = ''; }

@@ -466,3 +466,11 @@ html[data-appearance="dark"] .guestbtn{background:rgba(58,42,120,.7);box-shadow:
 /* com festa ativa, a barra de navegação também ganha as cores da festa (sem festa fica o roxo de sempre) */
 html:not([data-season="none"]) .mv-nav .on-pill{background:linear-gradient(135deg,var(--brand-tint),var(--tint-4));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px -6px rgba(var(--brand-rgb),.4)}
 html:not([data-season="none"]) .mv-nav .bar{background:linear-gradient(90deg,var(--brand-3),var(--brand))}
+
+/* ---------- modo leve (Android, «poupar dados» ou rede lenta) ----------
+   Mesmo aspeto, menos trabalho para o telemóvel: sem desfoque de vidro (o mais pesado ao deslizar), sem animações contínuas
+   e sem os efeitos de festa. O vidro passa a fundo sólido da mesma cor. Para testar: localStorage «mova.lite» = 1 (liga) ou 0 (desliga). */
+html.lite{--bg-glass:var(--bg);--glass-strong:var(--card);--panel-glass:var(--card)}
+html.lite *,html.lite *::before,html.lite *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+html.lite .mv-nav,html.lite .hero-search,html.lite .badge-ver,html.lite .round-btn,html.lite .menu-chip{background:var(--card)!important}
+html.lite #mv-fx{display:none!important}

@@ -134,7 +134,7 @@ class Component extends DCLogic {
     const none = () => {};
     // Notificações: ecrã próprio. A nota mostra se há avisos novos e se o telemóvel os recebe no ecrã.
     const P = window.MovaPush, ps = P ? P.status() : 'no';
-    const PUSH_NOTE = { on: 'Ativas neste telemóvel', off: 'Ativa os avisos no ecrã do telemóvel', blocked: 'Bloqueadas nas definições do navegador',
+    const PUSH_NOTE = { on: 'Ativas neste telemóvel', off: 'Permite as notificações no ecrã do telemóvel', blocked: 'Bloqueadas nas definições do navegador',
       'ios-install': 'No iPhone: Partilhar > Adicionar ao Ecrã principal', no: 'Ofertas e novidades da MOVA' };
     const notifNote = M.unread > 0 ? (M.unread === 1 ? '1 aviso novo' : M.unread + ' avisos novos') : (PUSH_NOTE[ps] || '');
     // Aparência: toca para passar por Automático → Claro → Escuro

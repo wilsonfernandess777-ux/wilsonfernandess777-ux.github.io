@@ -109,8 +109,8 @@
     if (!P || P.status() !== 'off' || recentlyDismissed(PUSH_DISMISS)) { return Promise.resolve(); }
     P.warm();
     return card({
-      id: 'mv-push', icon: 'bell', label: 'Ativar notificações', dismissKey: PUSH_DISMISS, yes: 'Ativar',
-      title: 'Não percas as ofertas', text: 'Ativa as notificações e avisamos-te das novidades e ofertas da MOVA.',
+      id: 'mv-push', icon: 'bell', label: 'Permitir notificações', dismissKey: PUSH_DISMISS, yes: 'Permitir',
+      title: 'Não percas as ofertas', text: 'Permite as notificações e avisamos-te das novidades e ofertas da MOVA.',
       accept: function () {
         return P.enable().then(function (st) {
           if (P.error && P.error()) { say('Não foi possível ligar as notificações: ' + P.error() + '.'); }

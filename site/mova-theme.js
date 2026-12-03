@@ -93,7 +93,7 @@
 
   /* ---------- efeitos leves (só no Início) ---------- */
   var HOME = /^\/(index\.html|Main\.dc\.html)?$/.test(location.pathname);
-  function reduced() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function reduced() { try { return document.documentElement.classList.contains('lite') || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
   function fx() {
     var old = document.getElementById('mv-fx'), f = season();
     var want = HOME && f && cfg.effects !== false && !reduced() && f.fx && f.fx.length;
