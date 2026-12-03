@@ -54,12 +54,19 @@
         on.disabled = true; on.textContent = 'A ativar…';
         P.enable().then(function (st) {
           if (st === 'on' && !(P.error && P.error()) && window.MovaSound) { window.MovaSound.play('success'); }
-          draw();
+          draw(); relinkHook();
           var er = P.error && P.error();
-          if (er) { app.insertAdjacentHTML('afterbegin', '<p role="alert" style="margin:10px 4px;font-size:13px;line-height:1.45;font-weight:700;color:var(--danger)">' + esc('Não foi possível ligar as notificações: ' + er + '.') + '</p>'); }
+          if (er) { note('Não foi possível ligar as notificações: ' + er + '.', false); }
         });
       };
     }
+  }
+  /* Mostra o resultado no topo; em caso de erro, oferece repor a ligação (apaga o worker preso e recarrega). */
+  function note(text, good) {
+    app.insertAdjacentHTML('afterbegin', '<div role="status" style="margin:10px 4px"><p style="margin:0;font-size:13px;line-height:1.45;font-weight:700;color:' + (good ? 'var(--green-ink)' : 'var(--danger)') + '">' + esc(text) + '</p>' +
+      (good ? '' : '<button type="button" id="tip-reset" style="margin-top:8px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--brand-tint);color:var(--brand-ink);font-weight:800;font-size:13px;cursor:pointer">Repor a ligação e tentar de novo</button>') + '</div>');
+    var rb = document.getElementById('tip-reset');
+    if (rb) { rb.onclick = function () { rb.disabled = true; rb.textContent = 'A repor…'; P.reset(); }; }
   }
   function relinkHook() {
     var rl = document.getElementById('tip-relink');
@@ -69,7 +76,7 @@
       P.relink().then(function (ok) {
         draw(); relinkHook();
         var m = ok ? 'Este telemóvel está ligado à tua conta. Já podes receber avisos.' : 'Não foi possível ligar: ' + P.error() + '.';
-        app.insertAdjacentHTML('afterbegin', '<p role="status" style="margin:10px 4px;font-size:13px;line-height:1.45;font-weight:700;color:' + (ok ? 'var(--green-ink)' : 'var(--danger)') + '">' + esc(m) + '</p>');
+        note(m, ok);
       });
     };
   }

@@ -13,6 +13,22 @@
   var lastError = '';
   var trace = [];   // últimos passos feitos (para saber onde parou, se algo falhar)
   function mark(t) { trace.push(t); if (trace.length > 14) { trace.shift(); } }
+  var sdkLog = [];   // últimas linhas que o próprio OneSignal escreveu
+  function hookLogs() {
+    if (hookLogs.done) { return; }
+    hookLogs.done = true;
+    ['log', 'info', 'debug', 'warn', 'error'].forEach(function (k) {
+      var orig = window.console && window.console[k];
+      if (typeof orig !== 'function') { return; }
+      window.console[k] = function () {
+        try {
+          var t = Array.prototype.slice.call(arguments).map(function (x) { return typeof x === 'string' ? x : ((x && x.message) || ''); }).join(' ');
+          if (/onesignal/i.test(t)) { sdkLog.push(t.replace(/\s+/g, ' ').slice(0, 90)); if (sdkLog.length > 8) { sdkLog.shift(); } }
+        } catch (e) { /* não atrapalha */ }
+        return orig.apply(this, arguments);
+      };
+    });
+  }
   function limit() { return Number(window.__MOVA_PUSH_TIMEOUT) || 45000; }
   /* Estado do «worker» (o programa de fundo que recebe os avisos), para diagnóstico. */
   function workerInfo() {
@@ -25,7 +41,7 @@
   }
   /* Texto do erro + onde parou (só quando algo falha). */
   function failText(e) {
-    return workerInfo().then(function (w) { return explain(e) + ' [parou em: ' + (trace[trace.length - 1] || 'início') + ' | ' + w + ']'; });
+    return workerInfo().then(function (w) { return explain(e) + ' [parou em: ' + (trace[trace.length - 1] || 'início') + ' | ' + w + (sdkLog.length ? ' | OneSignal disse: ' + sdkLog.slice(-3).join(' › ') : '') + ']'; });
   }
 
   function standalone() {
@@ -63,8 +79,10 @@
     loading = new Promise(function (resolve, reject) {
       mark('a descarregar o OneSignal');
       window.OneSignalDeferred = window.OneSignalDeferred || [];
+      hookLogs();
       window.OneSignalDeferred.push(function (OneSignal) {
         mark('a iniciar o OneSignal');
+        try { OneSignal.Debug.setLogLevel('trace'); } catch (e) { /* versão sem registo */ }
         Promise.resolve(OneSignal.init({
           appId: APP_ID,
           serviceWorkerPath: 'OneSignalSDKWorker.js',
@@ -163,13 +181,25 @@
     });
   }
 
+  /* Repõe a ligação: apaga o «worker» e os dados guardados do OneSignal neste telemóvel e recarrega a página.
+     Resolve o caso de um worker antigo preso que deixa o OneSignal sem resposta. */
+  function reset() {
+    var jobs = [];
+    try { jobs.push(window.navigator.serviceWorker.getRegistrations().then(function (l) { return Promise.all(l.map(function (r) { return r.unregister(); })); })); } catch (e) { /* sem worker */ }
+    try {
+      jobs.push(new Promise(function (res) { var q = window.indexedDB.deleteDatabase('ONE_SIGNAL_SDK_DB'); q.onsuccess = q.onerror = q.onblocked = function () { res(); }; }));
+    } catch (e) { /* sem base de dados */ }
+    try { Object.keys(window.localStorage).forEach(function (k) { if (/^onesignal|^os[-_]/i.test(k)) { window.localStorage.removeItem(k); } }); } catch (e) { /* sem armazenamento */ }
+    return Promise.race([Promise.all(jobs), new Promise(function (r) { window.setTimeout(r, 4000); })]).then(function () { window.location.reload(); });
+  }
+
   /* Ao terminar sessão: este telemóvel deixa de receber os avisos desta conta. */
   function logout() {
     if (!loading || status() !== 'on') { return Promise.resolve(); }
     return loading.then(function (OS) { return OS.logout(); }).catch(function () { /* o importante é sair */ });
   }
 
-  window.MovaPush = { status: status, error: function () { return lastError; }, trace: function () { return trace.slice(); }, relink: relink, enable: enable, warm: warm, sync: sync, logout: logout };
+  window.MovaPush = { status: status, error: function () { return lastError; }, trace: function () { return trace.slice(); }, relink: relink, reset: reset, enable: enable, warm: warm, sync: sync, logout: logout };
 
   function boot() {
     if (status() === 'on' && uid()) { window.setTimeout(sync, 2500); }
