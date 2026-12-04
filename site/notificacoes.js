@@ -17,7 +17,7 @@
   };
   /* Cada tipo de aviso tem a sua cor e ícone. */
   var KIND = {
-    info: ['offer', 'bell'], new_order: ['order', 'receipt'], proof: ['order', 'receipt'], preparing: ['order', 'receipt'],
+    info: ['offer', 'bell'], placed: ['order', 'receipt'], new_order: ['order', 'receipt'], proof: ['order', 'receipt'], preparing: ['order', 'receipt'],
     on_the_way: ['order', 'bike'], delivered: ['ok', 'check'], payment_ok: ['ok', 'check'], payment_bad: ['bad', 'x'], cancelled: ['bad', 'x'],
     received_yes: ['ok', 'check'], received_no: ['bad', 'x']
   };

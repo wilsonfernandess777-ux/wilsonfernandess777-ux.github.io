@@ -599,3 +599,8 @@ iframe#nl-badge-frame { display: none !important; }
 /* Promoções (códigos de desconto) */
 .cp-ico { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 22px; font-weight: 800; color: var(--brand-ink, #5b21b6); background: var(--brand-tint, #efe7ff); }
 .kv-disc strong { color: var(--ok-ink, #0b7a3b); }
+
+/* Promoções: escolha dos clientes que recebem o cupão */
+.cpk-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cpk-list { margin-top: 8px; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; background: var(--card, #fff); }
+.cpk-row { display: flex; align-items: center; gap: 10px; min-height: 40px; }

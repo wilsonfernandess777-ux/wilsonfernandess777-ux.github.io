@@ -264,13 +264,23 @@ O que o `scripts/build.mjs` e o `mova-data.js` fazem para o site abrir depressa:
 - **Relatórios** (painel → «Relatórios», função `admin_report`, migração `20261201233259_relatorios.sql`): período à escolha (hoje, 7 dias, 30 dias, este mês ou datas, até 1 ano); pedidos, entregues, cancelados, clientes novos, receita confirmada, valor médio, fretes cobrados, gráfico por dia (ou por semana em períodos longos), lojas e produtos mais pedidos, pagamentos por método, entregadores; **descarregar CSV** (abre no Excel). «Receita» = pagamentos confirmados de pedidos feitos no período (o mesmo critério da Visão geral). Dias à hora de Luanda. Verificado contra contas diretas na base de dados.
 - Testes: `e2e8e` (IA, com a IA simulada), `e2e8f` (Relatórios) e a função `admin-ai` testada fora do Deno com Supabase e Anthropic simulados.
 
-## Códigos de desconto (Etapa 10a)
+## Cupões de desconto (Etapa 10a e 10b)
 
-- **Painel → Promoções**: o administrador cria códigos (3 a 20 letras, números, `-` ou `_`) com **percentagem** (com teto opcional em Kz) ou **valor fixo**, pedido mínimo, **uma loja** ou todas, datas de início e fim (o fim é o último dia em que vale), limite total de usos e usos por cliente. Cada código mostra o estado (Ativo, Agendado, Terminado, Esgotado, Inativo), quantas vezes foi usado e quanto já descontou. Um código já usado não se remove (fica o histórico): desativa-se.
-- **Cliente**: ao finalizar a compra, «Tens um código de desconto?». O ecrã pergunta ao servidor (`check_coupon`), mostra «Desconto (CÓDIGO)» e o novo total. O código fica guardado só nesta sessão do navegador e é reconferido ao reabrir. Ao pagar, o servidor (`place_order` com `p_coupon`) **volta a validar tudo** e calcula o desconto; se recusar, nenhuma encomenda é criada, o código sai e o cliente confirma o novo total.
-- **Regras (no servidor)**: o desconto incide só nos produtos (a taxa de entrega não muda), é repartido pelas lojas da compra e nunca passa do valor dos produtos. Quem paga o desconto é a loja ou a MOVA. Códigos errados são limitados por cliente (travão contra tentativas de adivinhar). O cliente nunca consegue listar os códigos.
+- **Painel → Promoções**: o administrador cria cupões com **percentagem** (com teto opcional em Kz) ou **valor fixo**, pedido mínimo, **uma loja** ou todas, datas de início e fim (o fim é o último dia em que vale), limite total de usos e usos por cliente. O «nome interno» (3 a 20 letras, números, `-` ou `_`) é só do administrador. Cada cupão mostra o estado (Ativo, Agendado, Terminado, Esgotado, Inativo), o público, quantas vezes foi usado e quanto já descontou. Um cupão já usado não se remove (fica o histórico): desativa-se.
+- **Público (10b)**: «Todos os clientes» ou «Só clientes escolhidos» (lista com pesquisa). Um cupão só para escolhidos nem aparece aos outros e, se alguém adivinhar o nome, o servidor responde como a um código inexistente (`coupon_audience`, `private.coupon_apply`). Ao criar (ou editar), a caixa «Avisar agora os clientes por notificação» cria o aviso «Cupão disponível para si» na app de cada cliente do público e envia-o para o telemóvel (`admin_coupon_audience`).
+- **Cliente (10b)**: **não escreve nenhum código**. Ao finalizar a compra vê cartões grandes («Cupão disponível», valor, condições, quanto poupa) com um só botão **«Usar cupão»** (`my_coupons` devolve só os cupões que ele pode usar; se ainda não servir, o cartão diz o que falta, por exemplo «junta mais Kz 4.000 da loja X»). Ao tocar, o ecrã pergunta ao servidor (`check_coupon`) e mostra o desconto e o novo total; «Remover cupão» desfaz. O cupão fica guardado só nesta sessão do navegador e é reconferido ao reabrir. Ao pagar, o servidor (`place_order` com `p_coupon`) **volta a validar tudo**; se recusar, nenhuma encomenda é criada, o cupão sai e o cliente confirma o novo total.
+- **Regras (no servidor)**: o desconto incide só nos produtos (a taxa de entrega não muda), é repartido pelas lojas da compra e nunca passa do valor dos produtos. Quem paga o desconto é a loja ou a MOVA. Tentativas com nomes errados são limitadas por cliente.
 - O desconto aparece na página de pagamento, em «Pedidos» e no detalhe da encomenda do painel.
-- Ficheiros: migração `20261201234419_cupoes.sql`, `site/finalizar.js`, `site/Pedidos.dc.html`, `site/admin/modules.js` (módulo Promoções).
+- Ficheiros: migrações `20261201234419_cupoes.sql`, `20261203202313_avisos_automaticos_e_cupoes.sql`, `20261204051004_cupao_aviso_com_limite.sql`; `site/finalizar.js` e `.html`, `site/Pedidos.dc.html`, `site/admin/modules.js` (módulo Promoções).
+
+## Avisos automáticos de encomenda e pagamento (Etapa 10b)
+
+Cada aviso novo dentro da app (tabela `notifications`) que **não** pertence a uma campanha do painel segue sozinho para o ecrã do telemóvel:
+
+1. O gatilho `notifications_push` (instrução `AFTER INSERT`, com tabela de transição) junta os avisos novos de contas com telemóvel registado e chama a função `notify-push` (`action: notify`) por `pg_net`, em lotes de 100. O segredo interno `PUSH_TRIGGER_SECRET` vive no Vault (só a base de dados e a função o leem); a função compara-o sem pistas de tempo. Se o push falhar, o aviso dentro da app fica na mesma.
+2. Quem recebe o quê (todos com texto em português e destino «Pedidos»): **Compra registada** (uma por compra, mesmo com várias lojas; pede o comprovativo se o método o exige), **Comprovativo enviado**, **Pagamento confirmado / recusado** (com o motivo), **A sua encomenda está a ser preparada**, **A caminho** («já saiu»), **Entregue** («chegou») e **Encomenda cancelada** (só quando foi a equipa a cancelar; quem cancela sozinho já sabe). Os avisos para o administrador (nova encomenda, comprovativo recebido) também chegam ao telemóvel se ele tiver as notificações ativas e abrem o painel.
+3. Cada aviso tem a sua `tag` (vários avisos empilham em vez de se substituírem) e abre o destino certo ao tocar.
+- Ficheiros: migração `20261203202313_avisos_automaticos_e_cupoes.sql`, `supabase/functions/notify-push/index.ts`, `site/notificacoes.js` (ícone «compra registada»).
 
 ## Estado atual
 
@@ -281,6 +291,6 @@ pagamentos, Pagamentos, Entregadores, Configurações com webhook, sino); esquem
 build e publicação automática.
 
 Limites conhecidos: o administrador entra ainda com Gmail + palavra-passe; os pagamentos são confirmados à mão (sem cartão nem Multicaixa automático); os avisos push só chegam ao ecrã do telemóvel depois de o cliente ativar (no iPhone, só a partir do ícone no Ecrã principal); não há
-WhatsApp para clientes; a app ainda não mostra distância até à loja. Por desenvolver (próximas etapas, uma de cada vez): módulos Clientes, Promoções (descontos) e Relatórios.
+WhatsApp para clientes; a app ainda não mostra distância até à loja. Por desenvolver: ver as sugestões no relatório final.
 Se a leitura do dashboard falhar, os números aparecem a zero com um aviso; os dados de demonstração só aparecem com o
 interruptor ligado e vêm sempre identificados.

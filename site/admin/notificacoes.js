@@ -53,7 +53,7 @@
     var stores = null, countSeq = 0, result = null;
 
     el.innerHTML =
-      '<div class="mod-head"><div><h2 class="mod-title">Notificações</h2><p class="card-sub">Envia um aviso aos clientes: uma oferta, uma novidade ou um lembrete para comprar.</p></div></div>' +
+      '<div class="mod-head"><div><h2 class="mod-title">Notificações</h2><p class="card-sub">Envia um aviso aos clientes: uma oferta, uma novidade ou um lembrete para comprar. Os avisos de cada compra (compra registada, comprovativo, pagamento confirmado ou recusado, a preparar, a caminho, entregue) e os cupões novos seguem sozinhos, na app e no telemóvel.</p></div></div>' +
       '<div id="nt-push"></div><div id="nt-result"></div>' +
       '<section class="card" aria-labelledby="h-nt"><div class="card-head"><h2 class="card-title" id="h-nt">Novo aviso</h2></div>' +
       '<form class="form" id="nt-form" novalidate><div class="gate-error form-error" id="nt-err" role="alert" hidden></div>' +

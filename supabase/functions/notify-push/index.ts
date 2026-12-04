@@ -5,8 +5,11 @@
 //   { "action": "key" }                        -> { ok, publicKey }          (qualquer pessoa: a chave PÚBLICA que o telemóvel precisa para se registar)
 //   { "action": "status" }                     -> { ok, configured, devices } (administrador: quantos telemóveis estão registados)
 //   { "action": "send", "campaign_id": "…" }   -> { ok, push, devices, delivered, removed }   push: sent | nobody | failed
+//   { "action": "notify", "ids": ["…"] }       -> { ok, devices, delivered, removed }   (só a base de dados: avisos automáticos, ver abaixo)
 //
 // - «send» e «status» só podem ser chamados por um administrador autenticado (o token é verificado e o utilizador tem de existir em public.admins).
+// - «notify» é chamado pela própria base de dados (pg_net) sempre que nasce um aviso novo dentro da app que não pertence a uma campanha:
+//   compra registada, pagamento, estado da encomenda, cupão novo… Vem com o segredo interno PUSH_TRIGGER_SECRET (Vault) no cabeçalho x-push-secret.
 // - O par de chaves do servidor (VAPID) é criado automaticamente na primeira vez. A chave PÚBLICA fica em public.push_config;
 //   a PRIVADA vai direto para o Vault do Supabase (VAPID_PRIVATE_KEY) e nunca aparece no código, no site nem no GitHub.
 // - Cada telemóvel fica em public.push_subscriptions, ligado à conta do cliente (o site grava-o quando o cliente ativa as notificações).
@@ -31,6 +34,19 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "https://wilsonfernandess777-ux.github.io").replace(/\/+$/, "");
 const USERS_PER_QUERY = 150;
 const PARALLEL = 15;
+
+// Avisos que são para quem gere a loja (abrem o painel) e avisos de encomenda (abrem «Pedidos» se não trouxerem destino).
+const ADMIN_KINDS = new Set(["new_order", "proof", "received_yes", "received_no"]);
+const ORDER_KINDS = new Set(["placed", "payment_ok", "payment_bad", "preparing", "on_the_way", "delivered", "cancelled"]);
+
+// Comparação sem pistas de tempo (o segredo interno nunca se compara com ===).
+function safeEqual(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let d = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) d |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return d === 0;
+}
 
 // deno-lint-ignore no-explicit-any
 type Sb = any;
@@ -70,7 +86,9 @@ Deno.serve(async (req: Request) => {
   }
   const action = String(body.action ?? "");
   const campaignId = String(body.campaign_id ?? "");
-  if (!["key", "status", "send"].includes(action) || (action === "send" && !UUID.test(campaignId))) return json({ error: "bad_request" }, 400);
+  const noteIds = Array.isArray(body.ids) ? (body.ids as unknown[]) : [];
+  if (!["key", "status", "send", "notify"].includes(action) || (action === "send" && !UUID.test(campaignId))) return json({ error: "bad_request" }, 400);
+  if (action === "notify" && (noteIds.length < 1 || noteIds.length > 100 || !noteIds.every((x) => typeof x === "string" && UUID.test(x)))) return json({ error: "bad_request" }, 400);
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -81,6 +99,66 @@ Deno.serve(async (req: Request) => {
   if (action === "key") {
     const pub = await publicKey(sb);
     return pub ? json({ ok: true, publicKey: pub }) : json({ error: "server_error" }, 500);
+  }
+
+  // ---- notify: só a base de dados (segredo interno do Vault)
+  if (action === "notify") {
+    const given = (req.headers.get("x-push-secret") ?? "").trim();
+    const sec = await sb.rpc("get_vault_secret", { p_name: "PUSH_TRIGGER_SECRET" });
+    if (given.length < 32 || sec.error || typeof sec.data !== "string" || !safeEqual(given, sec.data)) return json({ error: "unauthorized" }, 401);
+
+    type Note = { id: string; user_id: string; title: string; body: string | null; link: string | null; kind: string };
+    const rows = await sb.from("notifications").select("id,user_id,title,body,link,kind").in("id", noteIds as string[]).is("campaign_id", null);
+    if (rows.error) return json({ error: "server_error" }, 500);
+    const notes = (rows.data ?? []) as Note[];
+    const none = { ok: true, devices: 0, delivered: 0, removed: 0 };
+    if (notes.length === 0) return json(none);
+
+    type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
+    const users = [...new Set(notes.map((n) => n.user_id))];
+    const byUser = new Map<string, Sub[]>();
+    for (let i = 0; i < users.length; i += USERS_PER_QUERY) {
+      const page = await sb.from("push_subscriptions").select("id,user_id,endpoint,p256dh,auth").in("user_id", users.slice(i, i + USERS_PER_QUERY));
+      if (page.error) return json({ error: "server_error" }, 500);
+      for (const r of (page.data ?? []) as Sub[]) {
+        const l = byUser.get(r.user_id);
+        if (l) l.push(r);
+        else byUser.set(r.user_id, [r]);
+      }
+    }
+    const jobs: { s: Sub; message: Record<string, unknown> }[] = [];
+    for (const n of notes) {
+      const where = ADMIN_KINDS.has(n.kind) ? "admin/" : n.link ?? (ORDER_KINDS.has(n.kind) ? "Pedidos.dc.html" : "Main.dc.html");
+      const message = {
+        title: n.title.slice(0, 120),
+        body: (n.body && n.body.trim() ? n.body : n.title).slice(0, 300),
+        url: SITE_URL + "/" + where,
+        icon: SITE_URL + "/icons/icon-192.png",
+        tag: "mova-n-" + n.id,
+      };
+      for (const s of byUser.get(n.user_id) ?? []) jobs.push({ s, message });
+    }
+    if (jobs.length === 0) return json(none);
+
+    const keys = await vapidKeys(sb);
+    if (!keys) return json({ error: "keys_unavailable" }, 500);
+    const okIds = new Set<string>();
+    const goneIds = new Set<string>();
+    let next = 0;
+    const worker = async () => {
+      while (next < jobs.length) {
+        const j = jobs[next++];
+        const r = await sendPush(j.s, j.message, keys, SITE_URL);
+        if (r.ok) okIds.add(j.s.id);
+        else if (r.gone) goneIds.add(j.s.id);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(PARALLEL, jobs.length) }, worker));
+    const gone = [...goneIds];
+    const ok = [...okIds];
+    for (let i = 0; i < gone.length; i += 200) await sb.from("push_subscriptions").delete().in("id", gone.slice(i, i + 200));
+    for (let i = 0; i < ok.length; i += 200) await sb.from("push_subscriptions").update({ last_ok_at: new Date().toISOString() }).in("id", ok.slice(i, i + 200));
+    return json({ ok: true, devices: jobs.length, delivered: ok.length, removed: gone.length });
   }
 
   // ---- o resto: só administrador

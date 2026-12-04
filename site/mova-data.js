@@ -539,7 +539,7 @@
   };
   /* O destino de um aviso é sempre uma página da própria app (a base de dados também só aceita estes formatos). */
   function safeLink(l) {
-    return typeof l === 'string' && /^(Main\.dc\.html|Pedidos\.dc\.html|favoritos\.html|(Restaurante\.dc\.html\?loja|Produto\.dc\.html\?produto)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(l) ? l : '';
+    return typeof l === 'string' && /^(Main\.dc\.html|Pedidos\.dc\.html|Carrinho\.dc\.html|favoritos\.html|(Restaurante\.dc\.html\?loja|Produto\.dc\.html\?produto)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(l) ? l : '';
   }
   function loadNotifs() {
     return rest('notifications?select=id,title,body,is_read,created_at,order_id,kind,link&order=created_at.desc&limit=60', true).then(function (r) {

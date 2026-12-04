@@ -469,8 +469,8 @@
         }).then(function (r) {
           if (!r.ok || !r.data || !r.data.length) { stop(r.error || 'Não foi possível guardar (sem permissão ou o registo já não existe).'); return; }
           toast(item ? 'Alterações guardadas.' : cfg.createdMsg);
-          if (cfg.afterSave) { cfg.afterSave(r.data[0]); }
-          A.go(cfg.route);
+          var after = cfg.afterSave ? cfg.afterSave(r.data[0], item) : null;
+          Promise.resolve(after).then(function () { A.go(cfg.route); }, function () { A.go(cfg.route); });
         }, function (err) { stop((err && err.message) || 'Não foi possível guardar. Tenta de novo.'); });
       };
     }
@@ -1412,10 +1412,13 @@
     };
   }
 
-  /* ---------------------------------------------------------------- Promoções: códigos de desconto (cupões)
-     O cliente escreve o código ao finalizar a compra; o SERVIDOR confirma as regras e calcula o desconto.
-     Quem paga o desconto é a loja ou a MOVA: o valor dos produtos desce, a taxa de entrega não muda. */
+  /* ---------------------------------------------------------------- Promoções: cupões de desconto
+     O cliente NÃO escreve códigos: ao finalizar a compra vê os cupões que pode usar (grandes, com «Usar cupão»).
+     O público é «todos os clientes» ou «só os escolhidos»; ao criar, o painel pode avisar esses clientes por notificação.
+     O SERVIDOR confirma as regras e calcula o desconto. Quem paga o desconto é a loja ou a MOVA: o valor dos produtos desce, a taxa de entrega não muda. */
   var couponUse = {};
+  var cpSel = {};          // clientes escolhidos (id → true) no formulário aberto
+  var cpNotify = false;    // «avisar agora» do formulário aberto
   function couponWhen(c) {
     var now = Date.now();
     if (!c.is_active) { return ['off', 'Inativo']; }
@@ -1429,8 +1432,8 @@
     return c.kind === 'percent' ? Number(c.value) + '%' + (c.max_discount ? ' (até ' + kz(c.max_discount) + ')' : '') : kz(c.value);
   }
   var couponForm = makeModule({
-    route: 'promocoes', table: 'coupons', title: 'Promoções', singular: 'código', backLabel: 'Voltar às promoções', newLabel: 'Criar código', createdMsg: 'Código criado.',
-    sub: 'Códigos de desconto que os clientes escrevem ao finalizar a compra. O desconto sai do valor dos produtos; a taxa de entrega não muda.',
+    route: 'promocoes', table: 'coupons', title: 'Promoções', singular: 'cupão', backLabel: 'Voltar às promoções', newLabel: 'Criar cupão', createdMsg: 'Cupão criado.',
+    sub: 'Cupões de desconto que aparecem ao cliente na hora de pagar (ele só toca em «Usar cupão»). O desconto sai do valor dos produtos; a taxa de entrega não muda.',
     formSub: 'Os campos com * são obrigatórios.',
     remove: function (it) {
       var u = couponUse[it.id];
@@ -1441,47 +1444,56 @@
       });
     },
     toggle: { key: 'is_active', on: 'Desativar', off: 'Ativar' },
-    empty: { icon: 'percent', title: 'Ainda não há códigos de desconto', text: 'Cria o primeiro código (por exemplo BEMVINDO, 10% no primeiro pedido). Os clientes escrevem-no em «Tens um código de desconto?» ao finalizar a compra.' },
+    empty: { icon: 'percent', title: 'Ainda não há cupões', text: 'Cria o primeiro cupão (por exemplo BEMVINDO, 10% no primeiro pedido). Os clientes escolhidos recebem um aviso e veem-no ao finalizar a compra.' },
     listPrepare: function () {
       return api('POST', '/rest/v1/rpc/admin_coupon_usage', { body: {} }).then(function (r) {
         couponUse = {};
         ((r.ok && Array.isArray(r.data)) ? r.data : []).forEach(function (x) { couponUse[x.coupon_id] = { uses: Number(x.uses) || 0, discount: Number(x.discount) || 0 }; });
       });
     },
-    listPath: function () { return '/rest/v1/coupons?select=*,stores(name)&order=created_at.desc&limit=500'; },
+    listPath: function () { return '/rest/v1/coupons?select=*,stores(name),coupon_audience(count)&order=created_at.desc&limit=500'; },
     search: function (c) { return c.code + ' ' + (c.title || '') + ' ' + ((c.stores && c.stores.name) || ''); },
     renderItem: function (c) {
       var st = couponWhen(c), u = couponUse[c.id] || { uses: 0, discount: 0 };
       var meta = esc(couponValueText(c)) + ' · ' + (c.stores && c.stores.name ? 'só ' + esc(c.stores.name) : 'todas as lojas') + (Number(c.min_order) > 0 ? ' · mínimo ' + esc(kz(c.min_order)) : '');
-      var tags = tag(st[1], st[0]) + tag('Usado ' + u.uses + (c.max_uses ? ' de ' + c.max_uses : '') + (u.uses === 1 ? ' vez' : ' vezes'), '') +
+      var nSel = c.coupon_audience && c.coupon_audience[0] ? Number(c.coupon_audience[0].count) || 0 : 0;
+      var tags = tag(st[1], st[0]) + tag(c.audience === 'selected' ? 'Só ' + nSel + (nSel === 1 ? ' cliente' : ' clientes') : 'Todos os clientes', c.audience === 'selected' ? 'brand' : '') + tag('Usado ' + u.uses + (c.max_uses ? ' de ' + c.max_uses : '') + (u.uses === 1 ? ' vez' : ' vezes'), '') +
         (u.discount > 0 ? tag('Descontado ' + kz(u.discount), '') : '') +
         (c.ends_at ? tag('Até ' + localDay(c.ends_at, 1).split('-').reverse().join('/'), '') : '');
       return { thumb: '<span class="cp-ico" aria-hidden="true">%</span>', title: c.code + (c.title ? ' · ' + c.title : ''), meta: meta, tags: tags };
     },
     prepare: function (item) {
-      return api('GET', '/rest/v1/stores?select=id,name&order=name.asc&limit=500').then(function (r) {
+      return Promise.all([
+        api('GET', '/rest/v1/stores?select=id,name&order=name.asc&limit=500'),
+        api('GET', '/rest/v1/customers?select=id,full_name,phone&order=full_name.asc&limit=500'),
+        item ? api('GET', '/rest/v1/coupon_audience?select=customer_id&coupon_id=eq.' + encodeURIComponent(item.id) + '&limit=2000') : Promise.resolve({ ok: true, data: [] })
+      ]).then(function (rs) {
         if (item) { item.starts_day = localDay(item.starts_at); item.ends_day = localDay(item.ends_at, 1); }
-        return { stores: (r.ok && r.data) || [] };
+        cpSel = {};
+        ((rs[2].ok && rs[2].data) || []).forEach(function (x) { cpSel[x.customer_id] = true; });
+        return { stores: (rs[0].ok && rs[0].data) || [], customers: (rs[1].ok && rs[1].data) || [] };
       });
     },
-    defaults: function () { return { kind: 'percent', min_order: 0, per_customer: 1, is_active: true, starts_day: '', ends_day: '' }; },
+    defaults: function () { return { kind: 'percent', min_order: 0, per_customer: 1, is_active: true, starts_day: '', ends_day: '', audience: 'all', notify: true }; },
     fields: function (d) {
       return [
-        { key: 'code', label: 'Código', type: 'text', required: true, max: 20, placeholder: 'Ex.: BEMVINDO', group: 'O código', hint: 'De 3 a 20 letras, números, - ou _. O cliente escreve-o ao finalizar (maiúsculas ou minúsculas).' },
-        { key: 'title', label: 'Descrição (o cliente vê)', type: 'text', max: 80, placeholder: 'Ex.: 10% no primeiro pedido', full: true },
+        { key: 'code', label: 'Nome interno (código)', type: 'text', required: true, max: 20, placeholder: 'Ex.: BEMVINDO', group: 'O cupão', hint: 'De 3 a 20 letras, números, - ou _. É só para ti: o cliente não escreve nada, vê o cupão e toca em «Usar cupão».' },
+        { key: 'title', label: 'Nome que o cliente vê', type: 'text', max: 80, placeholder: 'Ex.: 10% no primeiro pedido', full: true },
         { key: 'kind', label: 'Tipo de desconto', type: 'select', group: 'Desconto', options: [['percent', 'Percentagem (%) dos produtos'], ['fixed', 'Valor fixo (Kz)']] },
         { key: 'value', label: 'Valor *', type: 'money', required: true, placeholder: 'Ex.: 10', hint: 'Em percentagem: de 1 a 100. Em valor fixo: o desconto em Kz.' },
         { key: 'max_discount', label: 'Desconto máximo (Kz)', type: 'money', placeholder: 'Vazio = sem limite', hint: 'Só para percentagens: o desconto nunca passa deste valor.' },
-        { key: 'min_order', label: 'Pedido mínimo (Kz)', type: 'money', placeholder: '0 = sem mínimo', hint: 'Valor mínimo dos produtos para o código valer.' },
+        { key: 'min_order', label: 'Pedido mínimo (Kz)', type: 'money', placeholder: '0 = sem mínimo', hint: 'Valor mínimo dos produtos para o cupão valer.' },
         { key: 'store_id', label: 'Vale para', type: 'select', blank: 'Todas as lojas', options: d.stores.map(function (s) { return [s.id, 'Só a loja ' + s.name]; }), group: 'Onde e quando', hint: 'Com uma loja escolhida, só os produtos dessa loja têm desconto.' },
         { key: 'starts_day', label: 'Começa em (opcional)', type: 'date', skip: true },
-        { key: 'ends_day', label: 'Termina em (opcional)', type: 'date', skip: true, hint: 'O código deixa de valer no fim deste dia.' },
-        { key: 'max_uses', label: 'Limite total de usos (opcional)', type: 'whole', group: 'Limites', placeholder: 'Vazio = sem limite', hint: 'Número máximo de compras que podem usar este código.' },
+        { key: 'ends_day', label: 'Termina em (opcional)', type: 'date', skip: true, hint: 'O cupão deixa de valer no fim deste dia.' },
+        { key: 'max_uses', label: 'Limite total de usos (opcional)', type: 'whole', group: 'Limites', placeholder: 'Vazio = sem limite', hint: 'Número máximo de compras que podem usar este cupão.' },
         { key: 'per_customer', label: 'Usos por cliente *', type: 'whole', required: true, hint: '1 = cada cliente só pode usar uma vez.' },
-        { key: 'is_active', label: 'Código ativo (os clientes podem usar)', type: 'check' }
+        { key: 'is_active', label: 'Cupão ativo (os clientes podem usar)', type: 'check' },
+        { key: 'audience', label: 'Quem pode usar', type: 'select', group: 'Quem recebe', options: [['all', 'Todos os clientes'], ['selected', 'Só clientes escolhidos']], hint: 'Com «só clientes escolhidos», os outros nem veem este cupão.' },
+        { key: 'notify', label: 'Avisar agora os clientes por notificação (dentro da app e no ecrã do telemóvel)', type: 'check', skip: true }
       ];
     },
-    afterRender: function (form) {
+    afterRender: function (form, data) {
       var codeIn = form.querySelector('#f-code'), kindSel = form.querySelector('#f-kind');
       codeIn.addEventListener('input', function () { var p = this.selectionStart; this.value = this.value.toUpperCase().replace(/\s/g, ''); try { this.setSelectionRange(p, p); } catch (e) { /* nada */ } });
       function sync() {
@@ -1490,6 +1502,41 @@
       }
       kindSel.addEventListener('change', sync);
       sync();
+
+      /* ---- escolher clientes (só quando o público é «só clientes escolhidos») */
+      var audSel = form.querySelector('#f-audience'), audWrap = form.querySelector('[data-fld="audience"]');
+      var pick = document.createElement('div');
+      pick.className = 'fld full cpk'; pick.hidden = true;
+      pick.innerHTML = '<span class="gate-label">Escolhe os clientes <strong id="cpk-n"></strong></span>' +
+        '<input class="gate-input" id="cpk-q" type="search" placeholder="Pesquisar por nome ou telemóvel" aria-label="Pesquisar clientes">' +
+        '<div class="cpk-bar"><button type="button" class="mini" id="cpk-all">Marcar os que aparecem</button><button type="button" class="mini" id="cpk-none">Limpar escolha</button></div>' +
+        '<div class="cpk-list" id="cpk-list" role="group" aria-label="Clientes"></div>';
+      audWrap.parentNode.insertBefore(pick, audWrap.nextSibling);
+      var list = pick.querySelector('#cpk-list'), qIn = pick.querySelector('#cpk-q'), nBox = pick.querySelector('#cpk-n');
+      function shown() {
+        var q = qIn.value.trim().toLowerCase();
+        return data.customers.filter(function (c) { return !q || ((c.full_name || '') + ' ' + (c.phone || '')).toLowerCase().indexOf(q) > -1; });
+      }
+      function count() { var n = Object.keys(cpSel).length; nBox.textContent = n ? '· ' + n + (n === 1 ? ' escolhido' : ' escolhidos') : ''; }
+      function paintPick() {
+        var rows = shown();
+        list.innerHTML = rows.length ? rows.map(function (c) {
+          return '<label class="chk cpk-row"><input type="checkbox" data-c="' + esc(c.id) + '"' + (cpSel[c.id] ? ' checked' : '') + '><span>' + esc(c.full_name || 'Cliente sem nome') + (c.phone ? ' · ' + esc(c.phone) : '') + '</span></label>';
+        }).join('') : '<p class="card-sub">Nenhum cliente encontrado.</p>';
+        count();
+      }
+      list.addEventListener('change', function (e) {
+        var id = e.target && e.target.getAttribute && e.target.getAttribute('data-c');
+        if (!id) { return; }
+        if (e.target.checked) { cpSel[id] = true; } else { delete cpSel[id]; }
+        count();
+      });
+      qIn.addEventListener('input', paintPick);
+      pick.querySelector('#cpk-all').addEventListener('click', function () { shown().forEach(function (c) { cpSel[c.id] = true; }); paintPick(); });
+      pick.querySelector('#cpk-none').addEventListener('click', function () { cpSel = {}; paintPick(); });
+      function syncAud() { pick.hidden = audSel.value !== 'selected'; }
+      audSel.addEventListener('change', syncAud);
+      syncAud(); paintPick();
     },
     validate: function (v) {
       var code = String(v.code || '').toUpperCase();
@@ -1499,6 +1546,7 @@
       if (v.max_uses != null && v.max_uses < 1) { return { error: 'O limite total de usos tem de ser 1 ou mais (ou deixa vazio).', field: 'max_uses' }; }
       if (!(v.per_customer >= 1)) { return { error: 'Os usos por cliente têm de ser 1 ou mais.', field: 'per_customer' }; }
       if (v.starts_day && v.ends_day && v.ends_day < v.starts_day) { return { error: 'A data de fim não pode ser antes da data de início.', field: 'ends_day' }; }
+      if (v.audience === 'selected' && !Object.keys(cpSel).length) { return { error: 'Escolhe pelo menos um cliente para este cupão (ou muda para «Todos os clientes»).', field: 'audience' }; }
       return null;
     },
     payload: function (p, vv) {
@@ -1509,7 +1557,18 @@
       if (p.min_order == null) { p.min_order = 0; }
       p.starts_at = vv.starts_day ? dayStart(vv.starts_day) : null;
       p.ends_at = vv.ends_day ? dayAfter(vv.ends_day) : null;
+      cpNotify = !!vv.notify;
       return p;
+    },
+    /* Depois de guardar: grava o público e, se pedido, avisa os clientes (o servidor cria o aviso e envia para o telemóvel). */
+    afterSave: function (row) {
+      var notify = cpNotify;
+      return api('POST', '/rest/v1/rpc/admin_coupon_audience', { body: { p_coupon: row.id, p_audience: row.audience, p_customers: row.audience === 'selected' ? Object.keys(cpSel) : [], p_notify: notify } }).then(function (r) {
+        if (!r.ok) { toast('O cupão foi guardado, mas não consegui definir quem o recebe: ' + (r.error || 'abre-o e guarda de novo') + '.'); return; }
+        var d = r.data || {};
+        if (notify && d.notified > 0) { toast('Cupão guardado. Aviso enviado a ' + d.notified + (d.notified === 1 ? ' cliente.' : ' clientes.')); }
+        else if (notify && d.notify_error) { toast('Cupão guardado. O aviso não foi enviado: ' + d.notify_error); }
+      });
     }
   });
   A.register('promocoes', couponForm);

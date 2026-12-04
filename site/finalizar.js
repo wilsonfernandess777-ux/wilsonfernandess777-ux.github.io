@@ -76,27 +76,77 @@
   var pollTimer = null;
   function stopPoll() { if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; } }
 
-  /* ------------------------------------------------------------------ código de desconto */
+  /* ------------------------------------------------------------------ cupões de desconto (sem escrever códigos) */
   function savedCode() { try { return window.sessionStorage.getItem(COUPON_KEY) || ''; } catch (e) { return ''; } }
   function saveCode(code) {
     try { if (code) { window.sessionStorage.setItem(COUPON_KEY, code); } else { window.sessionStorage.removeItem(COUPON_KEY); } } catch (e) { /* sem armazenamento */ }
   }
   function currentTotal() { return Math.max(0, tot.sub + tot.fees - (coupon ? coupon.discount : 0)); }
-  /* Pergunta ao servidor se o código vale para este carrinho (o servidor volta a conferir ao encomendar). */
+  /* Pergunta ao servidor se o cupão vale para este carrinho (o servidor volta a conferir ao encomendar). */
   function checkCoupon(code, gs) {
     var stores = gs.map(function (g) { return { store_id: g.store.id, subtotal: g.sub }; });
     return G.rpc('check_coupon', { p_code: code, p_stores: stores }).then(function (r) {
       if (!r.ok) { return { ok: false, error: netMsg(r) }; }
-      if (!r.data || r.data.ok !== true) { return { ok: false, error: (r.data && r.data.error) || 'Este código não é válido.', rejected: true }; }
+      if (!r.data || r.data.ok !== true) { return { ok: false, error: String((r.data && r.data.error) || 'Este cupão não é válido.').replace(/código/g, 'cupão'), rejected: true }; }
       return { ok: true, coupon: { code: r.data.code, title: r.data.title || '', discount: Number(r.data.discount) || 0 } };
     });
   }
+  var avail = [];      // cupões que ESTE cliente pode usar (vêm do servidor: my_coupons)
+  var cpNote = null;   // { text, kind } mensagem junto dos cupões
   function couponMsg(text, kind) {
+    cpNote = text ? { text: text, kind: kind || '' } : null;
     var m = $('cp-msg');
     if (!m) { return; }
     m.textContent = text || '';
     m.className = 'cp-msg' + (kind ? ' ' + kind : '');
     m.hidden = !text;
+  }
+  function cpDay(iso) {   // o cupão acaba no fim do último dia: mostramos esse dia
+    var d = new Date(Date.parse(iso) - 1000);
+    return isNaN(d.getTime()) ? '' : ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2);
+  }
+  function cpBig(c) { return c.kind === 'percent' ? Number(c.value) + '%' : M.kz(c.value); }
+  function cpCond(c) {
+    var t = [];
+    if (c.kind === 'percent' && Number(c.max_discount) > 0) { t.push('desconto até ' + M.kz(c.max_discount)); }
+    if (Number(c.min_order) > 0) { t.push('compras desde ' + M.kz(c.min_order)); }
+    t.push(c.store_name ? 'só na loja ' + c.store_name : 'em todas as lojas');
+    if (c.ends_at) { t.push('até ' + cpDay(c.ends_at)); }
+    return t.join(' · ');
+  }
+  /* Cartões grandes dos cupões disponíveis: o cliente só toca em «Usar cupão» (não escreve nenhum código). */
+  function drawCoupons() {
+    var cp = $('cp');
+    if (!cp) { return; }
+    var list = avail.slice();
+    if (coupon && !list.some(function (c) { return c.code === coupon.code; })) {
+      list.unshift({ code: coupon.code, title: coupon.title, kind: '', value: 0, ok: true, discount: coupon.discount, applied: true });
+    }
+    if (!list.length) { cp.innerHTML = ''; return; }
+    var html = '<div class="cp-h"><span>Cupões para ti</span><small>' + list.length + (list.length === 1 ? ' disponível' : ' disponíveis') + '</small></div>';
+    list.forEach(function (c) {
+      var on = !!(coupon && coupon.code === c.code), can = on || c.ok !== false;
+      var disc = on ? coupon.discount : Number(c.discount) || 0;
+      html += '<div class="cp-card' + (on ? ' on' : '') + (can ? '' : ' off') + '">' +
+        '<div class="cp-val"><b>' + (c.kind ? esc(cpBig(c)) : '✓') + '</b><span>' + (c.kind ? 'desconto' : 'cupão') + '</span></div>' +
+        '<div class="cp-main"><span class="cp-lbl">Cupão disponível</span><strong class="cp-name">' + esc(c.title || 'Desconto MOVA') + '</strong>' +
+        (c.kind ? '<span class="cp-cond">' + esc(cpCond(c)) + '</span>' : '') +
+        (on ? '<span class="cp-save">Aplicado · poupas ' + M.kz(disc) + ' nesta compra</span>'
+          : can && disc > 0 ? '<span class="cp-save">Poupas ' + M.kz(disc) + ' nesta compra</span>'
+          : !can && c.reason ? '<span class="cp-why">' + esc(c.reason) + '</span>' : '') + '</div>' +
+        '<button type="button" class="cp-use" data-use="' + esc(c.code) + '"' + (can ? '' : ' disabled') + '>' + (on ? 'Remover cupão' : 'Usar cupão') + '</button></div>';
+    });
+    html += '<p class="cp-msg' + (cpNote && cpNote.kind ? ' ' + cpNote.kind : '') + '" id="cp-msg" role="status"' + (cpNote ? '' : ' hidden') + '>' + (cpNote ? esc(cpNote.text) : '') + '</p>';
+    cp.innerHTML = html;
+  }
+  function useCoupon(code, btn) {
+    if (coupon && coupon.code === code) { coupon = null; saveCode(''); couponMsg('', ''); drawTotals(); sound('tap'); return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'A aplicar…'; }
+    couponMsg('', '');
+    checkCoupon(code, tot.gs).then(function (res) {
+      if (!res.ok) { couponMsg(res.error, 'err'); sound('error'); drawCoupons(); if (res.rejected) { loadAvail(tot.gs); } return; }
+      coupon = res.coupon; saveCode(coupon.code); drawTotals(); sound('success');
+    });
   }
   /* Totais (com o desconto, se houver) e o botão de pagar. Não mexe nos campos do formulário. */
   function drawTotals() {
@@ -105,49 +155,28 @@
     var d = coupon ? coupon.discount : 0;
     box.innerHTML = '<div class="row"><span>Produtos</span><span>' + M.kz(tot.sub) + '</span></div>' +
       '<div class="row"><span>Taxa de entrega</span><span>' + (tot.fees === 0 ? 'Grátis' : M.kz(tot.fees)) + '</span></div>' +
-      (coupon ? '<div class="row disc"><span>Desconto (' + esc(coupon.code) + ')</span><span>−' + M.kz(d) + '</span></div>' : '') +
+      (coupon ? '<div class="row disc"><span>Desconto (' + esc(coupon.title || 'cupão') + ')</span><span>−' + M.kz(d) + '</span></div>' : '') +
       '<div class="row big"><span>Total</span><span>' + M.kz(currentTotal()) + '</span></div>';
-    var cp = $('cp');
-    if (cp) {
-      if (coupon) {
-        cp.innerHTML = '<div class="cp-on"><span class="cp-tag">' + esc(coupon.code) + '</span><span class="cp-tx">' + esc(coupon.title || 'Código aplicado') + '</span>' +
-          '<button type="button" id="cp-rm">Remover</button></div><p class="cp-msg ok" id="cp-msg" role="status">Poupas ' + M.kz(d) + ' nesta compra.</p>';
-        $('cp-rm').addEventListener('click', function () { coupon = null; saveCode(''); drawTotals(); sound('tap'); });
-      } else {
-        cp.innerHTML = '<details class="cp-d" id="cp-d"><summary>Tens um código de desconto?</summary>' +
-          '<div class="cp-form"><input id="cp-in" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escreve o código" aria-label="Código de desconto">' +
-          '<button type="button" id="cp-ok">Aplicar</button></div><p class="cp-msg" id="cp-msg" role="status" hidden></p></details>';
-        $('cp-ok').addEventListener('click', applyTyped);
-        $('cp-in').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyTyped(); } });
-      }
-    }
+    drawCoupons();
     var go = $('co-go');
     if (go && !go.disabled) { go.textContent = 'Pagar · ' + M.kz(currentTotal()); }
   }
-  function applyTyped() {
-    var inp = $('cp-in'), btn = $('cp-ok');
-    if (!inp || btn.disabled) { return; }
-    var code = inp.value.trim().toUpperCase();
-    if (!code) { couponMsg('Escreve o código.', 'err'); inp.focus(); return; }
-    btn.disabled = true; btn.textContent = 'A verificar…'; couponMsg('', '');
-    checkCoupon(code, tot.gs).then(function (res) {
-      if (!res.ok) {
-        var b = $('cp-ok'); if (b) { b.disabled = false; b.textContent = 'Aplicar'; }
-        couponMsg(res.error, 'err'); sound('error');
-        return;
-      }
-      coupon = res.coupon; saveCode(coupon.code); drawTotals(); sound('success');
+  /* Pede ao servidor os cupões deste cliente para este carrinho (quanto poupa, ou o que falta para valer). */
+  function loadAvail(gs) {
+    var stores = gs.map(function (g) { return { store_id: g.store.id, subtotal: g.sub }; });
+    return G.rpc('my_coupons', { p_stores: stores }).then(function (r) {
+      avail = (r.ok && Array.isArray(r.data)) ? r.data : [];
+      drawCoupons();
     });
   }
-  /* Ao abrir o ecrã, volta a conferir o código guardado (o carrinho pode ter mudado). */
+  /* Ao abrir o ecrã, volta a conferir o cupão guardado (o carrinho pode ter mudado). */
   function restoreCoupon(gs) {
     var code = savedCode();
     if (!code) { return; }
     checkCoupon(code, gs).then(function (res) {
       if (res.ok) { coupon = res.coupon; saveCode(coupon.code); drawTotals(); return; }
       if (res.rejected) { saveCode(''); }
-      var d = $('cp-d'); if (d) { d.open = true; }
-      couponMsg(res.rejected ? 'O código ' + code + ' já não pode ser usado: ' + res.error : res.error, 'err');
+      couponMsg(res.rejected ? 'O cupão que escolheste já não pode ser usado: ' + res.error.replace(/código/g, 'cupão') : res.error, 'err');
     });
   }
 
@@ -217,6 +246,11 @@
 
     renderGeo(geo ? 'ok' : 'idle');
     drawTotals();
+    $('cp').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-use]') : null;
+      if (b && !b.disabled) { useCoupon(b.getAttribute('data-use'), b); }
+    });
+    loadAvail(gs);
     restoreCoupon(gs);
     $('co').addEventListener('submit', function (e) { e.preventDefault(); validateAndPay(gs, currentTotal()); });
     ['f-name', 'f-phone', 'f-ref'].forEach(function (id) {
@@ -361,8 +395,8 @@
       if (r.ok && r.data && r.data.coupon_error) {
         // O servidor recusou o código e não criou nenhuma encomenda: tiramos o código e o cliente confirma o novo total.
         var why = String(r.data.coupon_error), code = coupon ? coupon.code : '';
-        coupon = null; saveCode(''); drawTotals();
-        return { ok: false, couponDropped: true, error: 'O código ' + code + ' não pôde ser usado: ' + why + ' Tirámos o código. Confirma o novo total e paga de novo.' };
+        coupon = null; saveCode(''); drawTotals(); loadAvail(tot.gs);
+        return { ok: false, couponDropped: true, error: 'O cupão ' + code + ' não pôde ser usado: ' + String(why).replace(/código/g, 'cupão') + ' Tirámos o cupão. Confirma o novo total e paga de novo.' };
       }
       if (!r.ok || !r.data || !r.data.checkout_id) {
         var msg = netMsg(r);
