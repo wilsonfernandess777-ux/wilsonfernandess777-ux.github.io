@@ -128,6 +128,7 @@
     { id: 'frete', label: 'Entrega e frete', icon: 'bike', text: 'Frete por loja ou igual para todas, entrega grátis, Poupe e sugestões.' },
     { id: 'avaliacoes', label: 'Avaliações', icon: 'star', text: 'O que os clientes dizem das lojas e dos entregadores.' },
     { id: 'notificacoes', label: 'Notificações', icon: 'bell', text: 'Enviar avisos e ofertas aos clientes.' },
+    { id: 'automaticos', label: 'Automáticos', icon: 'clock', text: 'Avisos automáticos e avisos programados por hora.' },
     { id: 'aparencia', label: 'Festas e aparência', icon: 'sparkle', text: 'Festas (Natal, aniversário…) e modo preto do site.' },
     { id: 'entregadores', label: 'Entregadores', icon: 'bike', text: 'Gestão de entregadores.' },
     { id: 'promocoes', label: 'Promoções', icon: 'percent', text: 'Gestão de descontos e campanhas.' },
@@ -255,7 +256,8 @@
   /* Sino: notificações do administrador (encomenda nova, comprovativo recebido…). Atualiza de 15 em 15 segundos.
      Cada notificação nova aparece também num aviso em baixo, com som; tocar nela abre a encomenda. */
   var Bell = { items: [], timer: null, busy: false, seen: null };
-  var KIND_ICON = { new_order: 'receipt', proof: 'image', payment_ok: 'wallet', delivered: 'check', on_the_way: 'bike', preparing: 'clock' };
+  var KIND_ICON = { new_order: 'receipt', proof: 'image', payment_in: 'wallet', payment_ok: 'wallet', new_customer: 'users', review: 'star', delivered: 'check', on_the_way: 'bike', preparing: 'clock' };
+  var KIND_ROUTE = { new_customer: 'clientes', review: 'avaliacoes' };   // avisos sem encomenda: tocar abre esta página
   function bellUser() { var s = Auth.load(); return s && s.user && s.user.id; }
   function bellRender() {
     var unread = Bell.items.filter(function (n) { return !n.is_read; }).length, dot = $('bell-dot'), body = $('bell-body');
@@ -269,7 +271,7 @@
     body.innerHTML = '<ul class="pop-list">' + Bell.items.map(function (n) {
       var inner = '<span class="pop-item-ico">' + ic(KIND_ICON[n.kind] || 'bell', 18) + '</span><span class="pop-item-txt"><span class="pop-item-t">' + (n.is_read ? '' : '<i class="pop-unread" aria-label="Por ler"></i>') + esc(n.title) + '</span>' +
         (n.body ? '<span class="pop-item-b">' + esc(n.body) + '</span>' : '') + '<span class="pop-item-w">' + esc(whenText(n.created_at)) + (n.order_id ? ' · Abrir encomenda' : '') + '</span></span>';
-      return '<li>' + (n.order_id ? '<a class="pop-item" href="#encomendas/' + esc(n.order_id) + '" data-n="' + esc(n.id) + '" data-order="' + esc(n.order_id) + '">' + inner + '</a>' : '<div class="pop-item" data-n="' + esc(n.id) + '">' + inner + '</div>') + '</li>';
+      return '<li>' + (n.order_id ? '<a class="pop-item" href="#encomendas/' + esc(n.order_id) + '" data-n="' + esc(n.id) + '" data-order="' + esc(n.order_id) + '">' + inner + '</a>' : (KIND_ROUTE[n.kind] ? '<a class="pop-item" href="#' + KIND_ROUTE[n.kind] + '" data-n="' + esc(n.id) + '">' + inner + '</a>' : '<div class="pop-item" data-n="' + esc(n.id) + '">' + inner + '</div>')) + '</li>';
     }).join('') + '</ul>' + (unread ? '<button class="mini pop-all" type="button" id="bell-read">Marcar todas como lidas</button>' : '');
   }
   /* Abre a encomenda mesmo que o endereço já seja esse (nesse caso volta a carregá-la). */
@@ -292,7 +294,7 @@
     box.className = 'alert-card kind-' + (n.kind || 'info');
     box.setAttribute('role', 'status');
     box.innerHTML = '<span class="alert-ico">' + ic(KIND_ICON[n.kind] || 'bell', 22) + '</span><div class="alert-main"><strong>' + esc(n.title) + '</strong>' + (n.body ? '<span class="alert-b">' + esc(n.body) + '</span>' : '') +
-      '<div class="alert-actions">' + (n.order_id ? '<button class="btn btn-sm" type="button" data-a="open">Ver encomenda</button>' : '') + '</div>' +
+      '<div class="alert-actions">' + (n.order_id ? '<button class="btn btn-sm" type="button" data-a="open">Ver encomenda</button>' : (KIND_ROUTE[n.kind] ? '<button class="btn btn-sm" type="button" data-a="route">Abrir</button>' : '')) + '</div>' +
       '<div class="alert-reject" hidden><input class="gate-input" type="text" maxlength="200" placeholder="Motivo da recusa (o cliente vê)" aria-label="Motivo da recusa"><button class="btn btn-sm btn-danger" type="button" data-a="no-send">Recusar pagamento</button></div>' +
       '<div class="alert-err" role="alert" hidden></div></div><button class="alert-x" type="button" data-a="close" aria-label="Fechar aviso">' + ic('x', 18) + '</button>';
     host.appendChild(box);
@@ -314,6 +316,7 @@
       var a = b.getAttribute('data-a');
       if (a === 'close') { dismissAlert(box); }
       else if (a === 'open') { openOrder(n.order_id, n.id); dismissAlert(box); }
+      else if (a === 'route') { bellMark('&id=eq.' + encodeURIComponent(n.id)); window.location.hash = '#' + KIND_ROUTE[n.kind]; dismissAlert(box); }
       else if (a === 'ok') { review('confirmed', null); }
       else if (a === 'no') { box.querySelector('.alert-reject').hidden = false; acts.hidden = true; box.querySelector('.alert-reject input').focus(); }
       else if (a === 'no-send') {

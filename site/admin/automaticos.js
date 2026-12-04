@@ -1,0 +1,356 @@
+/* MOVA Administração · Automáticos.
+   1) AVISOS AUTOMÁTICOS: interruptores para os avisos que a MOVA envia sozinha (novidades de lojas e produtos, mudança de festa,
+      novo cliente e nova avaliação para o administrador). Ficam guardados em public.auto_settings (uma só linha).
+      Os avisos de compra e de pagamento são sempre automáticos e não têm interruptor.
+   2) AVISOS PROGRAMADOS: o administrador escreve o texto, escolhe a hora (hora de Luanda), os dias da semana e quem recebe.
+      Em public.scheduled_notifications. Um relógio do Supabase (pg_cron, de minuto a minuto) envia-os à hora, uma vez por dia,
+      dentro da app e no ecrã do telemóvel de quem ativou as notificações. */
+(function () {
+  'use strict';
+  var A = window.MovaAdmin;
+  if (!A) { return; }
+  var esc = A.esc, ic = A.ic, api = A.api, toast = A.toast;
+
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var AUDIENCES = [
+    { id: 'all', label: 'Todos os clientes' },
+    { id: 'new', label: 'Quem ainda não comprou' },
+    { id: 'inactive', label: 'Quem não compra há 30 dias' },
+    { id: 'top', label: 'Melhores clientes (20)' },
+    { id: 'one', label: 'Um cliente' }
+  ];
+  var AUD_LABEL = {};
+  AUDIENCES.forEach(function (a) { AUD_LABEL[a.id] = a.label; });
+  var DAYS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']];
+  // Modelos para começar depressa. O texto é só um ponto de partida: o administrador escreve o que quiser.
+  var TEMPLATES = [
+    { name: 'Pequeno-almoço', time: '07:00', title: 'Bom dia! Já tomaste o pequeno-almoço?', body: 'Pede o teu pequeno-almoço na MOVA e recebe em casa.' },
+    { name: 'Almoço', time: '12:00', title: 'Bateu aquela fome?', body: 'Hora de almoço! Pede na MOVA e recebe em casa.' },
+    { name: 'Lanche', time: '16:00', title: 'Que tal um lanche?', body: 'Pede o teu lanche na MOVA. Tudo perto. Tudo chega.' },
+    { name: 'Jantar', time: '20:00', title: 'Hora de jantar!', body: 'Bateu aquela fome? Pede o jantar na MOVA e recebe em casa.' }
+  ];
+
+  function alive(el) { return !!(el && document.body.contains(el)); }
+  function two(n) { return ('0' + n).slice(-2); }
+  function clean(q) { return String(q || '').replace(/[*%,()\\]/g, ' ').trim().slice(0, 40); }
+  function custTitle(c) { return (c.full_name || c.phone || 'Cliente') + (c.full_name && c.phone ? ' · ' + c.phone : ''); }
+  function hhmm(t) { return String(t || '').slice(0, 5); }
+  /* Hora e dia de hoje em Luanda (independente do fuso do computador do administrador). */
+  function luanda() {
+    try {
+      var p = {};
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Luanda', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+        .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+      return { date: p.year + '-' + p.month + '-' + p.day, time: p.hour + ':' + p.minute };
+    } catch (e) {
+      var d = new Date(Date.now() + 3600000);   // Luanda = UTC+1, sem horário de verão
+      return { date: d.toISOString().slice(0, 10), time: two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()) };
+    }
+  }
+  function daysText(days) {
+    var d = (days || []).slice().sort();
+    if (d.length === 7) { return 'Todos os dias'; }
+    if (d.join() === '1,2,3,4,5') { return 'Segunda a sexta'; }
+    if (d.join() === '6,7') { return 'Fim de semana'; }
+    return d.map(function (n) { return DAYS[n - 1] ? DAYS[n - 1][1] : ''; }).join(', ');
+  }
+  function ago(iso) {
+    var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (isNaN(m)) { return ''; }
+    if (m < 1) { return 'agora mesmo'; }
+    if (m < 60) { return 'há ' + m + ' min'; }
+    return 'há ' + Math.round(m / 60) + ' h';
+  }
+  function whenText(r) {
+    if (!r.last_run_at) { return 'Ainda não foi enviado.'; }
+    var d = new Date(r.last_run_at), t = luanda().date;
+    var when = r.last_run_on === t ? 'Hoje' : (two(d.getDate()) + '/' + two(d.getMonth() + 1));
+    return 'Último envio: ' + when + ' às ' + two(d.getHours()) + ':' + two(d.getMinutes()) + (r.last_error ? ' — não enviado: ' + r.last_error : ' · ' + (r.last_recipients || 0) + (r.last_recipients === 1 ? ' cliente' : ' clientes'));
+  }
+
+  function view(el) {
+    var S = { set: null, list: null, err: '', editing: null, f: null, busy: false, count: null, confirmDel: '' };
+    var stores = null, cTimer = null, pTimer = null, countSeq = 0;
+
+    el.innerHTML =
+      '<div class="mod-head"><div><h2 class="mod-title">Automáticos</h2>' +
+      '<p class="card-sub">O que a MOVA avisa sozinha e os avisos que tu programas por hora (pequeno-almoço, almoço, jantar…).</p></div></div>' +
+      '<div id="au-wrap"><p class="card-sub" role="status">A carregar…</p></div>';
+    var body = el.querySelector('#au-wrap');
+
+    /* ---------- dados ---------- */
+    function load() {
+      Promise.all([
+        api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,last_run_at,last_error&limit=1'),
+        api('GET', '/rest/v1/scheduled_notifications?select=*&order=send_time.asc,name.asc&limit=100')
+      ]).then(function (rs) {
+        if (!alive(body)) { return; }
+        var a = rs[0], b = rs[1];
+        if (!a.ok || !Array.isArray(a.data) || !a.data[0]) { body.innerHTML = '<div class="empty"><p>' + esc(a.error || 'Não foi possível carregar os avisos automáticos.') + '</p></div>'; return; }
+        S.set = a.data[0];
+        S.list = b.ok && Array.isArray(b.data) ? b.data : [];
+        S.err = b.ok ? '' : (b.error || 'Não foi possível carregar os avisos programados.');
+        paint();
+      });
+    }
+
+    function saveSetting(key, value) {
+      var patch = {}; patch[key] = value; patch.updated_at = new Date().toISOString();
+      S.set[key] = value;
+      api('PATCH', '/rest/v1/auto_settings?id=eq.true', { body: patch, prefer: 'return=minimal' }).then(function (r) {
+        if (!alive(body)) { return; }
+        if (r.ok) { toast(value ? 'Ligado.' : 'Desligado.'); } else { S.set[key] = !value; S.err = r.error || 'Não foi possível guardar.'; paint(); }
+      });
+    }
+
+    /* ---------- desenho ---------- */
+    function clockLine() {
+      var s = S.set;
+      if (!s.last_run_at) { return '<p class="au-clock au-bad" role="status">O relógio automático ainda não correu. Se isto continuar, avisa-me.</p>'; }
+      var late = Date.now() - new Date(s.last_run_at).getTime() > 12 * 60000;
+      return '<p class="au-clock ' + (late || s.last_error ? 'au-bad' : 'au-ok') + '" role="status">' +
+        (late ? 'O relógio automático parece parado (última verificação ' + ago(s.last_run_at) + '). Os avisos programados não saem até voltar.' :
+          'Relógio automático a funcionar (última verificação ' + ago(s.last_run_at) + ').') +
+        (s.last_error ? ' Erro: ' + esc(s.last_error) : '') + '</p>';
+    }
+    function check(key, title, text) {
+      return '<label class="ap-check au-row"><input type="checkbox" data-set="' + key + '"' + (S.set[key] ? ' checked' : '') + '> <span><strong>' + title + '</strong><br><span class="fhint" style="margin:0">' + text + '</span></span></label>';
+    }
+    function itemHtml(r) {
+      var inactive = !r.is_active;
+      return '<li class="au-item' + (inactive ? ' au-off' : '') + '"><div class="au-time">' + esc(hhmm(r.send_time)) + '</div><div class="au-main">' +
+        '<div class="au-name"><strong>' + esc(r.name) + '</strong> <span class="tag ' + (inactive ? 'tag-off' : 'tag-ok') + '">' + (inactive ? 'Pausado' : 'Ativo') + '</span></div>' +
+        '<div class="au-msg">“' + esc(r.title) + '”</div>' +
+        '<div class="fhint" style="margin:2px 0 0">' + esc(daysText(r.days)) + ' · ' + esc(AUD_LABEL[r.audience] || r.audience) + '</div>' +
+        '<div class="fhint" style="margin:2px 0 0">' + esc(whenText(r)) + '</div>' +
+        '<div class="au-actions"><button class="mini" type="button" data-edit="' + esc(r.id) + '">Editar</button>' +
+        '<button class="mini" type="button" data-toggle="' + esc(r.id) + '">' + (inactive ? 'Ativar' : 'Pausar') + '</button>' +
+        '<button class="mini' + (S.confirmDel === r.id ? ' au-del' : '') + '" type="button" data-del="' + esc(r.id) + '">' + (S.confirmDel === r.id ? 'Toca outra vez para eliminar' : 'Eliminar') + '</button></div>' +
+        '</div></li>';
+    }
+    function paint() {
+      var s = S.set;
+      body.innerHTML =
+        '<div class="gate-error form-error" role="alert"' + (S.err ? '' : ' hidden') + '>' + esc(S.err) + '</div>' + clockLine() +
+        '<section class="card" aria-labelledby="h-auto"><div class="card-head"><h2 class="card-title" id="h-auto">Avisos automáticos</h2></div>' +
+        '<p class="fhint" style="margin-top:0">Estes avisos saem sozinhos, na app e no ecrã do telemóvel de quem ativou as notificações. Os clientes nunca recebem novidades nem avisos de festa entre as 21h e as 7h.</p>' +
+        '<div class="au-checks">' +
+        check('news_enabled', 'Loja nova e produto novo (para os clientes)', 'Quando acrescentas uma loja ou produtos, os clientes recebem o aviso 10 minutos depois de acabares de editar. Vários de uma vez saem num só aviso. Tocar abre a loja ou o produto.') +
+        check('season_enabled', 'Mudança de festa do site (para os clientes)', 'Quando ligas uma festa em «Festas e aparência» (Natal, Dia da Mulher…), os clientes recebem uma só vez a tua mensagem da festa.') +
+        check('admin_extra_enabled', 'Novo cliente e nova avaliação (para ti)', 'Recebes um aviso no sino do painel e no telemóvel quando alguém cria conta ou avalia uma loja.') +
+        '</div>' +
+        '<h3 class="au-sub">Sempre ligados</h3><ul class="au-fixed">' +
+        '<li><strong>Para ti:</strong> nova encomenda, comprovativo recebido, pagamento recebido (o que aprovaste) e quando o cliente confirma ou diz que não recebeu.</li>' +
+        '<li><strong>Para o cliente:</strong> compra registada, comprovativo enviado, pagamento confirmado ou recusado, encomenda a ser preparada, a caminho e entregue.</li>' +
+        '<li><strong>Cupões:</strong> ao criar um cupão, a caixa «Avisar agora» avisa os clientes escolhidos (ou todos).</li></ul></section>' +
+        '<section class="card" aria-labelledby="h-prog"><div class="card-head"><h2 class="card-title" id="h-prog">Avisos programados</h2>' +
+        '<button class="btn btn-sm" type="button" id="au-new">' + ic('bell', 16) + ' Novo aviso programado</button></div>' +
+        '<p class="fhint" style="margin-top:0">Tu escreves o texto e escolhes a hora (hora de Luanda), os dias e quem recebe. Sai uma vez por dia à hora marcada.</p>' +
+        (S.list.length ? '<ul class="au-list">' + S.list.map(itemHtml).join('') + '</ul>' :
+          '<div class="empty"><h3>Ainda não programaste nenhum aviso</h3><p>Começa por um modelo: pequeno-almoço às 7h, almoço às 12h ou jantar às 20h.</p></div>') +
+        '</section>' +
+        '<div id="au-form"></div>';
+
+      body.querySelectorAll('[data-set]').forEach(function (c) { c.onchange = function () { saveSetting(c.getAttribute('data-set'), c.checked); }; });
+      body.querySelector('#au-new').onclick = function () { openForm(null); };
+      body.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { openForm(b.getAttribute('data-edit')); }; });
+      body.querySelectorAll('[data-toggle]').forEach(function (b) { b.onclick = function () { toggle(b.getAttribute('data-toggle')); }; });
+      body.querySelectorAll('[data-del]').forEach(function (b) {
+        b.onclick = function () {
+          var id = b.getAttribute('data-del');
+          if (S.confirmDel !== id) { S.confirmDel = id; paint(); window.setTimeout(function () { if (S.confirmDel === id) { S.confirmDel = ''; if (alive(body) && !S.editing) { paint(); } } }, 4000); return; }
+          remove(id);
+        };
+      });
+      if (S.editing) { paintForm(); }
+    }
+
+    /* ---------- ações na lista ---------- */
+    function find(id) { return (S.list || []).filter(function (x) { return x.id === id; })[0]; }
+    // Se a hora de hoje já passou, o primeiro envio é amanhã (para não sair logo ao criar, editar ou ativar).
+    function skipToday(sendTime) { var n = luanda(); return hhmm(sendTime) <= n.time ? n.date : null; }
+    function toggle(id) {
+      var r = find(id); if (!r) { return; }
+      var patch = { is_active: !r.is_active };
+      if (patch.is_active) { var sk = skipToday(r.send_time); if (sk && r.last_run_on !== sk) { patch.last_run_on = sk; } }
+      api('PATCH', '/rest/v1/scheduled_notifications?id=eq.' + encodeURIComponent(id), { body: patch, prefer: 'return=minimal' }).then(function (x) {
+        if (!alive(body)) { return; }
+        if (x.ok) { toast(patch.is_active ? 'Aviso ativado.' : 'Aviso pausado.'); load(); } else { S.err = x.error || 'Não foi possível guardar.'; paint(); }
+      });
+    }
+    function remove(id) {
+      api('DELETE', '/rest/v1/scheduled_notifications?id=eq.' + encodeURIComponent(id), { prefer: 'return=minimal' }).then(function (x) {
+        if (!alive(body)) { return; }
+        S.confirmDel = '';
+        if (x.ok) { S.editing = null; toast('Aviso eliminado.'); load(); } else { S.err = x.error || 'Não foi possível eliminar.'; paint(); }
+      });
+    }
+
+    /* ---------- formulário ---------- */
+    function openForm(id) {
+      var r = id ? find(id) : null;
+      var dest = 'main', store = '', product = '';
+      if (r && r.link) {
+        var m = /^Restaurante\.dc\.html\?loja=(.+)$/.exec(r.link), p = /^Produto\.dc\.html\?produto=(.+)$/.exec(r.link);
+        if (m) { dest = 'store'; store = m[1]; } else if (p) { dest = 'product'; product = p[1]; } else if (r.link !== 'Main.dc.html') { dest = 'main'; }
+      }
+      S.editing = id || 'new'; S.confirmDel = ''; S.count = null;
+      S.f = r ? { name: r.name, title: r.title, body: r.body, time: hhmm(r.send_time), days: (r.days || []).slice(), audience: r.audience, customer: r.customer_id || '', customerLabel: '', dest: dest, store: store, product: product, active: r.is_active, err: '' }
+              : { name: '', title: '', body: '', time: '12:00', days: [1, 2, 3, 4, 5, 6, 7], audience: 'all', customer: '', customerLabel: '', dest: 'main', store: '', product: '', active: true, err: '' };
+      paint();
+      var host = body.querySelector('#au-form'); if (host) { host.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    }
+    function paintForm() {
+      var f = S.f, host = body.querySelector('#au-form');
+      host.innerHTML =
+        '<section class="card au-formcard" aria-labelledby="h-af"><div class="card-head"><h2 class="card-title" id="h-af">' + (S.editing === 'new' ? 'Novo aviso programado' : 'Editar aviso programado') + '</h2></div>' +
+        '<form class="form" id="au-f" novalidate><div class="gate-error form-error" id="au-ferr" role="alert"' + (f.err ? '' : ' hidden') + '>' + esc(f.err) + '</div>' +
+        (S.editing === 'new' ? '<div class="fld full"><span class="gate-label">Começar por um modelo</span><div class="au-tpl">' +
+          TEMPLATES.map(function (t, i) { return '<button class="mini" type="button" data-tpl="' + i + '">' + esc(t.name) + ' · ' + t.time + '</button>'; }).join('') + '</div></div>' : '') +
+        '<div class="fld full"><label class="gate-label" for="au-name">Nome (só tu vês)</label><input class="gate-input" id="au-name" type="text" maxlength="60" value="' + esc(f.name) + '" placeholder="Ex.: Almoço" autocomplete="off"></div>' +
+        '<div class="fld full"><label class="gate-label" for="au-title">Título do aviso <span class="req">*</span></label><input class="gate-input" id="au-title" type="text" maxlength="80" value="' + esc(f.title) + '" placeholder="Ex.: Bateu aquela fome?" autocomplete="off"></div>' +
+        '<div class="fld full"><label class="gate-label" for="au-body">Mensagem <span class="req">*</span></label><textarea class="gate-input" id="au-body" maxlength="300" rows="3" placeholder="Ex.: Hora de almoço! Pede na MOVA e recebe em casa.">' + esc(f.body) + '</textarea><p class="fhint">Até 300 letras.</p></div>' +
+        '<div class="fld"><label class="gate-label" for="au-time">Hora (Luanda)</label><input class="gate-input" id="au-time" type="time" value="' + esc(f.time) + '" required></div>' +
+        '<div class="fld"><label class="gate-label" for="au-aud">Quem recebe</label><select class="gate-input" id="au-aud">' +
+          AUDIENCES.map(function (a) { return '<option value="' + a.id + '"' + (f.audience === a.id ? ' selected' : '') + '>' + esc(a.label) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="fld full"><span class="gate-label">Dias</span><div class="au-days" role="group" aria-label="Dias da semana">' +
+          DAYS.map(function (d) { return '<button class="au-day' + (f.days.indexOf(d[0]) >= 0 ? ' on' : '') + '" type="button" data-day="' + d[0] + '" aria-pressed="' + (f.days.indexOf(d[0]) >= 0) + '">' + d[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="fld full" id="au-one"' + (f.audience === 'one' ? '' : ' hidden') + '><label class="gate-label" for="au-cq">Cliente</label>' +
+          '<input class="gate-input" id="au-cq" type="search" placeholder="Pesquisar por nome ou telemóvel" maxlength="40" autocomplete="off">' +
+          '<select class="gate-input nt-gap" id="au-cs" aria-label="Escolher cliente"><option value="">' + (f.customer ? 'Cliente já escolhido (pesquisa para mudar)' : 'Pesquisa acima para escolher') + '</option></select></div>' +
+        '<p class="nt-count" id="au-count" role="status" aria-live="polite"></p>' +
+        '<div class="fld full"><label class="gate-label" for="au-dest">Ao tocar no aviso, abre</label><select class="gate-input" id="au-dest">' +
+          '<option value="main"' + (f.dest === 'main' ? ' selected' : '') + '>O início da app</option><option value="store"' + (f.dest === 'store' ? ' selected' : '') + '>Uma loja</option><option value="product"' + (f.dest === 'product' ? ' selected' : '') + '>Um produto</option></select></div>' +
+        '<div class="fld full" id="au-store"' + (f.dest === 'store' ? '' : ' hidden') + '><label class="gate-label" for="au-ss">Loja</label><select class="gate-input" id="au-ss"><option value="">A carregar…</option></select></div>' +
+        '<div class="fld full" id="au-prod"' + (f.dest === 'product' ? '' : ' hidden') + '><label class="gate-label" for="au-pq">Produto</label>' +
+          '<input class="gate-input" id="au-pq" type="search" placeholder="Pesquisar produto pelo nome" maxlength="40" autocomplete="off">' +
+          '<select class="gate-input nt-gap" id="au-ps" aria-label="Escolher produto"><option value="">' + (f.product ? 'Produto já escolhido (pesquisa para mudar)' : 'Pesquisa acima para escolher') + '</option></select></div>' +
+        '<div class="fld full"><label class="ap-check"><input type="checkbox" id="au-act"' + (f.active ? ' checked' : '') + '> <span>Ativo (sai nos dias e hora escolhidos)</span></label>' +
+          '<p class="fhint">Se a hora de hoje já passou, o primeiro envio é amanhã.</p></div>' +
+        '<div class="form-actions"><button class="btn btn-sm" type="submit" id="au-save"' + (S.busy ? ' disabled' : '') + '>Guardar aviso programado</button><button class="btn btn-sm btn-ghost" type="button" id="au-cancel">Cancelar</button></div>' +
+        '</form></section>';
+
+      var q = function (id) { return host.querySelector('#' + id); };
+      var F = { name: q('au-name'), title: q('au-title'), body: q('au-body'), time: q('au-time'), aud: q('au-aud'), one: q('au-one'), cq: q('au-cq'), cs: q('au-cs'), dest: q('au-dest'),
+        storeBox: q('au-store'), ss: q('au-ss'), prodBox: q('au-prod'), pq: q('au-pq'), ps: q('au-ps'), act: q('au-act'), err: q('au-ferr'), count: q('au-count') };
+
+      host.querySelectorAll('[data-tpl]').forEach(function (b) {
+        b.onclick = function () {
+          var t = TEMPLATES[+b.getAttribute('data-tpl')];
+          f.name = t.name; f.title = t.title; f.body = t.body; f.time = t.time;
+          F.name.value = f.name; F.title.value = f.title; F.body.value = f.body; F.time.value = f.time;
+        };
+      });
+      host.querySelectorAll('[data-day]').forEach(function (b) {
+        b.onclick = function () {
+          var d = +b.getAttribute('data-day'), i = f.days.indexOf(d);
+          if (i >= 0) { f.days.splice(i, 1); } else { f.days.push(d); }
+          b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', String(i < 0));
+        };
+      });
+      F.name.oninput = function () { f.name = F.name.value; };
+      F.title.oninput = function () { f.title = F.title.value; };
+      F.body.oninput = function () { f.body = F.body.value; };
+      F.time.onchange = function () { f.time = F.time.value; };
+      F.act.onchange = function () { f.active = F.act.checked; };
+
+      function paintCount() {
+        if (f.audience === 'one' && !f.customer) { F.count.textContent = ''; return; }
+        F.count.textContent = S.count === null ? '' : (S.count === 0 ? 'Neste momento não há clientes neste grupo.' : 'Neste momento chegava a ' + S.count + (S.count === 1 ? ' cliente.' : ' clientes.'));
+      }
+      function loadCount() {
+        var seq = ++countSeq;
+        if (f.audience === 'one' && !f.customer) { S.count = null; paintCount(); return; }
+        api('POST', '/rest/v1/rpc/admin_notify_count', { body: { p_audience: f.audience, p_customer: f.audience === 'one' ? f.customer : null } }).then(function (r) {
+          if (!alive(host) || seq !== countSeq) { return; }
+          S.count = r.ok && typeof r.data === 'number' ? r.data : null; paintCount();
+        });
+      }
+      F.aud.onchange = function () {
+        f.audience = F.aud.value; F.one.hidden = f.audience !== 'one';
+        if (f.audience === 'one' && F.cs.options.length < 2 && !f.customer) { searchCustomers(); }
+        loadCount();
+      };
+      function searchCustomers() {
+        api('POST', '/rest/v1/rpc/admin_customers', { body: { p_search: clean(F.cq.value) || null, p_sort: 'recent', p_limit: 8, p_offset: 0 } }).then(function (r) {
+          if (!alive(host)) { return; }
+          var list = r.ok && Array.isArray(r.data) ? r.data : [];
+          F.cs.innerHTML = (list.length ? '<option value="">Escolhe um cliente</option>' : '<option value="">Nenhum cliente encontrado</option>') +
+            list.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === f.customer ? ' selected' : '') + '>' + esc(custTitle(c)) + '</option>'; }).join('');
+        });
+      }
+      F.cq.oninput = function () { window.clearTimeout(cTimer); cTimer = window.setTimeout(searchCustomers, 300); };
+      F.cs.onchange = function () { f.customer = F.cs.value; loadCount(); };
+
+      function paintStores() {
+        F.ss.innerHTML = '<option value="">' + ((stores || []).length ? 'Escolhe uma loja' : 'Não há lojas ativas') + '</option>' +
+          (stores || []).map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === f.store ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
+      }
+      function ensureStores() {
+        if (stores) { paintStores(); return; }
+        api('GET', '/rest/v1/stores?select=id,name&is_active=eq.true&order=name.asc&limit=200').then(function (r) {
+          if (!alive(host)) { return; }
+          stores = r.ok && Array.isArray(r.data) ? r.data : []; paintStores();
+        });
+      }
+      function searchProducts() {
+        var qq = clean(F.pq.value);
+        api('GET', '/rest/v1/products?select=id,name,stores(name)&is_available=eq.true' + (qq ? '&name=ilike.' + encodeURIComponent('*' + qq + '*') : '') + '&order=name.asc&limit=15').then(function (r) {
+          if (!alive(host)) { return; }
+          var list = r.ok && Array.isArray(r.data) ? r.data : [];
+          F.ps.innerHTML = (list.length ? '<option value="">Escolhe um produto</option>' : '<option value="">Nenhum produto encontrado</option>') +
+            list.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === f.product ? ' selected' : '') + '>' + esc(p.name + (p.stores && p.stores.name ? ' · ' + p.stores.name : '')) + '</option>'; }).join('');
+        });
+      }
+      F.pq.oninput = function () { window.clearTimeout(pTimer); pTimer = window.setTimeout(searchProducts, 300); };
+      F.ps.onchange = function () { f.product = F.ps.value; };
+      F.ss.onchange = function () { f.store = F.ss.value; };
+      F.dest.onchange = function () {
+        f.dest = F.dest.value; F.storeBox.hidden = f.dest !== 'store'; F.prodBox.hidden = f.dest !== 'product';
+        if (f.dest === 'store') { ensureStores(); }
+        if (f.dest === 'product' && F.ps.options.length < 2) { searchProducts(); }
+      };
+      if (f.dest === 'store') { ensureStores(); }
+      if (f.dest === 'product') { searchProducts(); }
+      if (f.audience === 'one' && !f.customer) { searchCustomers(); }
+      loadCount();
+
+      q('au-cancel').onclick = function () { S.editing = null; S.f = null; paint(); };
+      q('au-f').onsubmit = function (e) {
+        e.preventDefault();
+        var link = f.dest === 'store' ? (UUID.test(f.store) ? 'Restaurante.dc.html?loja=' + f.store : null) : (f.dest === 'product' ? (UUID.test(f.product) ? 'Produto.dc.html?produto=' + f.product : null) : 'Main.dc.html');
+        var problem = '';
+        if (!f.title.trim()) { problem = 'Escreve o título do aviso.'; }
+        else if (!f.body.trim()) { problem = 'Escreve a mensagem do aviso.'; }
+        else if (!/^\d{2}:\d{2}$/.test(f.time || '')) { problem = 'Escolhe a hora do envio.'; }
+        else if (!f.days.length) { problem = 'Escolhe pelo menos um dia da semana.'; }
+        else if (f.audience === 'one' && !UUID.test(f.customer)) { problem = 'Escolhe o cliente que vai receber o aviso.'; }
+        else if (f.dest === 'store' && !link) { problem = 'Escolhe a loja que o aviso deve abrir, ou muda para «O início da app».'; }
+        else if (f.dest === 'product' && !link) { problem = 'Escolhe o produto que o aviso deve abrir, ou muda para «O início da app».'; }
+        if (problem) { f.err = problem; F.err.textContent = problem; F.err.hidden = false; F.err.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+        var payload = {
+          name: (f.name.trim() || f.title.trim()).slice(0, 60), title: f.title.trim().slice(0, 80), body: f.body.trim().slice(0, 300), link: link,
+          audience: f.audience, customer_id: f.audience === 'one' ? f.customer : null, send_time: f.time + ':00',
+          days: f.days.slice().sort(), is_active: f.active
+        };
+        var old = S.editing === 'new' ? null : find(S.editing);
+        var sk = f.active ? skipToday(f.time) : null;
+        if (sk && (!old || old.last_run_on !== sk)) { payload.last_run_on = sk; }
+        S.busy = true; q('au-save').disabled = true;
+        var req = S.editing === 'new'
+          ? api('POST', '/rest/v1/scheduled_notifications', { body: payload, prefer: 'return=minimal' })
+          : api('PATCH', '/rest/v1/scheduled_notifications?id=eq.' + encodeURIComponent(S.editing), { body: payload, prefer: 'return=minimal' });
+        req.then(function (x) {
+          S.busy = false;
+          if (!alive(body)) { return; }
+          if (x.ok) { S.editing = null; S.f = null; toast('Aviso programado guardado.'); load(); }
+          else { f.err = x.error || 'Não foi possível guardar. Tenta de novo.'; paintForm(); }
+        });
+      };
+    }
+
+    load();
+  }
+
+  A.register('automaticos', { mount: function (el) { view(el); } });
+})();

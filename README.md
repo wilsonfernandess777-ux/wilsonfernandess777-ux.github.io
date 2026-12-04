@@ -282,6 +282,18 @@ Cada aviso novo dentro da app (tabela `notifications`) que **não** pertence a u
 3. Cada aviso tem a sua `tag` (vários avisos empilham em vez de se substituírem) e abre o destino certo ao tocar.
 - Ficheiros: migração `20261203202313_avisos_automaticos_e_cupoes.sql`, `supabase/functions/notify-push/index.ts`, `site/notificacoes.js` (ícone «compra registada»).
 
+## Avisos automáticos para o admin e para os clientes, e avisos programados (Etapa 10c)
+
+Tudo corre dentro do Supabase, sem servidor extra. Um relógio (`pg_cron`, tarefa `mova-automatico`, de minuto a minuto) chama `private.run_automatic()`, que corre três tarefas independentes (um erro numa não pára as outras; o estado e o último erro ficam em `auto_settings`):
+
+1. **Para o administrador** (gatilhos; nunca bloqueiam a operação que os origina): **Pagamento recebido** (quando um pagamento passa a confirmado, um aviso por compra com o total e os códigos), **Novo cliente** e **Nova avaliação** (estes dois com interruptor). Os avisos abrem a página certa do painel (`admin/#encomendas/<id>`, `#clientes`, `#avaliacoes`) e, no sino, ícones e destino próprios.
+2. **Para os clientes, novidades** (`private.flush_news`): loja nova (só se tiver pelo menos um produto disponível) e produtos novos (um aviso por loja; muitas novidades de uma vez viram um só «Novidades na MOVA»). Esperam 10 minutos depois da última edição, nunca saem entre as 21h e as 7h (Luanda) e o que já existia ficou marcado como anunciado (`announced_at`), sem rajada. Tocar abre a loja ou o produto.
+3. **Para os clientes, festa do site** (`private.flush_season`): ao ligar uma festa em «Festas e aparência», sai uma só vez a mensagem da festa (a que o admin escreveu, ou a padrão). Respeita as datas de início e fim.
+4. **Avisos programados** (`scheduled_notifications`, página **Automáticos** do painel): o admin escreve título e mensagem e escolhe hora (Luanda), dias da semana, público (todos, novos, inativos, melhores, um cliente) e o destino ao tocar. Sai uma vez por dia, dentro de uma janela de 2 horas a partir da hora marcada. Se a hora de hoje já passou ao criar, editar ou ativar, o primeiro envio é amanhã. Se a loja ou o produto da ligação deixar de existir, o aviso não sai e o painel mostra o motivo.
+- Interruptores (tabela `auto_settings`): novidades, festa, novo cliente/avaliação. Os avisos de compra e pagamento ficam sempre ligados.
+- Os avisos novos seguem para o telemóvel pelo mesmo gatilho `notifications_push` da Etapa 10b (`kind` = `news` e `promo` para os automáticos).
+- Ficheiros: migrações `20261204113217_avisos_automaticos_2.sql`, `20261204113339_relogio_automatico.sql` e a de destinos do admin; `site/admin/automaticos.js`, `site/admin/admin.js` (sino), `site/admin/admin.css`.
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de

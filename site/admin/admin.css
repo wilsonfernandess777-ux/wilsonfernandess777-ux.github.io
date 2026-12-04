@@ -604,3 +604,30 @@ iframe#nl-badge-frame { display: none !important; }
 .cpk-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .cpk-list { margin-top: 8px; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; background: var(--card, #fff); }
 .cpk-row { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+
+/* Automáticos: avisos programados */
+.au-clock { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; font-size: 13px; font-weight: 700; }
+.au-ok { background: var(--ok-tint); color: var(--ok-ink); }
+.au-bad { background: var(--bad-tint); color: var(--bad-ink); }
+.au-checks { display: grid; gap: 14px; margin: 6px 0 4px; }
+.au-row { padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; }
+.au-sub { margin: 20px 0 8px; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
+.au-fixed { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+.au-fixed strong { color: var(--fg); }
+.au-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+.au-item { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.au-item.au-off { opacity: 0.72; }
+.au-time { flex: none; min-width: 66px; text-align: center; padding: 10px 8px; border-radius: 14px; background: var(--brand-tint); color: var(--brand-ink); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.au-main { min-width: 0; flex: 1; }
+.au-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.au-msg { margin-top: 4px; font-size: 14px; color: var(--fg); overflow-wrap: anywhere; }
+.au-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.au-del { background: var(--bad-tint); color: var(--bad-ink); }
+.au-tpl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.au-days { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.au-day { min-width: 52px; min-height: 42px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.au-day.on { background: var(--brand-ink); border-color: var(--brand-ink); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .au-day.on { color: #1B1233; } }
+:root[data-theme="dark"] .au-day.on { color: #1B1233; }
+.au-formcard { margin-top: 18px; }
+@media (max-width: 520px) { .au-item { flex-direction: column; } .au-time { align-self: flex-start; } }
