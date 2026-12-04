@@ -79,13 +79,19 @@ writeFileSync(
     'window.MOVA_CONFIG = Object.freeze(' + JSON.stringify({ supabaseUrl: url, supabaseKey: key }) + ');\n'
 );
 
-// ---------------------------------------------------------------- 4. verificações
 const walk = (dir) =>
   readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
 const files = walk(out);
+const htmlFiles = files.filter((file) => file.endsWith('.html'));
+for (const file of htmlFiles) {
+  const html = readFileSync(file, 'utf8');
+  writeFileSync(file, html.replace(/<head\b[^>]*>/i, '$&\n<link rel="stylesheet" href="/netlify-badge.css">'));
+}
+
+// ---------------------------------------------------------------- 4. verificações
 const rel = (p) => relative(out, p).split('\\').join('/');
 const problems = [];
 
@@ -113,7 +119,7 @@ for (const s of ['Main', 'Restaurante', 'Produto', 'Carrinho', 'Categorias', 'Pe
 }
 
 // Imagens do logótipo e ícones referenciados nas páginas têm de existir.
-for (const p of files.filter((x) => /\.html$/.test(x))) {
+for (const p of htmlFiles) {
   const text = readFileSync(p, 'utf8');
   for (const m of text.matchAll(/(?:src|href)="(\/(?:brand\/[A-Za-z0-9._-]+|favicon\.ico|apple-touch-icon\.png))"/g)) {
     if (!existsSync(join(out, m[1].slice(1)))) problems.push(rel(p) + ' referencia ' + m[1] + ', que não existe');
