@@ -1,7 +1,10 @@
 /* MOVA · Entrar / Criar conta (cliente) — com NÚMERO DE TELEMÓVEL (sem Gmail).
    - Criar conta: número + palavra-passe (+ nome opcional), pela Edge Function "customer-signup" (ação "create").
    - Entrar: número + palavra-passe, pela mesma função (ação "login"); devolve a sessão do Supabase Auth.
-     Sem confirmação por SMS/e-mail e sem recuperação de palavra-passe. Só se usa a chave PÚBLICA de /config.js.
+     Sem SMS e sem recuperação de palavra-passe. Só se usa a chave PÚBLICA de /config.js.
+   - Confirmação do e-mail: quando o administrador liga o Gmail (e o teste correu bem), quem CRIA conta escreve o Gmail e confirma-o com um código
+     de 6 números antes de entrar (a sessão só é guardada depois de confirmar). Quem ainda não confirmou e volta a entrar passa pelo mesmo passo.
+     Se o Gmail estiver desligado, nada disto aparece. O servidor também recusa compras a quem ainda tem de confirmar.
    - A sessão fica guardada no navegador (localStorage) até o cliente terminar a sessão, e o último número
      usado fica sugerido ao voltar. Os campos têm os atributos "autocomplete" certos para o navegador
      oferecer guardar o número e a palavra-passe. */
@@ -130,6 +133,29 @@
       return res.ok && res.data && res.data.ok === true ? { ok: true } : { error: (res.data && res.data.error) || 'fallback' };
     });
   }
+
+  /* ---- confirmação do e-mail (código por Gmail) */
+  var EMAILRE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+  function rpcWith(token, name, args) {
+    return window.fetch(CFG.supabaseUrl + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (token || CFG.supabaseKey), 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {})
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
+        return { ok: r.ok, status: r.status, data: d };
+      });
+    }, function () { return { ok: false, status: 0, data: null, network: true }; });
+  }
+  /* Pergunta ao servidor (sem sessão) se deve pedir o e-mail a quem cria conta. */
+  var gateP = rpcWith(null, 'email_confirmation_required', {}).then(function (r) { return r.ok && r.data === true; }, function () { return false; });
+  gateP.then(function (on) {
+    if (!on) { return; }
+    $('su-mail-box').hidden = false;
+    $('su-hint').textContent = 'Mínimo de 8 caracteres. Guarda bem a palavra-passe: por agora não há recuperação.';
+  });
+
   function rememberPhone(p) { try { window.localStorage.setItem(LAST, p); } catch (e) { /* sem memória */ } }
   function lastPhone() { try { return window.localStorage.getItem(LAST) || ''; } catch (e) { return ''; } }
   function validPhone(p) { var d = String(p).replace(/\D/g, ''); return d.length >= 9 && d.length <= 15; }
@@ -170,6 +196,83 @@
     window.location.replace(nextUrl());
   }
 
+
+  /* ---- passo «Confirma o teu e-mail» (a sessão fica só em memória até o código estar certo) */
+  var cf = { session: null, email: '', resendAt: 0, timer: null, busy: false };
+  function cfStop() { if (cf.timer) { window.clearInterval(cf.timer); cf.timer = null; } }
+  function cfTick() {
+    var b = $('cf-resend'), s = Math.ceil((cf.resendAt - Date.now()) / 1000);
+    if (s > 0) { b.disabled = true; b.textContent = 'Pedir outro código (' + s + ' s)'; } else { b.disabled = false; b.textContent = 'Pedir outro código'; cfStop(); }
+  }
+  function cfProblem(r) {
+    var d = r && r.ok ? r.data : null;
+    if (d && d.ok === false && d.error) { return d.error; }
+    if (r && r.network) { return MSG.network; }
+    return MSG.fallback;
+  }
+  function cfShow(step) {
+    $('cf-mail-step').hidden = step !== 'mail'; $('cf-code-step').hidden = step !== 'code';
+    setError('cf-mail-error', ''); setError('cf-error', '');
+    window.setTimeout(function () { (step === 'mail' ? $('cf-mail') : $('cf-code')).focus(); }, 0);
+  }
+  function cfRequest(email, errId, btnId, label) {
+    if (cf.busy) { return; }
+    cf.busy = true; setError(errId, ''); if (btnId) { busy(btnId, true, label); }
+    rpcWith(cf.session.access_token, 'request_email_code', { p_email: email }).then(function (r) {
+      cf.busy = false; if (btnId) { busy(btnId, false, label); }
+      var d = r.ok ? r.data : null;
+      if (d && d.ok) {
+        cf.email = email; cf.resendAt = Date.now() + 60000;
+        $('cf-sub').textContent = 'Enviámos 6 números para ' + email + '. Vale 10 minutos. Se não chegar em 2 minutos, procura na pasta Spam.';
+        cfShow('code'); $('cf-code').value = '';
+        cfStop(); cf.timer = window.setInterval(cfTick, 500); cfTick();
+        return;
+      }
+      cfShow(cf.email ? 'code' : 'mail');
+      setError(cf.email ? 'cf-error' : 'cf-mail-error', cfProblem(r));
+      $('cf-mail').value = email;
+    });
+  }
+  function startConfirm(session, email) {
+    cf.session = session; cf.email = ''; cf.busy = false;
+    forms.login.hidden = true; forms.signup.hidden = true; $('confirm-form').hidden = false;
+    document.querySelector('.tabs').hidden = true; var w = $('why'); if (w) { w.hidden = true; }
+    $('cf-sub').textContent = 'Para proteger a tua conta, confirma o teu e-mail com um código que te enviamos por Gmail.';
+    $('cf-mail').value = email || '';
+    if (email && EMAILRE.test(email)) { cfShow('mail'); cfRequest(email, 'cf-mail-error', 'cf-send', 'Enviar código'); } else { cfShow('mail'); }
+  }
+  $('confirm-form').onsubmit = function (e) {
+    e.preventDefault();
+    if (!$('cf-code-step').hidden) {
+      if (cf.busy) { return; }
+      var code = $('cf-code').value.replace(/\D/g, '');
+      if (code.length !== 6) { setError('cf-error', 'Escreve os 6 números do código.'); return; }
+      cf.busy = true; setError('cf-error', ''); busy('cf-go', true, 'Confirmar e entrar');
+      rpcWith(cf.session.access_token, 'verify_email_code', { p_code: code }).then(function (r) {
+        cf.busy = false;
+        var d = r.ok ? r.data : null;
+        if (d && d.ok) { enter(cf.session, 'cf-error', 'cf-go', 'Confirmar e entrar'); return; }
+        busy('cf-go', false, 'Confirmar e entrar'); setError('cf-error', cfProblem(r));
+      });
+      return;
+    }
+    var mail = $('cf-mail').value.trim().toLowerCase();
+    if (!EMAILRE.test(mail) || mail.length > 120) { setError('cf-mail-error', 'Escreve um e-mail válido (por exemplo nome@gmail.com).'); return; }
+    cfRequest(mail, 'cf-mail-error', 'cf-send', 'Enviar código');
+  };
+  $('cf-code').oninput = function () { var v = this.value.replace(/\D/g, '').slice(0, 6); if (v !== this.value) { this.value = v; } };
+  $('cf-resend').onclick = function () { cfRequest(cf.email, 'cf-error', null, ''); };
+  $('cf-change').onclick = function () { cfStop(); cf.email = ''; $('cf-sub').textContent = 'Escreve o e-mail certo e enviamos um código novo.'; cfShow('mail'); };
+  $('cf-cancel').onclick = function () { cfStop(); cf.session = null; $('confirm-form').hidden = true; document.querySelector('.tabs').hidden = false; show('login'); };
+  /* Depois de entrar com número + palavra-passe: se a conta ainda tem de confirmar o e-mail, passa pelo código; senão entra. */
+  function afterSignIn(session, errorId, btnId, label, typedEmail) {
+    rpcWith(session.access_token, 'my_email_status', {}).then(function (r) {
+      var st = r.ok ? r.data : null;
+      if (st && st.required === true) { busy(btnId, false, label); startConfirm(session, typedEmail || st.email || ''); return; }
+      enter(session, errorId, btnId, label);
+    });
+  }
+
   /* ---- entrar */
   var remembered = lastPhone();
   if (remembered) { $('lg-phone').value = remembered; }
@@ -182,7 +285,7 @@
     signIn(phone, pass).then(function (r) {
       if (r.error) { busy('lg-submit', false, 'Entrar'); setError('lg-error', r.error); return; }
       rememberPhone(phone);
-      enter(r.session, 'lg-error', 'lg-submit', 'Entrar');
+      afterSignIn(r.session, 'lg-error', 'lg-submit', 'Entrar', '');
     });
   };
 
@@ -190,8 +293,10 @@
   forms.signup.onsubmit = function (e) {
     e.preventDefault();
     var name = $('su-name').value.trim(), phone = $('su-phone').value.trim(), pass = $('su-pass').value;
+    var mail = $('su-mail').value.trim().toLowerCase(), needMail = !$('su-mail-box').hidden;
     if (!validPhone(phone)) { setError('su-error', MSG.invalid_phone); return; }
     if (pass.length < 8) { setError('su-error', MSG.invalid_password); return; }
+    if (needMail && (!EMAILRE.test(mail) || mail.length > 120)) { setError('su-error', 'Escreve o teu Gmail (por exemplo nome@gmail.com): vamos enviar-te um código para o confirmares.'); return; }
     setError('su-error', ''); busy('su-submit', true, 'Criar conta e entrar');
     signUp(name, phone, pass).then(function (r) {
       if (r.error) {
@@ -204,7 +309,7 @@
         setError('su-error', MSG[r.error] || MSG.fallback);
         return;
       }
-      /* Conta criada: entra logo, sem confirmação. */
+      /* Conta criada: entra (se o Gmail estiver ligado, primeiro confirma o e-mail com o código). */
       signIn(phone, pass).then(function (s) {
         if (s.error) {
           busy('su-submit', false, 'Criar conta e entrar');
@@ -213,7 +318,7 @@
           return;
         }
         rememberPhone(phone);
-        enter(s.session, 'su-error', 'su-submit', 'Criar conta e entrar');
+        afterSignIn(s.session, 'su-error', 'su-submit', 'Criar conta e entrar', needMail ? mail : '');
       });
     });
   };

@@ -308,6 +308,12 @@ Tudo corre dentro do Supabase, sem servidor extra. Um relógio (`pg_cron`, taref
 - Cliente, página `email.html` (linha «E-mail» no Perfil): guarda o e-mail e confirma-o com um **código de 6 números** (`request_email_code`/`verify_email_code`: vale 10 min, 5 tentativas, 5 pedidos por dia, 60 s entre pedidos; o código só fica guardado com hash). `customers.email_verified_at` só se escreve pela função; mudar o e-mail apaga a confirmação.
 - **Como o dono liga o Gmail:** (1) conta Google → Segurança → ligar «Verificação em 2 passos»; (2) abrir `myaccount.google.com/apppasswords`; (3) nome «MOVA» → Criar; (4) copiar as 16 letras e colá-las em Automáticos → E-mail por Gmail, com o Gmail → «Guardar e enviar teste».
 
+## Confirmar o Gmail ao criar conta (Etapa 10e)
+
+- **Quando se aplica:** só depois de o administrador guardar o Gmail, o e-mail de teste ter corrido bem **e** o interruptor «Pedir o Gmail e um código a quem cria conta» (Automáticos → E-mail por Gmail, `auto_settings.email_confirm_signup`) estar ligado. Antes disso nada muda. Se o Gmail falhar um dia, o administrador desliga o interruptor e ninguém fica impedido de comprar.
+- **Contas novas** (criadas a partir de 6 Dez 2026) escrevem o Gmail ao criar conta e só entram depois de confirmar o código de 6 números (`site/entrar.js`: a sessão só é guardada depois de o código estar certo). Quem criou conta e saiu a meio, ao voltar a entrar passa pelo mesmo passo. As contas antigas não são obrigadas.
+- **Servidor:** `public.email_confirmation_required()` (anónimo, só sim/não), `public.my_email_status()` e o gatilho `orders_need_email` (recusa criar encomendas a quem ainda tem de confirmar, com a mensagem «Confirma o teu e-mail para poderes comprar…»), tudo na migração `20261206000911_email_obrigatorio_no_registo.sql`.
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de

@@ -147,10 +147,34 @@
         <input id="su-pass" name="new-password" type="password" autocomplete="new-password" minlength="8" required>
         <button type="button" class="eye" data-for="su-pass" aria-pressed="false" aria-label="Mostrar a palavra-passe">Mostrar</button>
       </div>
-      <p class="hint">Mínimo de 8 caracteres. Sem Gmail, sem SMS. Guarda bem a palavra-passe: por agora não há recuperação.</p>
+      <div id="su-mail-box" hidden>
+        <label for="su-mail">O teu Gmail</label>
+        <input id="su-mail" name="email" type="email" inputmode="email" autocomplete="email" placeholder="nome@gmail.com" maxlength="120">
+        <p class="hint" style="margin-top:8px">Enviamos um código de 6 números para confirmares que o e-mail é teu.</p>
+      </div>
+      <p class="hint" id="su-hint">Mínimo de 8 caracteres. Sem Gmail, sem SMS. Guarda bem a palavra-passe: por agora não há recuperação.</p>
       <p class="err" id="su-error" role="alert" hidden></p>
       <button class="cta" id="su-submit" type="submit">Criar conta e entrar</button>
       <p class="alt">Já tens conta? <button type="button" class="link" data-go="login">Entrar</button></p>
+    </form>
+
+    <form id="confirm-form" novalidate hidden aria-labelledby="cf-title">
+      <h1 id="cf-title">Confirma o teu e-mail</h1>
+      <p class="sub" id="cf-sub"></p>
+      <div id="cf-mail-step">
+        <label for="cf-mail">O teu Gmail</label>
+        <input id="cf-mail" type="email" inputmode="email" autocomplete="email" placeholder="nome@gmail.com" maxlength="120">
+        <p class="err" id="cf-mail-error" role="alert" hidden></p>
+        <button class="cta" id="cf-send" type="submit">Enviar código</button>
+      </div>
+      <div id="cf-code-step" hidden>
+        <label for="cf-code">Código de 6 números</label>
+        <input id="cf-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="······" style="text-align:center;font-size:26px;font-weight:800;letter-spacing:10px">
+        <p class="err" id="cf-error" role="alert" hidden></p>
+        <button class="cta" id="cf-go" type="submit">Confirmar e entrar</button>
+        <p class="alt"><button type="button" class="link" id="cf-resend" disabled>Pedir outro código</button> <button type="button" class="link" id="cf-change">Mudar e-mail</button></p>
+      </div>
+      <p class="alt"><button type="button" class="link" id="cf-cancel">Cancelar</button></p>
     </form>
 
     <noscript><p class="fatal">Esta página precisa de JavaScript para funcionar.</p></noscript>

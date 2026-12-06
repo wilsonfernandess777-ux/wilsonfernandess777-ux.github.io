@@ -83,7 +83,7 @@
     /* ---------- dados ---------- */
     function load() {
       Promise.all([
-        api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,last_run_at,last_error,mail_user,email_admin_enabled,email_customers_enabled,mail_tested_at&limit=1'),
+        api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,last_run_at,last_error,mail_user,email_admin_enabled,email_customers_enabled,email_confirm_signup,mail_tested_at&limit=1'),
         api('GET', '/rest/v1/scheduled_notifications?select=*&order=send_time.asc,name.asc&limit=100'),
         api('GET', '/rest/v1/email_log?select=id,to_email,subject,status,error,created_at&order=created_at.desc&limit=5'),
         A.push ? A.push.devices() : Promise.resolve(null)
@@ -267,6 +267,7 @@
           '<div class="au-checks">' +
           check('email_admin_enabled', 'Receber por e-mail os avisos de encomendas (para ti)', 'Nova encomenda, comprovativo recebido, pagamento recebido e «não recebi», no teu Gmail de entrada no painel.') +
           check('email_customers_enabled', 'Enviar e-mails aos clientes com e-mail confirmado', 'Compra registada, pagamento confirmado ou recusado, a preparar, a caminho, entregue e cancelada.') +
+          check('email_confirm_signup', 'Pedir o Gmail e um código a quem cria conta', 'Quem cria conta escreve o Gmail e confirma-o com um código antes de entrar. Só fica ativo depois de o e-mail de teste ter corrido bem. Se o Gmail falhar um dia, desliga aqui e ninguém fica impedido de comprar.') +
           '</div><div class="ps-actions"><button class="btn btn-sm" type="button" id="ml-test"' + (S.mailBusy ? ' disabled' : '') + '>Enviar e-mail de teste</button>' +
           '<button class="mini" type="button" id="ml-edit">Trocar Gmail ou palavra-passe</button>' +
           '<button class="mini' + (S.mailDel ? ' au-del' : '') + '" type="button" id="ml-del">' + (S.mailDel ? 'Toca outra vez para remover' : 'Remover') + '</button></div>';
