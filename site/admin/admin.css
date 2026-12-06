@@ -653,3 +653,5 @@ iframe#nl-badge-frame { display: none !important; }
 .ps-msg { margin: 10px 0 0; padding: 10px 14px; border-radius: 14px; font-size: 13px; font-weight: 700; }
 .ps-msg.ok { background: var(--ok-tint); color: var(--ok-ink); }
 .ps-msg.bad { background: var(--bad-tint); color: var(--bad-ink); }
+.au-cap { display: grid; gap: 10px; margin: 14px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.au-cap select { max-width: 260px; }

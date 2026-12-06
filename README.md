@@ -314,6 +314,11 @@ Tudo corre dentro do Supabase, sem servidor extra. Um relógio (`pg_cron`, taref
 - **Contas novas** (criadas a partir de 6 Dez 2026) escrevem o Gmail ao criar conta e só entram depois de confirmar o código de 6 números (`site/entrar.js`: a sessão só é guardada depois de o código estar certo). Quem criou conta e saiu a meio, ao voltar a entrar passa pelo mesmo passo. As contas antigas não são obrigadas.
 - **Servidor:** `public.email_confirmation_required()` (anónimo, só sim/não), `public.my_email_status()` e o gatilho `orders_need_email` (recusa criar encomendas a quem ainda tem de confirmar, com a mensagem «Confirma o teu e-mail para poderes comprar…»), tudo na migração `20261206000911_email_obrigatorio_no_registo.sql`.
 
+### Limite diário de ofertas e aviso de teste (Etapa 10e, parte 2)
+
+- **Máximo de avisos de oferta por dia** (Automáticos, `auto_settings.push_daily_cap`, de 1 a 20; por defeito 3): conta, por cliente e por dia (hora de Luanda), os avisos de novidades, festas, programados e cupões (`news` e `promo`). Passado o limite, o aviso continua dentro da app, mas o telemóvel não toca. Avisos de encomenda e pagamento nunca são limitados, e os donos da loja (administradores) também não. Feito em `private.marketing_push_allowed()`, chamada pelo gatilho `private.notifications_push` (migrações `20261206064003_limite_diario_de_ofertas.sql` e `20261206064042_previa_de_avisos_e_limite_sem_admin.sql`).
+- **«Enviar teste a mim»** no formulário de aviso programado: cria o aviso só para o administrador que está a escrever (título começa por «Teste ·»), com o mesmo destino ao tocar, para ver como fica no sino e no telemóvel antes de programar (`public.admin_preview_notification`). Não programa nem envia a mais ninguém.
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de

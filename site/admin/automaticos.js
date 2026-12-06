@@ -83,7 +83,7 @@
     /* ---------- dados ---------- */
     function load() {
       Promise.all([
-        api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,last_run_at,last_error,mail_user,email_admin_enabled,email_customers_enabled,email_confirm_signup,mail_tested_at&limit=1'),
+        api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,push_daily_cap,last_run_at,last_error,mail_user,email_admin_enabled,email_customers_enabled,email_confirm_signup,mail_tested_at&limit=1'),
         api('GET', '/rest/v1/scheduled_notifications?select=*&order=send_time.asc,name.asc&limit=100'),
         api('GET', '/rest/v1/email_log?select=id,to_email,subject,status,error,created_at&order=created_at.desc&limit=5'),
         A.push ? A.push.devices() : Promise.resolve(null)
@@ -107,6 +107,20 @@
         if (!alive(body)) { return; }
         if (r.ok) { toast(value ? 'Ligado.' : 'Desligado.'); } else { S.set[key] = !value; S.err = r.error || 'Não foi possível guardar.'; paint(); }
       });
+    }
+
+    function saveCap(n) {
+      var old = S.set.push_daily_cap; S.set.push_daily_cap = n;
+      api('PATCH', '/rest/v1/auto_settings?id=eq.true', { body: { push_daily_cap: n, updated_at: new Date().toISOString() }, prefer: 'return=minimal' }).then(function (r) {
+        if (!alive(body)) { return; }
+        if (r.ok) { toast('Guardado: no máximo ' + n + (n === 1 ? ' aviso' : ' avisos') + ' de oferta por dia.'); } else { S.set.push_daily_cap = old; S.err = r.error || 'Não foi possível guardar.'; paint(); }
+      });
+    }
+    function capHtml() {
+      var cur = S.set.push_daily_cap || 3, opts = [1, 2, 3, 4, 5, 8, 10];
+      if (opts.indexOf(cur) < 0) { opts.push(cur); opts.sort(function (x, y) { return x - y; }); }
+      return '<div class="au-cap"><label for="au-cap"><strong>Máximo de avisos de oferta por dia</strong><br><span class="fhint" style="margin:0">No ecrã do telemóvel de cada cliente (novidades, festa, avisos programados e cupões). Passado o limite, o aviso fica só dentro da app e o telemóvel não toca. Avisos de encomenda e pagamento nunca são limitados.</span></label>' +
+        '<select class="gate-input" id="au-cap" data-cap>' + opts.map(function (n) { return '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>' + n + (n === 1 ? ' aviso por dia' : ' avisos por dia') + '</option>'; }).join('') + '</select></div>';
     }
 
     /* ---------- desenho ---------- */
@@ -145,7 +159,7 @@
         check('news_enabled', 'Loja nova e produto novo (para os clientes)', 'Quando acrescentas uma loja ou produtos, os clientes recebem o aviso 10 minutos depois de acabares de editar. Vários de uma vez saem num só aviso. Tocar abre a loja ou o produto.') +
         check('season_enabled', 'Mudança de festa do site (para os clientes)', 'Quando ligas uma festa em «Festas e aparência» (Natal, Dia da Mulher…), os clientes recebem uma só vez a tua mensagem da festa.') +
         check('admin_extra_enabled', 'Novo cliente e nova avaliação (para ti)', 'Recebes um aviso no sino do painel e no telemóvel quando alguém cria conta ou avalia uma loja.') +
-        '</div>' +
+        '</div>' + capHtml() +
         '<h3 class="au-sub">Sempre ligados</h3><ul class="au-fixed">' +
         '<li><strong>Para ti:</strong> nova encomenda, comprovativo recebido, pagamento recebido (o que aprovaste) e quando o cliente confirma ou diz que não recebeu.</li>' +
         '<li><strong>Para o cliente:</strong> compra registada, comprovativo enviado, pagamento confirmado ou recusado, encomenda a ser preparada, a caminho e entregue.</li>' +
@@ -160,6 +174,7 @@
         '<div id="au-form"></div>';
 
       body.querySelectorAll('[data-set]').forEach(function (c) { c.onchange = function () { saveSetting(c.getAttribute('data-set'), c.checked); }; });
+      var capSel = body.querySelector('#au-cap'); if (capSel) { capSel.onchange = function () { saveCap(parseInt(capSel.value, 10)); }; }
       body.querySelector('#au-new').onclick = function () { openForm(null); };
       body.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { openForm(b.getAttribute('data-edit')); }; });
       body.querySelectorAll('[data-toggle]').forEach(function (b) { b.onclick = function () { toggle(b.getAttribute('data-toggle')); }; });
@@ -405,7 +420,8 @@
           '<select class="gate-input nt-gap" id="au-ps" aria-label="Escolher produto"><option value="">' + (f.product ? 'Produto já escolhido (pesquisa para mudar)' : 'Pesquisa acima para escolher') + '</option></select></div>' +
         '<div class="fld full"><label class="ap-check"><input type="checkbox" id="au-act"' + (f.active ? ' checked' : '') + '> <span>Ativo (sai nos dias e hora escolhidos)</span></label>' +
           '<p class="fhint">Se a hora de hoje já passou, o primeiro envio é amanhã.</p></div>' +
-        '<div class="form-actions"><button class="btn btn-sm" type="submit" id="au-save"' + (S.busy ? ' disabled' : '') + '>Guardar aviso programado</button><button class="btn btn-sm btn-ghost" type="button" id="au-cancel">Cancelar</button></div>' +
+        '<div class="form-actions"><button class="btn btn-sm" type="submit" id="au-save"' + (S.busy ? ' disabled' : '') + '>Guardar aviso programado</button><button class="btn btn-sm btn-ghost" type="button" id="au-test">Enviar teste a mim</button><button class="btn btn-sm btn-ghost" type="button" id="au-cancel">Cancelar</button></div>' +
+        '<p class="fhint" style="margin:6px 0 0">«Enviar teste a mim» mostra este aviso no teu sino e no teu telemóvel (com «Teste ·» à frente), sem o enviar a nenhum cliente.</p>' +
         '</form></section>';
 
       var q = function (id) { return host.querySelector('#' + id); };
@@ -494,6 +510,18 @@
       loadCount();
 
       q('au-cancel').onclick = function () { S.editing = null; S.f = null; paint(); };
+      q('au-test').onclick = function () {
+        var tl = f.dest === 'store' ? (UUID.test(f.store) ? 'Restaurante.dc.html?loja=' + f.store : null) : (f.dest === 'product' ? (UUID.test(f.product) ? 'Produto.dc.html?produto=' + f.product : null) : 'Main.dc.html');
+        if (!f.title.trim() || !f.body.trim()) { F.err.textContent = 'Escreve o título e a mensagem para veres o teste.'; F.err.hidden = false; return; }
+        var tb = q('au-test'); tb.disabled = true; F.err.hidden = true;
+        api('POST', '/rest/v1/rpc/admin_preview_notification', { body: { p_title: f.title.trim().slice(0, 80), p_body: f.body.trim().slice(0, 300), p_link: tl } }).then(function (r) {
+          if (!alive(host)) { return; }
+          tb.disabled = false;
+          var d = r.ok ? r.data : null;
+          if (d && d.ok) { toast('Teste enviado a ti. Vê o sino do painel e o ecrã do telemóvel.'); if (A.refreshBell) { A.refreshBell(); } return; }
+          F.err.textContent = (d && d.error) || r.error || 'Não foi possível enviar o teste.'; F.err.hidden = false;
+        });
+      };
       q('au-f').onsubmit = function (e) {
         e.preventDefault();
         var link = f.dest === 'store' ? (UUID.test(f.store) ? 'Restaurante.dc.html?loja=' + f.store : null) : (f.dest === 'product' ? (UUID.test(f.product) ? 'Produto.dc.html?produto=' + f.product : null) : 'Main.dc.html');
