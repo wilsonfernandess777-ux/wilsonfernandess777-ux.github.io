@@ -144,6 +144,7 @@ class Component extends DCLogic {
     const rows = [
       { glyph: 'receipt', label: 'Os meus pedidos', note: 'Acompanha e consulta o histórico', href: 'Pedidos.dc.html', act: none, bg: 'linear-gradient(135deg,var(--brand-hi),var(--brand))', go: true },
       { glyph: 'pin', label: 'Onde entregamos', note: M.user.reference || M.user.address || (M.user.lat != null ? 'Localização guardada' : 'Indica onde queres receber os pedidos'), href: 'entrega.html', act: none, bg: 'linear-gradient(135deg,var(--brand-3),var(--brand))', go: true },
+      { glyph: 'mail', label: 'E-mail', note: M.user.email ? (M.user.emailVerified ? M.user.email + ' · confirmado' : 'Falta confirmar ' + M.user.email) : 'Recebe o estado das encomendas por e-mail', href: 'email.html', act: none, bg: 'linear-gradient(135deg,#34C28B,#0F8A5B)', go: true },
       { glyph: 'heart', label: 'Favoritos', note: (M.favorites.products.length + M.favorites.stores.length) ? (M.favorites.stores.length + ' lojas · ' + M.favorites.products.length + ' produtos') : 'Lojas e produtos guardados', href: 'favoritos.html', act: none, bg: 'linear-gradient(135deg,#FF86C0,#D6317F)', go: true },
       { glyph: 'bell', label: 'Notificações', note: notifNote, href: 'notificacoes.html', act: none, bg: 'linear-gradient(135deg,#FFB020,#F0860A)', go: true },
       { glyph: ch === 'dark' ? 'moon' : 'sun', label: 'Aparência', note: APP_NOTE[ch] + ' · toca para mudar', href: '#', act: cycle, bg: 'linear-gradient(135deg,#6B6578,#2E1070)', go: true },

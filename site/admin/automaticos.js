@@ -2,6 +2,8 @@
    1) AVISOS AUTOMÁTICOS: interruptores para os avisos que a MOVA envia sozinha (novidades de lojas e produtos, mudança de festa,
       novo cliente e nova avaliação para o administrador). Ficam guardados em public.auto_settings (uma só linha).
       Os avisos de compra e de pagamento são sempre automáticos e não têm interruptor.
+   0) AVISOS NO TELEMÓVEL (admin/avisos.js) e E-MAIL POR GMAIL (função send-email): o administrador liga este aparelho para receber cada nova
+      encomenda no ecrã e guarda o Gmail + a palavra-passe de aplicação do Google (que vai cifrada para o Vault, nunca volta ao navegador).
    2) AVISOS PROGRAMADOS: o administrador escreve o texto, escolhe a hora (hora de Luanda), os dias da semana e quem recebe.
       Em public.scheduled_notifications. Um relógio do Supabase (pg_cron, de minuto a minuto) envia-os à hora, uma vez por dia,
       dentro da app e no ecrã do telemóvel de quem ativou as notificações. */
@@ -69,7 +71,7 @@
   }
 
   function view(el) {
-    var S = { set: null, list: null, err: '', editing: null, f: null, busy: false, count: null, confirmDel: '' };
+    var S = { set: null, list: null, err: '', editing: null, f: null, busy: false, count: null, confirmDel: '', log: [], devices: null, pushMsg: null, mailMsg: null, mailEdit: false, mailBusy: false, mailDel: false };
     var stores = null, cTimer = null, pTimer = null, countSeq = 0;
 
     el.innerHTML =
@@ -81,11 +83,15 @@
     /* ---------- dados ---------- */
     function load() {
       Promise.all([
-        api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,last_run_at,last_error&limit=1'),
-        api('GET', '/rest/v1/scheduled_notifications?select=*&order=send_time.asc,name.asc&limit=100')
+        api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,last_run_at,last_error,mail_user,email_admin_enabled,email_customers_enabled,mail_tested_at&limit=1'),
+        api('GET', '/rest/v1/scheduled_notifications?select=*&order=send_time.asc,name.asc&limit=100'),
+        api('GET', '/rest/v1/email_log?select=id,to_email,subject,status,error,created_at&order=created_at.desc&limit=5'),
+        A.push ? A.push.devices() : Promise.resolve(null)
       ]).then(function (rs) {
         if (!alive(body)) { return; }
         var a = rs[0], b = rs[1];
+        S.log = rs[2] && rs[2].ok && Array.isArray(rs[2].data) ? rs[2].data : [];
+        S.devices = typeof rs[3] === 'number' ? rs[3] : null;
         if (!a.ok || !Array.isArray(a.data) || !a.data[0]) { body.innerHTML = '<div class="empty"><p>' + esc(a.error || 'Não foi possível carregar os avisos automáticos.') + '</p></div>'; return; }
         S.set = a.data[0];
         S.list = b.ok && Array.isArray(b.data) ? b.data : [];
@@ -132,6 +138,7 @@
       var s = S.set;
       body.innerHTML =
         '<div class="gate-error form-error" role="alert"' + (S.err ? '' : ' hidden') + '>' + esc(S.err) + '</div>' + clockLine() +
+        '<div id="au-push"></div><div id="au-mail"></div>' +
         '<section class="card" aria-labelledby="h-auto"><div class="card-head"><h2 class="card-title" id="h-auto">Avisos automáticos</h2></div>' +
         '<p class="fhint" style="margin-top:0">Estes avisos saem sozinhos, na app e no ecrã do telemóvel de quem ativou as notificações. Os clientes nunca recebem novidades nem avisos de festa entre as 21h e as 7h.</p>' +
         '<div class="au-checks">' +
@@ -142,6 +149,7 @@
         '<h3 class="au-sub">Sempre ligados</h3><ul class="au-fixed">' +
         '<li><strong>Para ti:</strong> nova encomenda, comprovativo recebido, pagamento recebido (o que aprovaste) e quando o cliente confirma ou diz que não recebeu.</li>' +
         '<li><strong>Para o cliente:</strong> compra registada, comprovativo enviado, pagamento confirmado ou recusado, encomenda a ser preparada, a caminho e entregue.</li>' +
+        '<li><strong>E-mail:</strong> os avisos de encomenda e pagamento seguem também por Gmail, se ligares o cartão «E-mail por Gmail» acima.</li>' +
         '<li><strong>Cupões:</strong> ao criar um cupão, a caixa «Avisar agora» avisa os clientes escolhidos (ou todos).</li></ul></section>' +
         '<section class="card" aria-labelledby="h-prog"><div class="card-head"><h2 class="card-title" id="h-prog">Avisos programados</h2>' +
         '<button class="btn btn-sm" type="button" id="au-new">' + ic('bell', 16) + ' Novo aviso programado</button></div>' +
@@ -162,7 +170,176 @@
           remove(id);
         };
       });
+      paintPush(); paintMail();
       if (S.editing) { paintForm(); }
+    }
+
+
+    /* ---------- avisos no telemóvel ---------- */
+    function msgHtml(m) { return m ? '<p class="ps-msg ' + (m.ok ? 'ok' : 'bad') + '" role="status">' + esc(m.text) + '</p>' : ''; }
+    function refreshDevices() {
+      if (!A.push) { return; }
+      A.push.devices().then(function (n) { if (!alive(body)) { return; } S.devices = n; paintPush(); });
+    }
+    function paintPush() {
+      var host = body.querySelector('#au-push');
+      if (!host) { return; }
+      if (!A.push) { host.innerHTML = ''; return; }
+      var st = A.push.state(), line = '', actions = '', help = '';
+      if (st === 'on') {
+        line = '<span class="tag tag-ok">Ligado neste aparelho</span>';
+        actions = '<button class="btn btn-sm" type="button" id="ps-test">' + ic('bell', 16) + ' Enviar aviso de teste</button><button class="mini" type="button" id="ps-off">Desligar neste aparelho</button>';
+      } else if (st === 'ios-install') {
+        line = '<span class="tag tag-off">Falta um passo no iPhone</span>';
+        help = 'A Apple só deixa receber avisos numa app adicionada ao Ecrã principal. Toca em Partilhar (o quadrado com a seta), depois em «Adicionar ao ecrã principal», abre o painel por esse ícone e volta a esta página.';
+      } else if (st === 'blocked') {
+        line = '<span class="tag tag-off">Bloqueado neste navegador</span>';
+        help = 'Toca no cadeado ao lado do endereço (ou nas definições do site), muda «Notificações» para «Permitir» e recarrega a página.';
+      } else if (st === 'no') {
+        line = '<span class="tag tag-off">Não disponível neste navegador</span>';
+        help = 'Este navegador não mostra avisos no ecrã. Usa o Chrome no Android ou no computador, ou o Safari no iPhone com o painel no Ecrã principal.';
+      } else {
+        line = '<span class="tag tag-off">Desligado neste aparelho</span>';
+        actions = '<button class="btn btn-sm" type="button" id="ps-on">' + ic('bell', 16) + ' Ativar neste telemóvel</button>';
+      }
+      var dev = S.devices === null ? '' : (S.devices === 0
+        ? '<p class="ps-msg bad" role="status">Neste momento nenhum aparelho recebe os avisos de encomendas no ecrã. Ativa pelo menos um (o telemóvel que tens sempre contigo).</p>'
+        : '<p class="fhint" style="margin:8px 0 0">Aparelhos que recebem os avisos da tua conta: <strong>' + S.devices + '</strong>.</p>');
+      host.innerHTML = '<section class="card" aria-labelledby="h-ps"><div class="card-head"><h2 class="card-title" id="h-ps">Avisos de encomendas no telemóvel</h2></div>' +
+        '<p class="fhint" style="margin-top:0">Quando chega uma nova encomenda, um comprovativo ou um pagamento, o telemóvel toca com um aviso, mesmo com o painel fechado. Podes ativar em mais do que um aparelho (por exemplo, telemóvel e computador).</p>' +
+        '<div class="ps-line">' + line + '</div>' + (help ? '<p class="fhint" style="margin:0">' + esc(help) + '</p>' : '') +
+        (actions ? '<div class="ps-actions">' + actions + '</div>' : '') + msgHtml(S.pushMsg) + dev + '</section>';
+      var on = host.querySelector('#ps-on'), test = host.querySelector('#ps-test'), off = host.querySelector('#ps-off');
+      if (on) {
+        on.onclick = function () {
+          on.disabled = true; on.textContent = 'A ativar…'; S.pushMsg = null;
+          A.push.enable().then(function (r) {
+            if (!alive(body)) { return; }
+            if (r.ok) { S.pushMsg = { ok: true, text: 'Ligado! Enviei um aviso de teste: deve aparecer no ecrã em poucos segundos.' }; A.push.test(); }
+            else { S.pushMsg = { ok: false, text: r.error || 'Não foi possível ativar. Tenta de novo.' }; }
+            paintPush(); refreshDevices();
+          });
+        };
+      }
+      if (test) {
+        test.onclick = function () {
+          test.disabled = true; S.pushMsg = null;
+          A.push.test().then(function (r) {
+            if (!alive(body)) { return; }
+            S.pushMsg = r.ok ? { ok: true, text: 'Enviei um aviso de teste. Se não aparecer no ecrã em alguns segundos, toca em «Desligar neste aparelho» e ativa outra vez.' } : { ok: false, text: r.error };
+            paintPush();
+          });
+        };
+      }
+      if (off) {
+        off.onclick = function () {
+          off.disabled = true;
+          A.push.disable().then(function () { if (!alive(body)) { return; } S.pushMsg = { ok: true, text: 'Este aparelho deixou de receber os avisos de encomendas.' }; paintPush(); refreshDevices(); });
+        };
+      }
+    }
+    if (A.push) { A.push.onChange(function () { if (alive(body)) { paintPush(); } }); }
+
+    /* ---------- e-mail por Gmail ---------- */
+    function when(iso) {
+      var d = new Date(iso); if (isNaN(d.getTime())) { return ''; }
+      var today = new Date(), same = d.toDateString() === today.toDateString();
+      return (same ? 'hoje' : two(d.getDate()) + '/' + two(d.getMonth() + 1)) + ' às ' + two(d.getHours()) + ':' + two(d.getMinutes());
+    }
+    function mailSteps() {
+      return '<ol class="ps-steps">' +
+        '<li>Entra na tua conta Google em <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">myaccount.google.com/security</a> e liga a <strong>Verificação em 2 passos</strong> (se já estiver ligada, passa ao próximo).</li>' +
+        '<li>Abre <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a>. Se a página não abrir, é porque a verificação em 2 passos ainda não está ligada.</li>' +
+        '<li>Em «Nome da aplicação» escreve <strong>MOVA</strong> e toca em <strong>Criar</strong>.</li>' +
+        '<li>O Google mostra <strong>16 letras</strong> (em 4 grupos). Copia-as e cola aqui em baixo, com o teu Gmail, e toca em <strong>Guardar e enviar teste</strong>.</li></ol>' +
+        '<p class="fhint">Esta palavra-passe <strong>não é a do teu Gmail</strong>: é uma chave só para a MOVA, que podes apagar quando quiseres na mesma página do Google. Fica guardada cifrada no servidor e nunca volta a aparecer aqui.</p>';
+    }
+    function paintMail() {
+      var host = body.querySelector('#au-mail');
+      if (!host) { return; }
+      var s = S.set, configured = !!s.mail_user, form = !configured || S.mailEdit, html;
+      html = '<section class="card" aria-labelledby="h-mail"><div class="card-head"><h2 class="card-title" id="h-mail">E-mail por Gmail</h2>' +
+        '<span class="tag ' + (configured ? 'tag-ok' : 'tag-off') + '">' + (configured ? 'Gmail guardado' : 'Ainda não ligado') + '</span></div>' +
+        '<p class="fhint" style="margin-top:0">A MOVA envia por Gmail: <strong>a ti</strong> — nova encomenda, comprovativo e pagamento recebido; <strong>aos clientes que confirmaram o e-mail</strong> — compra registada, pagamento, a caminho e entregue; e o <strong>código de confirmação</strong> de 6 números quando um cliente guarda o e-mail. Ofertas e novidades nunca vão por e-mail. O Gmail deixa enviar cerca de 500 e-mails por dia.</p>';
+      if (configured && !form) {
+        html += '<div class="ps-line"><strong>' + esc(s.mail_user) + '</strong>' +
+          (s.mail_tested_at ? '<span class="tag tag-ok">Testado ' + esc(when(s.mail_tested_at)) + '</span>' : '<span class="tag tag-off">Ainda não testado</span>') + '</div>' +
+          '<div class="au-checks">' +
+          check('email_admin_enabled', 'Receber por e-mail os avisos de encomendas (para ti)', 'Nova encomenda, comprovativo recebido, pagamento recebido e «não recebi», no teu Gmail de entrada no painel.') +
+          check('email_customers_enabled', 'Enviar e-mails aos clientes com e-mail confirmado', 'Compra registada, pagamento confirmado ou recusado, a preparar, a caminho, entregue e cancelada.') +
+          '</div><div class="ps-actions"><button class="btn btn-sm" type="button" id="ml-test"' + (S.mailBusy ? ' disabled' : '') + '>Enviar e-mail de teste</button>' +
+          '<button class="mini" type="button" id="ml-edit">Trocar Gmail ou palavra-passe</button>' +
+          '<button class="mini' + (S.mailDel ? ' au-del' : '') + '" type="button" id="ml-del">' + (S.mailDel ? 'Toca outra vez para remover' : 'Remover') + '</button></div>';
+      } else {
+        html += (configured ? '' : mailSteps()) +
+          '<form class="form" id="ml-form" novalidate autocomplete="off">' +
+          '<div class="fld full"><label class="gate-label" for="ml-user">O teu Gmail</label><input class="gate-input" id="ml-user" type="email" inputmode="email" autocomplete="off" maxlength="80" placeholder="exemplo@gmail.com" value="' + esc(s.mail_user || '') + '"></div>' +
+          '<div class="fld full"><label class="gate-label" for="ml-pass">Palavra-passe de aplicação (16 letras)</label><input class="gate-input" id="ml-pass" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="abcd efgh ijkl mnop"></div>' +
+          '<div class="form-actions"><button class="btn btn-sm" type="submit" id="ml-save"' + (S.mailBusy ? ' disabled' : '') + '>' + (S.mailBusy ? 'A guardar e a testar…' : 'Guardar e enviar teste') + '</button>' +
+          (configured ? '<button class="btn btn-sm btn-ghost" type="button" id="ml-cancel">Cancelar</button>' : '') + '</div></form>' +
+          (configured ? '<details style="margin-top:10px"><summary class="fhint" style="cursor:pointer">Como obter a palavra-passe de aplicação</summary>' + mailSteps() + '</details>' : '');
+      }
+      html += msgHtml(S.mailMsg);
+      if (configured && !form) {
+        html += '<h3 class="au-sub">Últimos e-mails</h3>' + (S.log.length ? '<ul class="ps-log">' + S.log.map(function (r) {
+          return '<li><span class="tag ' + (r.status === 'sent' ? 'tag-ok' : 'tag-off') + '">' + (r.status === 'sent' ? 'Enviado' : 'Falhou') + '</span><span>' + esc(r.to_email) + '</span><span class="when">' + esc(when(r.created_at)) + '</span>' +
+            (r.status === 'failed' && r.error ? '<span style="color:var(--bad-ink)">' + esc(r.error) + '</span>' : '<span class="fhint" style="margin:0">' + esc(r.subject) + '</span>') + '</li>';
+        }).join('') + '</ul>' : '<p class="fhint" style="margin:0">Ainda não foi enviado nenhum e-mail.</p>');
+      }
+      host.innerHTML = html + '</section>';
+
+      host.querySelectorAll('[data-set]').forEach(function (c) { c.onchange = function () { saveSetting(c.getAttribute('data-set'), c.checked); }; });
+      var t = host.querySelector('#ml-test'), e = host.querySelector('#ml-edit'), d = host.querySelector('#ml-del'), f = host.querySelector('#ml-form'), c = host.querySelector('#ml-cancel');
+      if (t) { t.onclick = function () { sendTest(false); }; }
+      if (e) { e.onclick = function () { S.mailEdit = true; S.mailMsg = null; S.mailDel = false; paintMail(); }; }
+      if (c) { c.onclick = function () { S.mailEdit = false; S.mailMsg = null; paintMail(); }; }
+      if (d) {
+        d.onclick = function () {
+          if (!S.mailDel) { S.mailDel = true; paintMail(); window.setTimeout(function () { if (S.mailDel) { S.mailDel = false; if (alive(body)) { paintMail(); } } }, 4000); return; }
+          S.mailDel = false;
+          api('POST', '/rest/v1/rpc/admin_clear_mail', { body: {} }).then(function (r) {
+            if (!alive(body)) { return; }
+            if (r.ok) { S.set.mail_user = null; S.set.mail_tested_at = null; S.mailEdit = false; S.mailMsg = { ok: true, text: 'Gmail removido. A palavra-passe foi apagada do servidor.' }; }
+            else { S.mailMsg = { ok: false, text: r.error || 'Não foi possível remover.' }; }
+            paintMail();
+          });
+        };
+      }
+      if (f) {
+        f.onsubmit = function (ev) {
+          ev.preventDefault();
+          var user = host.querySelector('#ml-user').value.trim().toLowerCase(), pass = host.querySelector('#ml-pass').value.replace(/\s+/g, '').toLowerCase();
+          function bad(text) { S.mailMsg = { ok: false, text: text }; paintMail(); }
+          if (!/^[a-z0-9._%+-]+@(gmail|googlemail)\.com$/.test(user)) { return bad('Escreve o teu Gmail completo (termina em @gmail.com).'); }
+          if (pass && !/^[a-z]{16}$/.test(pass)) { return bad('A palavra-passe de aplicação tem 16 letras (o Google mostra-as em 4 grupos de 4). Copia-a de novo.'); }
+          if (!pass && !configured) { return bad('Cola a palavra-passe de aplicação que o Google te deu.'); }
+          S.mailBusy = true; S.mailMsg = null; paintMail();
+          api('POST', '/rest/v1/rpc/admin_set_mail', { body: { p_user: user, p_password: pass } }).then(function (r) {
+            if (!alive(body)) { return; }
+            var d2 = r.ok ? r.data : null;
+            if (!r.ok || !d2 || d2.ok !== true) { S.mailBusy = false; return bad((d2 && d2.error) || r.error || 'Não foi possível guardar. Tenta de novo.'); }
+            S.set.mail_user = user; S.set.mail_tested_at = null; S.mailEdit = false;
+            sendTest(true);
+          });
+        };
+        var u = host.querySelector('#ml-user'); if (u && !u.value) { u.focus(); }
+      }
+    }
+    function sendTest(justSaved) {
+      S.mailBusy = true; S.mailMsg = null; paintMail();
+      api('POST', '/functions/v1/send-email', { body: { action: 'test' } }).then(function (r) {
+        if (!alive(body)) { return; }
+        S.mailBusy = false;
+        var d = r.ok ? r.data : null;
+        if (d && d.ok) { S.set.mail_tested_at = new Date().toISOString(); S.mailMsg = { ok: true, text: (justSaved ? 'Guardado. ' : '') + 'Enviei um e-mail de teste para ' + d.to + '. Abre o Gmail e vê se chegou (se não vir, procura em Spam).' }; }
+        else { S.mailMsg = { ok: false, text: (justSaved ? 'O Gmail ficou guardado, mas o teste falhou: ' : '') + ((d && d.message) || r.error || 'Não foi possível enviar o teste. Tenta de novo.') }; }
+        api('GET', '/rest/v1/email_log?select=id,to_email,subject,status,error,created_at&order=created_at.desc&limit=5').then(function (l) {
+          if (!alive(body)) { return; }
+          if (l.ok && Array.isArray(l.data)) { S.log = l.data; }
+          paintMail();
+        });
+        paintMail();
+      });
     }
 
     /* ---------- ações na lista ---------- */

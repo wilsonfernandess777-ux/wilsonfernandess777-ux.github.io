@@ -38,6 +38,7 @@ body{margin:0}
   <sc-if value="{{g.shield}}"><path d="M12 3 5 6v5.5c0 4.2 2.8 7.6 7 9.5 4.2-1.9 7-5.3 7-9.5V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.5 10" fill="none"/></sc-if>
   <sc-if value="{{g.tag}}"><path d="M3.5 12.2V4.5h7.7l9 9a1.8 1.8 0 0 1 0 2.5L15 21.2a1.8 1.8 0 0 1-2.5 0l-9-9Z"/><circle cx="8" cy="9" r="1.3"/></sc-if>
   <sc-if value="{{g.note}}"><path d="M5 4h10l4 4v12H5V4Z"/><path d="M8.5 12h7M8.5 16h5"/></sc-if>
+  <sc-if value="{{g.mail}}"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 5.500L20 8" fill="none"/></sc-if>
   <sc-if value="{{g.help}}"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8" fill="none"/><path d="M12 17h.01"/></sc-if>
   <sc-if value="{{g.logout}}"><path d="M10 4H5v16h5"/><path d="m15 8 4 4-4 4M19 12H9"/></sc-if>
   <sc-if value="{{g.heart}}"><path d="M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.5a4.2 4.2 0 0 1 7.5 2.2C19.5 15.4 12 20 12 20Z"/></sc-if>
@@ -64,7 +65,7 @@ body{margin:0}
 </svg>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"glyph":{"editor":"text","default":"home"},"size":{"editor":"int","default":24,"min":12,"max":96},"color":{"editor":"color","default":"#5415D9"},"duo":{"editor":"text","default":""},"fo":{"editor":"text","default":""},"sw":{"editor":"text","default":""},"$preview":{"width":48,"height":48}}'>
-const DUO = ['home','grid','bag','receipt','user','bell','pin','clock','shield','tag','note','heart','burger','fries','pizza','bowl','bread','cup','bottle','basket','cross','pill','phone','shirt','sofa','box','sparkle','alert','utensils','search','bike','headphones'];
+const DUO = ['home','grid','bag','receipt','user','bell','pin','clock','shield','tag','note','mail','heart','burger','fries','pizza','bowl','bread','cup','bottle','basket','cross','pill','phone','shirt','sofa','box','sparkle','alert','utensils','search','bike','headphones'];
 class Component extends DCLogic {
   renderVals() {
     const g = {};

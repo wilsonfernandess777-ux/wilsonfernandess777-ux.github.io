@@ -386,10 +386,11 @@
 
   /* Ponte para os módulos (admin/modules.js). Um módulo regista-se e recebe o elemento da página. */
   var MODULES = {};
+  var startHooks = [], shown = false;   // os ganchos correm sempre que o administrador entra no painel (também os que chegam depois da entrada)
   window.MovaAdmin = {
     esc: esc, ic: ic, kz: kz, int: int, toast: toast, api: api, uploadImage: uploadImage, publicUrl: publicUrl, avatarUrl: avatarUrl, whenText: whenText,
     session: function () { return Auth.load(); },
-    signedUrl: signedUrl, refreshBell: function () { bellLoad(); },
+    signedUrl: signedUrl, refreshBell: function () { bellLoad(); }, onStart: function (f) { startHooks.push(f); if (shown) { try { f(); } catch (e) { /* idem */ } } },
     register: function (id, mod) { MODULES[id] = mod; if (started && state.route === id) { render(); } },
     clearSub: function () { state.sub = ''; try { window.history.replaceState(null, '', '#' + state.route); } catch (e) { /* sem histórico */ } },
     go: function (hash) { window.location.hash = hash; }
@@ -664,6 +665,8 @@
     $('me-email').textContent = session.user.email || 'Administração MOVA';
     if (!started) { started = true; onRoute(false); }
     bellStart(); soundBtnRender();
+    shown = true;
+    startHooks.forEach(function (f) { try { f(); } catch (e) { /* um módulo com problema não pára o painel */ } });
   }
   function fatal(msg) {
     appEl.hidden = true; gate.hidden = false; gateLoading.hidden = true; loginForm.hidden = true; setupForm.hidden = true;

@@ -294,6 +294,20 @@ Tudo corre dentro do Supabase, sem servidor extra. Um relógio (`pg_cron`, taref
 - Os avisos novos seguem para o telemóvel pelo mesmo gatilho `notifications_push` da Etapa 10b (`kind` = `news` e `promo` para os automáticos).
 - Ficheiros: migrações `20261204113217_avisos_automaticos_2.sql`, `20261204113339_relogio_automatico.sql` e a de destinos do admin; `site/admin/automaticos.js`, `site/admin/admin.js` (sino), `site/admin/admin.css`.
 
+## Avisos no telemóvel do admin e e-mail por Gmail (Etapa 10d)
+
+**Avisos de encomenda no telemóvel do administrador.** Antes, o painel nunca registava o telemóvel do administrador, por isso as novas encomendas só apareciam no sino. Agora:
+- `site/admin/avisos.js` mostra uma faixa «Recebe cada nova encomenda no ecrã do telemóvel» até o aparelho ser ligado, e a página **Automáticos** tem o cartão «Avisos de encomendas no telemóvel» (ativar, **aviso de teste**, desligar, quantos aparelhos recebem). Usa o mesmo `mova-push.js` da app de cliente (o painel fornece a `window.MovaCustomer` que ele pede). Ao terminar sessão no painel, o aparelho deixa de receber os avisos do administrador.
+- Migração `20261205114533_push_varios_donos.sql`: um telemóvel passa a poder ter **o administrador e um cliente** ao mesmo tempo (`unique (endpoint, user_id)`); outro cliente a registar o mesmo telemóvel ainda substitui o cliente anterior (nunca avisos de uma pessoa no telemóvel de outra). `admin_push_devices()` conta os aparelhos do administrador. `admin_test_push()` (Etapa 10d, migração do Gmail) cria um aviso de teste.
+- No iPhone/iPad o painel tem de ser aberto pelo ícone no **Ecrã principal** (regra da Apple); o painel explica-o.
+
+**E-mail por Gmail** (SMTP `smtp.gmail.com:465`, sem serviços de terceiros; limite do Gmail ≈ 500 e-mails/dia).
+- Migração `20261205114019_email_gmail.sql`: `auto_settings.mail_user` (Gmail), interruptores `email_admin_enabled` e `email_customers_enabled`; `admin_set_mail(user, palavra-passe)` guarda a **palavra-passe de aplicação** do Google (16 letras) no **Vault** (`GMAIL_APP_PASSWORD`, nunca volta ao navegador) e `admin_clear_mail()` apaga-a; `email_log` (últimos envios, só o administrador lê); gatilho `notifications_email` envia cada aviso novo de encomenda/pagamento para a função `send-email`.
+- Edge Function `supabase/functions/send-email` (`smtp.ts`, `mail.ts`, `index.ts`; `verify_jwt` desligado, autentica por si): `notify` (segredo interno `x-push-secret`), `code` (código de confirmação) e `test` (só administrador; envia para o próprio Gmail). Administrador recebe: nova encomenda, comprovativo, pagamento recebido, «não recebi». Clientes recebem (só com e-mail **confirmado**): compra registada, pagamento confirmado/recusado, a preparar, a caminho, entregue, cancelada. **Ofertas e novidades nunca vão por e-mail.** Um aviso já enviado não se repete.
+- Painel, página **Automáticos**, cartão «E-mail por Gmail»: 4 passos do Google, Gmail + palavra-passe, «Guardar e enviar teste», interruptores, últimos e-mails (enviado/falhou e o motivo), trocar e remover.
+- Cliente, página `email.html` (linha «E-mail» no Perfil): guarda o e-mail e confirma-o com um **código de 6 números** (`request_email_code`/`verify_email_code`: vale 10 min, 5 tentativas, 5 pedidos por dia, 60 s entre pedidos; o código só fica guardado com hash). `customers.email_verified_at` só se escreve pela função; mudar o e-mail apaga a confirmação.
+- **Como o dono liga o Gmail:** (1) conta Google → Segurança → ligar «Verificação em 2 passos»; (2) abrir `myaccount.google.com/apppasswords`; (3) nome «MOVA» → Criar; (4) copiar as 16 letras e colá-las em Automáticos → E-mail por Gmail, com o Gmail → «Guardar e enviar teste».
+
 ## Estado atual
 
 Feito: identidade visual (roxo + vermelho) e ecrãs do cliente ligados ao catálogo real, responsivos, com pesquisa; entrar/criar conta dos clientes com número de telemóvel; carregamento rápido com catálogo guardado; finalização de

@@ -631,3 +631,25 @@ iframe#nl-badge-frame { display: none !important; }
 :root[data-theme="dark"] .au-day.on { color: #1B1233; }
 .au-formcard { margin-top: 18px; }
 @media (max-width: 520px) { .au-item { flex-direction: column; } .au-time { align-self: flex-start; } }
+
+/* Faixa «Ativar avisos de encomendas neste telemóvel» (admin/avisos.js) */
+.pushbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 var(--gutter-r) 6px 28px; padding: 14px 16px; border-radius: 20px; background: var(--brand-tint); color: var(--brand-ink); border: 1px solid var(--line); }
+.pushbar[hidden] { display: none; }
+.pushbar-ico { flex: none; width: 42px; height: 42px; border-radius: 14px; background: var(--surface); color: var(--brand-ink); display: inline-flex; align-items: center; justify-content: center; }
+.pushbar-main { flex: 1 1 240px; min-width: 0; display: grid; gap: 3px; }
+.pushbar-main strong { font-size: 14.5px; font-weight: 800; }
+.pushbar-main span { font-size: 13px; line-height: 1.45; font-weight: 600; }
+.pushbar-err { color: var(--bad-ink); }
+.pushbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 1023px) { .pushbar { margin-left: var(--gutter); } }
+/* Cartões «Avisos no telemóvel» e «E-mail por Gmail» (Automáticos) */
+.ps-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+.ps-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ps-steps { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.5; color: var(--fg); }
+.ps-steps a { color: var(--brand-ink); font-weight: 800; }
+.ps-log { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.ps-log li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; }
+.ps-log .when { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ps-msg { margin: 10px 0 0; padding: 10px 14px; border-radius: 14px; font-size: 13px; font-weight: 700; }
+.ps-msg.ok { background: var(--ok-tint); color: var(--ok-ink); }
+.ps-msg.bad { background: var(--bad-tint); color: var(--bad-ink); }

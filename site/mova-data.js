@@ -444,13 +444,13 @@
   /* ---------------------------------------------------------------- dados do cliente */
   function loadMe() {
     var s = G.session();
-    M.user = { name: '', phone: (s && s.user && s.user.phone) || '', email: (s && s.user && s.user.email) || '', address: '', reference: '', lat: null, lng: null, accuracy: null, avatarPath: '', avatar: '' };
+    M.user = { name: '', phone: (s && s.user && s.user.phone) || '', email: (s && s.user && s.user.email) || '', emailVerified: false, address: '', reference: '', lat: null, lng: null, accuracy: null, avatarPath: '', avatar: '' };
     if (!(s && s.user)) { return Promise.resolve(); }
-    return rest('customers?select=full_name,phone,email,address,delivery_reference,delivery_lat,delivery_lng,delivery_accuracy_m,avatar_path&id=eq.' + s.user.id, true).then(function (r) {
+    return rest('customers?select=full_name,phone,email,email_verified_at,address,delivery_reference,delivery_lat,delivery_lng,delivery_accuracy_m,avatar_path&id=eq.' + s.user.id, true).then(function (r) {
       var c = r.ok && r.data && r.data[0];
       if (c) {
         M.user = {
-          name: c.full_name || '', phone: c.phone || M.user.phone, email: c.email || M.user.email, address: c.address || '',
+          name: c.full_name || '', phone: c.phone || M.user.phone, email: c.email || M.user.email, emailVerified: !!(c.email && c.email_verified_at), address: c.address || '',
           reference: c.delivery_reference || '', lat: c.delivery_lat == null ? null : Number(c.delivery_lat), lng: c.delivery_lng == null ? null : Number(c.delivery_lng),
           accuracy: c.delivery_accuracy_m == null ? null : Number(c.delivery_accuracy_m), avatarPath: c.avatar_path || '', avatar: avatarUrl(c.avatar_path)
         };
