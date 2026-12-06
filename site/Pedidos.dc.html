@@ -201,6 +201,10 @@
               <span style="font-size:12.5px;font-weight:600;color:var(--ink-2);min-width:0">Entregador: <b style="color:var(--ink)">{{o.cName}}</b><span style="display:block;color:var(--muted)">{{o.cMeta}}</span></span>
             </div>
           </sc-if>
+          <sc-if value="{{o.canAgain}}" hint-placeholder-val="{{ false }}">
+            <button type="button" class="mv-btn" onClick="{{o.again}}" style="margin-top:12px;min-height:46px;border-radius:15px;font-size:14px;width:100%;box-sizing:border-box">Pedir de novo</button>
+            <sc-if value="{{o.againErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="margin-top:8px;font-size:12.5px;font-weight:600;line-height:1.4;color:var(--danger)">{{o.againErr}}</div></sc-if>
+          </sc-if>
           <sc-if value="{{o.canReview}}" hint-placeholder-val="{{ false }}">
             <a href="{{o.reviewHref}}" class="mv-btn ghost" style="margin-top:12px;min-height:46px;border-radius:15px;font-size:14px;width:100%;box-sizing:border-box"><span aria-hidden="true" style="color:#F5A524;margin-right:6px">★</span>Avaliar este pedido</a>
           </sc-if>
@@ -233,7 +237,7 @@
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { tab: 'active', asked: {}, cancel: {} };
+    this.state = { tab: 'active', asked: {}, cancel: {}, again: {} };
   }
   /* Resumo do que o cliente já viu de cada pedido; quando muda, toca o som certo. */
   snapshot() {
@@ -287,6 +291,19 @@ class Component extends DCLogic {
       if (window.MovaSound) { window.MovaSound.play('tap'); }
       M.reloadOrders().then(() => { this.snap = this.snapshot(); this.cancelMark(o, { busy: false, ask: false, err: '' }); this.setState({ tab: 'past' }); });
     });
+  }
+  orderAgain(o) {
+    const M = window.MOVA;
+    const r = M.reorder(o);
+    if (!r.added) {
+      this.setState((st) => ({ again: Object.assign({}, st.again, { [o.uuid]: 'Estes produtos já não estão disponíveis ou mudaram. Abre a loja para escolheres de novo.' }) }));
+      return;
+    }
+    M.setCartNotice(r.skipped
+      ? 'Juntámos ao carrinho ' + r.added + (r.added === 1 ? ' item' : ' itens') + ' com os preços de hoje. ' + r.skipped + (r.skipped === 1 ? ' já não está disponível.' : ' já não estão disponíveis.')
+      : 'Pedido juntado ao carrinho, com os preços de hoje. Confere e paga.');
+    if (window.MovaSound) { window.MovaSound.play('tap'); }
+    window.location.href = 'Carrinho.dc.html';
   }
   renderVals() {
     const M = window.MOVA;
@@ -356,6 +373,7 @@ class Component extends DCLogic {
         return {
           initials: o.initials, storeName: o.storeName, date: o.date, id: o.id, status: o.label, items: o.items, totalText: M.kz(o.total), hasDiscount: o.discount > 0, discountText: o.discount > 0 ? 'Desconto' + (o.couponCode ? ' ' + o.couponCode : '') + ' incluído: −' + M.kz(o.discount) : '',
           badgeBg: bad ? 'var(--danger-tint)' : 'var(--green-tint-2)', badgeFg: bad ? 'var(--danger)' : 'var(--green-ink)', badgeGlyph: bad ? 'x' : 'check',
+          canAgain: !!(o.lines && o.lines.length), again: () => this.orderAgain(o), againErr: s.again[o.uuid] || '',
           canReview: !!o.canReview, reviewed: !!o.reviewed, reviewHref: o.reviewHref, myStars: o.myStars, myStarsText: '★★★★★'.slice(0, o.myStars || 0),
           hasCourier: !!o.courier, cName: o.courier ? o.courier.name : '', cImg: o.courier ? o.courier.img : '', cNoImg: o.courier ? o.courier.noImg : false,
           cInitials: o.courier ? o.courier.initials : '', cMeta: courierMeta(o.courier)

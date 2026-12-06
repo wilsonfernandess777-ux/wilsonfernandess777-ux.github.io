@@ -402,7 +402,9 @@
       if (!calc) { dropped += 1; return; }
       M.cart.push({ id: l.id || lineKey(l.pid, l.opts, l.note), pid: l.pid, qty: qty, unit: calc.unit, summary: calc.summary, note: l.note || '', opts: l.opts || [] });
     });
-    M.cartNotice = dropped ? 'Alguns itens do carrinho já não estão disponíveis e foram retirados.' : '';
+    var pend = '';
+    try { pend = window.sessionStorage.getItem('mova.cart.notice') || ''; window.sessionStorage.removeItem('mova.cart.notice'); } catch (e) { /* sem armazenamento: sem aviso */ }
+    M.cartNotice = pend || (dropped ? 'Alguns itens do carrinho já não estão disponíveis e foram retirados.' : '');
     if (dropped) { writeSaved(); }
   }
   M.cartAdd = function (pid, qty, opts, note) {
@@ -421,6 +423,26 @@
   M.cartSetQty = function (id, qty) {
     var l = byId(M.cart, id);
     if (l) { l.qty = Math.max(1, Math.min(20, qty)); writeSaved(); }
+  };
+  /* «Pedir de novo»: põe no carrinho os itens de um pedido antigo, com os preços e as opções de hoje.
+     Opções são encontradas pelo nome (o pedido guarda só o texto); o que já não existe fica de fora. */
+  M.reorder = function (order) {
+    var added = 0, skipped = 0;
+    ((order && order.lines) || []).forEach(function (l) {
+      if (!l.pid || !M.product(l.pid)) { skipped += 1; return; }
+      var groups = M.options[l.pid] || [], ids = [], ok = true;
+      (l.options ? String(l.options).split(' · ') : []).forEach(function (label) {
+        var hit = null;
+        groups.forEach(function (g) { g.items.forEach(function (it) { if (!hit && it.label === label) { hit = it.id; } }); });
+        if (hit) { ids.push(hit); } else { ok = false; }
+      });
+      var line = ok ? M.cartAdd(l.pid, l.qty, ids, l.note) : null;
+      if (line) { added += 1; } else { skipped += 1; }
+    });
+    return { added: added, skipped: skipped };
+  };
+  M.setCartNotice = function (msg) {
+    try { window.sessionStorage.setItem('mova.cart.notice', String(msg || '')); } catch (e) { /* sem armazenamento: sem aviso */ }
   };
   M.cartRemove = function (id) {
     var at = -1;
@@ -485,6 +507,7 @@
     var st = o.stores || {};
     var rv = Array.isArray(o.reviews) ? o.reviews[0] : o.reviews;
     var items = (o.order_items || []).map(function (i) { return i.quantity + '× ' + i.product_name; });
+    var lines = (o.order_items || []).filter(function (i) { return i.product_id; }).map(function (i) { return { pid: i.product_id, qty: Number(i.quantity) || 1, options: i.options_summary || '', note: i.note || '' }; });
     var step = { pending: 0, preparing: 1, on_the_way: 2, delivered: 3 }[o.status];
     var steps = STEPS.map(function (label, i) {
       var time = '';
@@ -493,7 +516,7 @@
       return { label: label, time: time };
     });
     return {
-      id: o.code, uuid: o.id, status: o.status, storeName: st.name || 'Loja', storeId: o.store_id, hasCourier: !!o.courier_id,
+      id: o.code, uuid: o.id, status: o.status, storeName: st.name || 'Loja', storeId: o.store_id, lines: lines, hasCourier: !!o.courier_id,
       reviewed: !!rv, myStars: rv ? Number(rv.store_stars) || 0 : 0, canReview: o.status === 'delivered' && !rv,
       reviewHref: '/avaliar.html?pedido=' + o.id, initials: initialsOf(st.name || 'Loja'),
       eta: etaText(st.eta_min_minutes, st.eta_max_minutes), items: items.join(', '), total: Number(o.total) || 0, discount: Number(o.discount) || 0, couponCode: o.coupon_code || '',
@@ -503,7 +526,7 @@
     };
   }
   function loadOrders() {
-    return rest('orders?select=id,code,status,total,discount,coupon_code,created_at,updated_at,checkout_id,received_answer,store_id,courier_id,reviews(store_stars,courier_stars),stores(name,eta_min_minutes,eta_max_minutes),order_items(product_name,quantity),payments(id,method,status,proof_path,review_note,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
+    return rest('orders?select=id,code,status,total,discount,coupon_code,created_at,updated_at,checkout_id,received_answer,store_id,courier_id,reviews(store_stars,courier_stars),stores(name,eta_min_minutes,eta_max_minutes),order_items(product_id,product_name,quantity,options_summary,note),payments(id,method,status,proof_path,review_note,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
       var list = r.ok && r.data ? r.data.map(mapOrder) : [];
       M.orders = {
         active: list.filter(function (o) { return o.status !== 'delivered' && o.status !== 'cancelled'; }),
