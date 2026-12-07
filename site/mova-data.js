@@ -497,6 +497,11 @@
     var needsProof = pm ? !!pm.requires_proof : true;
     var out = { method: p.method, checkout: o.checkout_id, note: p.review_note || '', canSend: false };
     if (p.status === 'confirmed') { out.state = 'confirmed'; out.text = 'Pagamento confirmado'; }
+    else if (p.provider === 'kambatime') {
+      out.state = 'online';
+      out.text = ['failed', 'expired', 'cancelled'].indexOf(p.provider_status) > -1 ? 'Pagamento não concluído · tenta de novo' : 'A aguardar o pagamento (Multicaixa)';
+      out.canSend = true;
+    }
     else if (p.status === 'rejected') { out.state = 'rejected'; out.text = 'Pagamento recusado'; out.canSend = true; }
     else if (p.proof_path) { out.state = 'review'; out.text = 'Comprovativo enviado · a aguardar confirmação'; }
     else if (needsProof) { out.state = 'awaiting'; out.text = 'A aguardar o seu comprovativo de pagamento'; out.canSend = true; }
@@ -526,7 +531,7 @@
     };
   }
   function loadOrders() {
-    return rest('orders?select=id,code,status,total,discount,coupon_code,created_at,updated_at,checkout_id,received_answer,store_id,courier_id,reviews(store_stars,courier_stars),stores(name,eta_min_minutes,eta_max_minutes),order_items(product_id,product_name,quantity,options_summary,note),payments(id,method,status,proof_path,review_note,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
+    return rest('orders?select=id,code,status,total,discount,coupon_code,created_at,updated_at,checkout_id,received_answer,store_id,courier_id,reviews(store_stars,courier_stars),stores(name,eta_min_minutes,eta_max_minutes),order_items(product_id,product_name,quantity,options_summary,note),payments(id,method,status,proof_path,review_note,provider,provider_status,payment_methods(kind,requires_proof))&order=created_at.desc&limit=60', true).then(function (r) {
       var list = r.ok && r.data ? r.data.map(mapOrder) : [];
       M.orders = {
         active: list.filter(function (o) { return o.status !== 'delivered' && o.status !== 'cancelled'; }),

@@ -813,12 +813,14 @@
         '<div class="kv"><span>Estado</span><strong>' + payChip(pay.status) + '</strong></div>' +
         (pay.status === 'confirmed' && pay.confirmed_at ? '<div class="kv"><span>Confirmado em</span><strong>' + esc(fmtDate(pay.confirmed_at)) + '</strong></div>' : '') +
         (pay.status === 'rejected' && pay.review_note ? '<div class="kv"><span>Motivo da recusa</span><strong>' + esc(pay.review_note) + '</strong></div>' : '') +
+        (pay.provider === 'kambatime' ? '<div class="kv"><span>Pagamento online</span><strong>Kambatime · ' + (pay.provider_kind === 'reference' ? 'Referência' : 'Express') + ' · ' + esc({ paid: 'pago', pending: 'à espera do cliente', expired: 'expirou', failed: 'falhou', cancelled: 'cancelado' }[pay.provider_status] || (pay.provider_status ? pay.provider_status : 'cobrança ainda não criada')) + '</strong></div>' +
+          (pay.gw_reference ? '<div class="kv"><span>Entidade / Referência</span><strong>' + esc((pay.gw_entity || '') + ' / ' + pay.gw_reference) + '</strong></div>' : '') : '') +
         (pay.proof_path ? '<div class="kv"><span>Comprovativo</span><strong><button class="mini" type="button" id="p-view">Ver comprovativo</button></strong></div><div id="p-proof" class="proof" aria-live="polite"></div>'
-          : (cashLike ? '<p class="fhint">Pagamento em dinheiro: confirma quando o entregador receber o valor.</p>' : '<div class="kv"><span>Comprovativo</span><strong>Ainda não enviado</strong></div>')) +
+          : (cashLike ? '<p class="fhint">Pagamento em dinheiro: confirma quando o entregador receber o valor.</p>' : (pay.provider === 'kambatime' ? '' : '<div class="kv"><span>Comprovativo</span><strong>Ainda não enviado</strong></div>'))) +
         sibNote;
       if (canReview) {
         payHtml += '<div class="gate-error form-error" id="p-error" role="alert" hidden></div>' +
-          (!pay.proof_path && !cashLike ? '<p class="fhint">O cliente ainda não enviou o comprovativo. Só confirmes se já recebeste o dinheiro.</p>' : '') +
+          (pay.provider === 'kambatime' ? '<p class="fhint">Pagamento online: fica confirmado sozinho quando a Kambatime avisar. Só confirmes à mão se já viste o dinheiro na tua conta da Kambatime.</p>' : (!pay.proof_path && !cashLike ? '<p class="fhint">O cliente ainda não enviou o comprovativo. Só confirmes se já recebeste o dinheiro.</p>' : '')) +
           '<div class="o-actions" id="p-actions"><button class="btn btn-sm" type="button" id="p-ok">Confirmar pagamento</button><button class="btn btn-sm btn-danger" type="button" id="p-no">Recusar</button></div>' +
           '<div class="o-confirm" id="p-reject" hidden><label class="gate-label" for="p-note">Motivo da recusa (o cliente vê esta mensagem)</label>' +
           '<textarea class="gate-input ta" id="p-note" rows="2" maxlength="200" placeholder="Ex.: O valor não confere com o total"></textarea>' +
@@ -1230,8 +1232,9 @@
   A.register('pagina-inicial', { mount: function (el, sub) { if (sub) { bannerForm.mount(el, sub); } else { homeView(el); } } });
 
   /* ---------------------------------------------------------------- Configurações (métodos de pagamento e webhook) */
-  var KINDS = [['transfer', 'Transferência bancária'], ['mobile', 'Pagamento móvel (Multicaixa Express…)'], ['reference', 'Pagamento por referência (entidade + referência)'], ['cash', 'Dinheiro na entrega']];
-  var KIND_NAME = { transfer: 'Transferência bancária', mobile: 'Pagamento móvel', cash: 'Dinheiro na entrega' };
+  var KINDS = [['transfer', 'Transferência bancária'], ['mobile', 'Pagamento móvel (Multicaixa Express…)'], ['reference', 'Pagamento por referência (entidade + referência)'], ['cash', 'Dinheiro na entrega'], ['gateway_mcx', 'Multicaixa Express automático (Kambatime)'], ['gateway_reference', 'Referência automática (Kambatime)']];
+  var KIND_NAME = { transfer: 'Transferência bancária', mobile: 'Pagamento móvel', cash: 'Dinheiro na entrega', gateway_mcx: 'Multicaixa Express automático', gateway_reference: 'Referência automática' };
+  function isGateway(kind) { return kind === 'gateway_mcx' || kind === 'gateway_reference'; }
 
   var methodForm = makeModule({
     route: 'configuracoes', table: 'payment_methods', title: 'Configurações', singular: 'método de pagamento', backLabel: 'Voltar às configurações', newLabel: 'Adicionar método de pagamento',
@@ -1255,12 +1258,12 @@
       ];
     },
     validate: function (v) {
-      if (v.is_active && v.kind !== 'cash' && !v.account_details) { return { error: 'Para ativar este método, preenche os «Dados para pagar» (IBAN ou número).', field: 'account_details' }; }
+      if (v.is_active && v.kind !== 'cash' && !isGateway(v.kind) && !v.account_details) { return { error: 'Para ativar este método, preenche os «Dados para pagar» (IBAN ou número).', field: 'account_details' }; }
       return null;
     },
     payload: function (p, vv) {
       if (p.sort_order == null) { p.sort_order = 0; }
-      p.requires_proof = vv.kind !== 'cash';
+      p.requires_proof = vv.kind !== 'cash' && !isGateway(vv.kind);
       return p;
     }
   });
@@ -1281,16 +1284,17 @@
   function drawSettings(el, methods, cfg, help) {
     var SAMPLE = '{\n  "event": "order.created",\n  "text": "🛒 Nova encomenda MV-1001 · Burger House · Kz 8.500",\n  "content": "🛒 Nova encomenda MV-1001 · Burger House · Kz 8.500",\n  "sent_at": "2026-11-23T08:00:00Z",\n  "data": { "orders": "MV-1001", "total": 8500, "customer": "…", "phone": "…", "address": "…", "map": "…" }\n}';
     function methodItem(m) {
-      var meta = [KIND_NAME[m.kind] || m.kind, m.account_holder ? 'Titular: ' + m.account_holder : '', m.kind === 'cash' ? '' : (m.account_details ? 'Dados preenchidos' : 'Sem dados para pagar')].filter(Boolean).map(esc).join(' · ');
+      var meta = [KIND_NAME[m.kind] || m.kind, m.account_holder ? 'Titular: ' + m.account_holder : '', m.kind === 'cash' || isGateway(m.kind) ? '' : (m.account_details ? 'Dados preenchidos' : 'Sem dados para pagar')].filter(Boolean).map(esc).join(' · ');
       return '<li class="li" data-id="' + esc(m.id) + '"><div class="li-body"><div class="li-title">' + esc(m.name) + '</div><div class="li-meta">' + meta + '</div><div class="li-tags">' +
-        tag(m.is_active ? 'Ativo' : 'Inativo', m.is_active ? 'ok' : 'off') + (m.requires_proof ? tag('Pede comprovativo') : tag('Paga na entrega')) + '</div></div>' +
+        tag(m.is_active ? 'Ativo' : 'Inativo', m.is_active ? 'ok' : 'off') + (isGateway(m.kind) ? tag('Automático · sem comprovativo', 'ok') : (m.requires_proof ? tag('Pede comprovativo') : tag('Paga na entrega'))) + '</div></div>' +
         '<div class="li-act"><a class="mini" href="#configuracoes/' + esc(m.id) + '">' + ic('edit', 16) + 'Editar</a>' +
         '<button class="mini" type="button" data-mtoggle aria-pressed="' + (m.is_active ? 'true' : 'false') + '">' + (m.is_active ? 'Desativar' : 'Ativar') + '</button></div></li>';
     }
     var anyActive = methods.some(function (m) { return m.is_active; });
     el.innerHTML = head('Configurações', 'Pagamentos e avisos da plataforma.') +
+      '<div id="gw-card"></div>' +
       '<section class="card" aria-labelledby="h-pm"><div class="card-head"><div><h2 class="card-title" id="h-pm">Métodos de pagamento</h2>' +
-      '<p class="card-sub">O cliente escolhe um destes métodos ao finalizar a compra. Os pagamentos são confirmados por ti, a partir do comprovativo.</p></div>' +
+      '<p class="card-sub">O cliente escolhe um destes métodos ao finalizar a compra. Nos métodos com comprovativo, confirmas tu o pagamento; nos «automáticos», a encomenda fica paga sozinha. Podes ligar e desligar qualquer método, sem apagar.</p></div>' +
       '<a class="btn btn-sm" href="#configuracoes/novo">' + ic('plus', 18) + 'Adicionar método</a></div>' +
       (anyActive ? '' : '<p class="notice-warn" role="status">Nenhum método está ativo. Os clientes não conseguem finalizar compras até ativares pelo menos um. Preenche os dados para pagar e ativa.</p>') +
       '<ul class="lst" id="pm-list">' + (methods.length ? methods.map(methodItem).join('') : '<li class="card mod-state">Ainda não há métodos de pagamento.</li>') + '</ul></section>' +
@@ -1316,6 +1320,11 @@
       '<div class="form-actions"><button class="btn gate-btn-inline" type="submit" id="wh-save">Guardar</button><button class="btn btn-ghost" type="button" id="wh-test">Enviar mensagem de teste</button></div></form>' +
       '<p class="wh-status" id="wh-status" role="status">' + (cfg.webhook_last_status ? 'Último envio: ' + esc(cfg.webhook_last_status) + (cfg.webhook_last_at ? ' (' + esc(fmtDate(cfg.webhook_last_at)) + ')' : '') : 'Ainda não houve envios.') + '</p>' +
       '<details class="wh-how"><summary>O que é enviado</summary><p class="fhint">Um pedido POST com JSON. Os campos «text» e «content» têm a mesma frase (servem para Slack, Make, Zapier, n8n e Discord); «data» traz os detalhes. A mensagem inclui o nome, o telemóvel e a morada do cliente: usa só serviços em que confias.</p><pre class="wh-pre" tabindex="0">' + esc(SAMPLE) + '</pre></details></section>';
+
+    // gateway.js carrega depois deste ficheiro: se o painel abrir logo em Configurações, espera pelo fim do carregamento.
+    var gwHost = el.querySelector('#gw-card');
+    function mountGateway() { if (window.MovaGateway && gwHost && document.body.contains(gwHost) && !gwHost.firstChild) { window.MovaGateway.mount(gwHost, function () { settingsView(el); }); } }
+    if (window.MovaGateway) { mountGateway(); } else { window.addEventListener('load', mountGateway, { once: true }); }
 
     /* métodos: ativar/desativar */
     el.querySelector('#pm-list').onclick = function (e) {

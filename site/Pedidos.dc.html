@@ -329,7 +329,7 @@ class Component extends DCLogic {
       const pay = act.payment;
       /* Ilustração e texto do estado: o que está a acontecer agora com este pedido. */
       let art = '/art/recebida.webp', artAnim = 'mvpop .6s ease both', bannerTitle = 'Encomenda recebida', bannerText = 'A MOVA recebeu o teu pedido.';
-      if (pay.state === 'awaiting' || pay.state === 'rejected') { art = '/art/recebida.webp'; bannerTitle = pay.state === 'rejected' ? 'Falta corrigir o pagamento' : 'Falta só o pagamento'; bannerText = pay.state === 'rejected' ? 'Envia um novo comprovativo para avançarmos.' : 'Paga e envia o comprovativo para a MOVA começar.'; }
+      if (pay.state === 'awaiting' || pay.state === 'rejected' || pay.state === 'online') { art = '/art/recebida.webp'; bannerTitle = pay.state === 'rejected' ? 'Falta corrigir o pagamento' : 'Falta só o pagamento'; bannerText = pay.state === 'rejected' ? 'Envia um novo comprovativo para avançarmos.' : (pay.state === 'online' ? 'Paga pelo Multicaixa e a encomenda fica paga sozinha.' : 'Paga e envia o comprovativo para a MOVA começar.'); }
       else if (act.status === 'pending' && pay.state === 'review') { art = '/art/a-processar.webp'; artAnim = 'mvwork 2.4s ease-in-out infinite'; bannerTitle = 'A tua encomenda está a ser processada'; bannerText = 'A MOVA está a confirmar o teu pagamento. Avisamos-te aqui.'; }
       else if (act.status === 'pending' && pay.state === 'confirmed') { art = '/art/pago.webp'; bannerTitle = 'Pagamento confirmado'; bannerText = 'Já vamos começar a preparar a tua encomenda.'; }
       else if (act.status === 'pending') { art = '/art/recebida.webp'; bannerTitle = 'Encomenda recebida'; bannerText = pay.state === 'cash' ? 'Pagas em dinheiro quando receberes.' : 'A MOVA já viu o teu pedido.'; }
@@ -341,7 +341,7 @@ class Component extends DCLogic {
         id: act.id, items: act.items, total: M.kz(act.total), hasDiscount: act.discount > 0, discountText: act.discount > 0 ? 'Desconto' + (act.couponCode ? ' ' + act.couponCode : '') + ' incluído: −' + M.kz(act.discount) : '', steps: steps,
         hasPay: pay.state !== 'none', payText: pay.text, payMethod: pay.method, payNote: pay.note, payDot: PAY_DOT[pay.state] || 'var(--faint-2)',
         canSend: pay.canSend, sendHref: '/finalizar?compra=' + pay.checkout,
-        sendLabel: pay.state === 'rejected' ? 'Enviar novo comprovativo' : 'Enviar comprovativo',
+        sendLabel: pay.state === 'rejected' ? 'Enviar novo comprovativo' : (pay.state === 'online' ? 'Pagar agora' : 'Enviar comprovativo'),
         hasCourier: !!act.courier, cName: act.courier ? act.courier.name : '', cImg: act.courier ? act.courier.img : '', cNoImg: act.courier ? act.courier.noImg : false,
         cInitials: act.courier ? act.courier.initials : '', cMeta: courierMeta(act.courier),
         canCancel: act.status === 'pending' && pay.state !== 'confirmed',
