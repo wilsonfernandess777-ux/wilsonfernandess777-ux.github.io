@@ -412,9 +412,11 @@
     Promise.all([
       api('POST', '/rest/v1/rpc/admin_overview', { body: {} }),
       api('GET', '/rest/v1/orders?select=code,total,status,created_at,customers(full_name,phone,email),stores(name)&order=created_at.desc&limit=6'),
-      api('POST', '/rest/v1/rpc/admin_customers', { body: { p_search: null, p_sort: 'top', p_limit: 5, p_offset: 0 } })
+      api('POST', '/rest/v1/rpc/admin_customers', { body: { p_search: null, p_sort: 'top', p_limit: 5, p_offset: 0 } }),
+      api('GET', '/rest/v1/auto_settings?select=mail_user,mail_tested_at,email_confirm_signup&limit=1')
     ]).then(function (res) {
-      var o = res[0], rec = res[1], top = res[2];
+      var o = res[0], rec = res[1], top = res[2], ms = res[3];
+      REAL.mail = ms && ms.ok && Array.isArray(ms.data) && ms.data[0] ? { ready: !!(ms.data[0].mail_user && ms.data[0].mail_tested_at), on: ms.data[0].email_confirm_signup !== false } : null;
       REAL.top = (top && top.ok && Array.isArray(top.data) ? top.data : []).filter(function (c) { return Number(c.paid_total) > 0; });
       if (!o.ok || !o.data) {
         overview.status = 'error'; overview.error = o.error || 'Não foi possível ler os valores da base de dados.';
@@ -566,9 +568,23 @@
     }
     return '<section class="card" aria-labelledby="h-q"><div class="card-head"><div><h2 class="card-title" id="h-q">Ações rápidas</h2><p class="card-sub">Atalhos para o que a administração faz mais vezes.</p></div></div><div class="quick">' + out + '</div></section>';
   }
+  /* «Falta ligar»: coisas que o dono ainda tem de fazer e que mudam o que os clientes veem. Só aparece com dados reais. */
+  function todoHtml() {
+    if (state.demo || overview.status !== 'ok' || !REAL.mail) { return ''; }
+    var items = '';
+    if (!REAL.mail.ready) {
+      items += '<a class="qa" href="#automaticos"><span class="qa-ico">' + ic('info', 22) + '</span><span><div class="qa-t">Ligar o Gmail</div>' +
+        '<div class="qa-s">Sem isto, quem cria conta não recebe o código de confirmação e os e-mails dos pedidos não saem. Leva 2 minutos.</div></span></a>';
+    } else if (!REAL.mail.on) {
+      items += '<a class="qa" href="#automaticos"><span class="qa-ico">' + ic('info', 22) + '</span><span><div class="qa-t">Pedir o código ao criar conta</div>' +
+        '<div class="qa-s">O Gmail já funciona, mas o interruptor «Pedir o Gmail e um código a quem cria conta» está desligado.</div></span></a>';
+    }
+    if (!items) { return ''; }
+    return '<section class="card" aria-labelledby="h-todo"><div class="card-head"><div><h2 class="card-title" id="h-todo">Falta ligar</h2><p class="card-sub">Faz isto uma vez e fica a funcionar sozinho.</p></div></div><div class="quick">' + items + '</div></section>';
+  }
   function overviewHtml() {
     var D = DataSource.overview(state.demo);
-    return noticeHtml() + kpisHtml(D) + ordersHtml(D) + '<div class="row">' + topCustomersHtml(D) + summaryHtml(D) + '</div>' + (state.demo ? '<div class="row">' + activityHtml(D) + '</div>' : '') + quickHtml();
+    return noticeHtml() + todoHtml() + kpisHtml(D) + ordersHtml(D) + '<div class="row">' + topCustomersHtml(D) + summaryHtml(D) + '</div>' + (state.demo ? '<div class="row">' + activityHtml(D) + '</div>' : '') + quickHtml();
   }
   function moduleHtml(n) {
     return '<section class="card module" aria-labelledby="h-mod"><span class="empty-ico">' + ic(n.icon, 40) + '</span><span class="tag tag-demo">Próxima etapa</span><h2 id="h-mod">' + esc(n.label) + '</h2><p>' + esc(n.text) + ' Este módulo ainda não está disponível e será desenvolvido numa próxima etapa.</p><a class="btn" href="#visao-geral">' + ic('arrow', 18) + 'Voltar à visão geral</a></section>';

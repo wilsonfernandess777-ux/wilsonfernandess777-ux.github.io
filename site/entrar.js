@@ -153,6 +153,7 @@
   gateP.then(function (on) {
     if (!on) { return; }
     $('su-mail-box').hidden = false;
+    var sub = $('su-sub'); if (sub) { sub.textContent = 'É rápido: o teu número, uma palavra-passe e o teu Gmail para receberes um código.'; }
     $('su-hint').textContent = 'Mínimo de 8 caracteres. Guarda bem a palavra-passe: por agora não há recuperação.';
   });
 

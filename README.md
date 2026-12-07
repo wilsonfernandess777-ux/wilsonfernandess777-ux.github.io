@@ -312,6 +312,7 @@ Tudo corre dentro do Supabase, sem servidor extra. Um relógio (`pg_cron`, taref
 
 - **Quando se aplica:** só depois de o administrador guardar o Gmail, o e-mail de teste ter corrido bem **e** o interruptor «Pedir o Gmail e um código a quem cria conta» (Automáticos → E-mail por Gmail, `auto_settings.email_confirm_signup`) estar ligado. Antes disso nada muda. Se o Gmail falhar um dia, o administrador desliga o interruptor e ninguém fica impedido de comprar.
 - **Contas novas** (criadas a partir de 6 Dez 2026) escrevem o Gmail ao criar conta e só entram depois de confirmar o código de 6 números (`site/entrar.js`: a sessão só é guardada depois de o código estar certo). Quem criou conta e saiu a meio, ao voltar a entrar passa pelo mesmo passo. As contas antigas não são obrigadas.
+- **Aviso no painel:** na Visão geral, o cartão «Falta ligar» lembra o dono de ligar o Gmail (atalho para Automáticos) enquanto o Gmail não estiver guardado e testado, ou de ligar o interruptor se o Gmail já funciona; desaparece quando está tudo ligado. Com o Gmail ligado, o ecrã de criar conta passa a dizer «o teu número, uma palavra-passe e o teu Gmail para receberes um código».
 - **Servidor:** `public.email_confirmation_required()` (anónimo, só sim/não), `public.my_email_status()` e o gatilho `orders_need_email` (recusa criar encomendas a quem ainda tem de confirmar, com a mensagem «Confirma o teu e-mail para poderes comprar…»), tudo na migração `20261206000911_email_obrigatorio_no_registo.sql`.
 
 ### Limite diário de ofertas e aviso de teste (Etapa 10e, parte 2)
