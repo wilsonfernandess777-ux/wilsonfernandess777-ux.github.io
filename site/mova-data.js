@@ -55,7 +55,7 @@
 
 
   var DEFAULT_TITLES = {
-    banners: '', categories: 'Categorias', popular: 'Restaurantes populares', ordered: 'Mais pedidos',
+    banners: '', categories: 'Categorias', popular: 'Restaurantes populares', mova: 'Produtos da MOVA', ordered: 'Mais pedidos',
     featured: 'Produtos em destaque', promos: 'Promoções especiais', recommended: 'Lojas recomendadas'
   };
   var MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -72,6 +72,7 @@
     categories: [],
     banners: [],
     stores: [],
+    shops: [],
     products: [],
     options: {},
     shop: { mode: 'per_store', flatFee: 0, freeFrom: 0, poupe: true, suggestions: true },
@@ -186,7 +187,7 @@
   function fetchRaw() {
     return Promise.all([
       rest('categories?select=id,slug,name,glyph,tone,image_path&is_active=eq.true&order=sort_order.asc,name.asc'),
-      rest('stores?select=id,slug,name,category_id,kind,description,tone,glyph,logo_path,cover_path,address,phone,hours_text,delivery_fee,eta_min_minutes,eta_max_minutes,is_verified,is_popular,is_recommended,min_order,free_from,is_open,opens_at,closes_at&is_active=eq.true&order=name.asc'),
+      rest('stores?select=id,slug,name,category_id,kind,description,tone,glyph,logo_path,cover_path,address,phone,hours_text,delivery_fee,eta_min_minutes,eta_max_minutes,is_verified,is_popular,is_recommended,min_order,free_from,is_open,opens_at,closes_at,is_house&is_active=eq.true&order=name.asc'),
       rest('menu_sections?select=id,store_id,name,sort_order&order=sort_order.asc,name.asc&limit=2000'),
       rest('products?select=id,store_id,section_id,name,description,price,old_price,tone,glyph,image_path,is_popular,is_featured,sort_order&is_available=eq.true&order=sort_order.asc,name.asc&limit=1000'),
       rest('product_option_groups?select=id,product_id,title,note,is_required,is_multiple,sort_order,product_options(id,label,extra_price,sort_order)&order=sort_order.asc&limit=2000'),
@@ -228,7 +229,7 @@
         rating: rt, hasRating: rt != null, ratingText: rt != null ? rt.toFixed(1).replace('.', ',') : '', reviews: nrev, reviewsInline: nrev > 0 ? '(' + nrev + ')' : '',
         reviewsText: nrev + (nrev === 1 ? ' avaliação' : ' avaliações'), hasReviews: nrev > 0, orders: nord, hasOrders: nord > 0, ordersText: nord + (nord === 1 ? ' pedido' : ' pedidos'), ordersLong: nord + (nord === 1 ? ' pedido feito' : ' pedidos feitos'),
         noLogo: !s.logo_path,
-        id: s.id, name: s.name, initials: initialsOf(s.name), cat: s.category_id, kind: s.kind || '',
+        id: s.id, isHouse: !!s.is_house, name: s.name, initials: initialsOf(s.name), cat: s.category_id, kind: s.kind || '',
         tone: tones[s.tone] ? s.tone : 'grill', glyph: s.glyph || 'utensils',
         eta: etaText(s.eta_min_minutes, s.eta_max_minutes), fee: M.shop.mode === 'flat' ? M.shop.flatFee : (Number(s.delivery_fee) || 0),
         freeFrom: s.free_from != null ? Number(s.free_from) : M.shop.freeFrom, minOrder: Number(s.min_order) || 0,
@@ -239,6 +240,8 @@
         href: 'Restaurante.dc.html?loja=' + s.id
       };
     });
+    /* A «loja» MOVA (produtos da própria MOVA) fica fora das listas de lojas; só os seus produtos aparecem. */
+    M.shops = M.stores.filter(function (s) { return !s.isHouse; });
     var storeIds = {};
     M.stores.forEach(function (s) { storeIds[s.id] = true; });
 

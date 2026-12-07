@@ -15,22 +15,26 @@
   };
   function channel(kind, href, name, detail) {
     return '<a class="ch" href="' + esc(href) + '"' + (kind === 'wa' ? ' target="_blank" rel="noopener noreferrer"' : '') + '><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      ICON[kind] + '</svg></span><span class="t"><span class="nm">' + esc(name) + '</span><span class="dt">' + esc(detail) + '</span></span></a>';
+      ICON[kind] + '</svg></span><span>' + esc(name) + '</span><span class="dt">' + esc(detail) + '</span></a>';
   }
   function draw(h) {
     var ch = '';
     if (h.whatsapp && intl(h.whatsapp)) { ch += channel('wa', 'https://wa.me/' + intl(h.whatsapp) + '?text=' + encodeURIComponent('Olá, preciso de ajuda com a MOVA.'), 'WhatsApp', h.whatsapp); }
     if (h.phone && intl(h.phone)) { ch += channel('tel', 'tel:+' + intl(h.phone), 'Ligar', h.phone); }
     if (h.email) { ch += channel('mail', 'mailto:' + h.email, 'E-mail', h.email); }
+    var legal = '<section class="card"><h2>Informação legal</h2><p>Quem somos, as regras de uso e como tratamos os teus dados.</p>' +
+      '<a class="lgl" href="/legal.html?p=quem-somos"><span>Quem somos</span></a>' +
+      '<a class="lgl" href="/legal.html?p=termos"><span>Termos e responsabilidade</span></a>' +
+      '<a class="lgl" href="/legal.html?p=privacidade"><span>Política de privacidade</span></a></section>';
     var intro = (h.intro || '').trim(), aboutText = (h.about_text || '').trim(), aboutTitle = (h.about_title || '').trim() || 'Quem somos';
     var about = aboutText ? '<section class="card about"><h2>' + esc(aboutTitle) + '</h2><p style="white-space:pre-line">' + esc(aboutText) + '</p></section>' : '';
     if (!ch && !intro && !about) {
-      app.innerHTML = '<section class="card empty"><img src="/art/vazio.webp" alt="" width="150" height="150"><h2>Contactos em breve</h2><p>A equipa da MOVA ainda está a preparar os contactos de apoio. Para saber como vai a tua encomenda, abre «Os meus pedidos».</p><a class="cta" href="/Pedidos.dc.html">Os meus pedidos</a></section>';
+      app.innerHTML = '<section class="card empty"><img src="/art/vazio.webp" alt="" width="150" height="150"><h2>Contactos em breve</h2><p>A equipa da MOVA ainda está a preparar os contactos de apoio. Para saber como vai a tua encomenda, abre «Os meus pedidos».</p><a class="cta" href="/Pedidos.dc.html">Os meus pedidos</a></section>' + legal;
       return;
     }
     app.innerHTML = '<section class="card"><h2>Precisas de ajuda?</h2><p>' + esc(intro || 'Fala connosco. Diz-nos o número da encomenda (por exemplo M-1001) para podermos ajudar mais depressa.') + '</p>' + ch +
       (h.hours ? '<p class="hrs">Atendimento: ' + esc(h.hours) + '</p>' : '') + '</section>' +
-      '<section class="card"><h2>A tua encomenda</h2><p>Vês o estado de cada pedido em «Os meus pedidos».</p><a class="cta" href="/Pedidos.dc.html">Os meus pedidos</a></section>' + about;
+      '<section class="card"><h2>A tua encomenda</h2><p>Vês o estado de cada pedido em «Os meus pedidos».</p><a class="cta" href="/Pedidos.dc.html">Os meus pedidos</a></section>' + legal + about;
   }
   function load() {
     app.innerHTML = '<div class="spin">A carregar…</div>';

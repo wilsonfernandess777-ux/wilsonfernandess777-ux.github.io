@@ -167,6 +167,22 @@
     </section>
     </sc-if>
 
+    <sc-if value="{{show.mova}}" hint-placeholder-val="{{ true }}">
+    <section aria-labelledby="h-mova" style="order:{{ord.mova}}">
+      <div class="mv-sh">
+        <h2 id="h-mova">{{t.mova}}</h2>
+        <a class="mv-more" href="{{movaHref}}">Ver todos<dc-import name="Icon" glyph="chevr" size="16" color="var(--brand-ink)" hint-size="16px,16px"></dc-import></a>
+      </div>
+      <div class="mv-row wrap" style="--min:190px">
+        <sc-for list="{{mova}}" as="it" hint-placeholder-count="4">
+          <div style="flex:none;width:166px">
+            <dc-import name="ProductCard" item="{{it}}" hint-size="166px,250px"></dc-import>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    </sc-if>
+
     <sc-if value="{{show.ordered}}" hint-placeholder-val="{{ true }}">
     <section aria-labelledby="h-ord" style="order:{{ord.ordered}}">
       <div class="mv-sh">
@@ -303,11 +319,14 @@ class Component extends DCLogic {
     const dec = (p) => Object.assign({}, p, { added: !!s.added[p.id], add: () => this.add(p) });
     const st = (x) => Object.assign({}, x, { closed: !M.isOpen(x), feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)', feeInk: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--ink-2)' });
     const promo = (p) => ({ id: p.id, href: p.href, name: p.name, tone: p.tone, glyph: p.glyph, img: p.img || '', store: (M.store(p.store) || {}).name || '', priceText: M.kz(p.price), oldText: M.kz(p.old), badge: '-' + M.discount(p) + '%' });
-    const popular = M.stores.filter((x) => x.popular).map(st);
+    const popular = M.shops.filter((x) => x.popular).map(st);
     const ordered = M.products.filter((x) => x.popular).slice(0, 6).map(dec);
     const featured = M.products.filter((x) => x.featured).slice(0, 4).map(dec);
     const promos = M.products.filter((x) => x.old).slice(0, 4).map(promo);
-    const recommended = M.stores.filter((x) => x.recommended).map(st);
+    const recommended = M.shops.filter((x) => x.recommended).map(st);
+    const house = M.stores.filter((x) => x.isHouse)[0];
+    const mova = house ? M.products.filter((x) => x.store === house.id).slice(0, 12).map(dec) : [];
+    const movaHref = house ? house.href : 'Categorias.dc.html';
     const H = M.home;
     const T = window.MovaTheme, fest = T ? T.ribbon() : null, dark = !!T && T.resolved() === 'dark';
     const vis = (k, n) => !!H[k].visible && n > 0;
@@ -322,7 +341,7 @@ class Component extends DCLogic {
         label: 'Ver promoção ' + (i + 1),
         go: () => this.setState({ bi: i })
       })),
-      cats: M.categories.slice(0, (window.matchMedia && window.matchMedia('(min-width:700px)').matches) ? 12 : 8).map((c) => { const n = M.stores.filter((x) => x.cat === c.id).length; return Object.assign({}, c, { href: 'Categorias.dc.html?cat=' + c.id, soon: n === 0, aria: c.label + (n === 0 ? ', em breve' : ', ' + n + (n === 1 ? ' loja' : ' lojas')) }); }),
+      cats: M.categories.slice(0, (window.matchMedia && window.matchMedia('(min-width:700px)').matches) ? 12 : 8).map((c) => { const n = M.shops.filter((x) => x.cat === c.id).length; return Object.assign({}, c, { href: 'Categorias.dc.html?cat=' + c.id, soon: n === 0, aria: c.label + (n === 0 ? ', em breve' : ', ' + n + (n === 1 ? ' loja' : ' lojas')) }); }),
       search: (e) => {
         if (e && e.preventDefault) { e.preventDefault(); }
         const f = e && e.target;
@@ -330,16 +349,18 @@ class Component extends DCLogic {
         window.location.href = 'Categorias.dc.html' + (q ? '?q=' + encodeURIComponent(q) : '');
       },
       popular: popular,
+      mova: mova,
+      movaHref: movaHref,
       ordered: ordered,
       featured: featured,
       promos: promos,
       recommended: recommended,
       show: {
-        categories: vis('categories', M.categories.length), popular: vis('popular', popular.length), ordered: vis('ordered', ordered.length),
+        categories: vis('categories', M.categories.length), popular: vis('popular', popular.length), mova: vis('mova', mova.length), ordered: vis('ordered', ordered.length),
         featured: vis('featured', featured.length), promos: vis('promos', promos.length), recommended: vis('recommended', recommended.length)
       },
-      ord: { categories: H.categories.order, popular: H.popular.order, ordered: H.ordered.order, featured: H.featured.order, promos: H.promos.order, recommended: H.recommended.order },
-      t: { categories: H.categories.title, popular: H.popular.title, ordered: H.ordered.title, featured: H.featured.title, promos: H.promos.title, recommended: H.recommended.title },
+      ord: { categories: H.categories.order, popular: H.popular.order, mova: H.mova.order, ordered: H.ordered.order, featured: H.featured.order, promos: H.promos.order, recommended: H.recommended.order },
+      t: { categories: H.categories.title, popular: H.popular.title, mova: H.mova.title, ordered: H.ordered.title, featured: H.featured.title, promos: H.promos.title, recommended: H.recommended.title },
       hasFest: !!fest, festEmoji: fest ? fest.emoji : '', festText: fest ? fest.text : '',
       themeGlyph: dark ? 'sun' : 'moon', themeLabel: dark ? 'Ativar o modo claro' : 'Ativar o modo preto',
       toggleTheme: () => { if (T) { T.toggle(); } },

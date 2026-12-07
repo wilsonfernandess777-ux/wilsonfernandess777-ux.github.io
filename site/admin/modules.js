@@ -526,7 +526,7 @@
     toggle: { key: 'is_active', on: 'Desativar', off: 'Ativar' },
     empty: { icon: 'store', title: 'Ainda não há lojas', text: 'Adiciona a primeira loja ou restaurante. Depois podes criar os produtos e o menu dela.' },
     renderItem: function (s) {
-      var tags = tag(s.is_active ? 'Ativa' : 'Inativa', s.is_active ? 'ok' : 'off') + (s.is_verified ? tag('Verificada', 'brand') : '') + (s.is_popular ? tag('Popular') : '') + (s.is_recommended ? tag('Recomendada') : '') + (s.is_open === false ? tag('Fechada', 'off') : '') + (s.min_order > 0 ? tag('Mínimo ' + A.kz(s.min_order)) : '');
+      var tags = tag(s.is_active ? 'Ativa' : 'Inativa', s.is_active ? 'ok' : 'off') + (s.is_house ? tag('Loja da MOVA · produtos próprios', 'brand') : '') + (s.is_verified ? tag('Verificada', 'brand') : '') + (s.is_popular ? tag('Popular') : '') + (s.is_recommended ? tag('Recomendada') : '') + (s.is_open === false ? tag('Fechada', 'off') : '') + (s.min_order > 0 ? tag('Mínimo ' + A.kz(s.min_order)) : '');
       var bits = [s.kind, s.categories && s.categories.name, s.delivery_fee > 0 ? 'Entrega ' + kz(s.delivery_fee) : 'Entrega grátis'].filter(Boolean).map(esc);
       return { thumb: thumb(s.logo_path, s.tone), title: s.name, meta: bits.join(' · '), tags: tags };
     },
@@ -596,14 +596,14 @@
     newLabel: 'Adicionar produto', createdMsg: 'Produto adicionado.', imageFolder: 'products',
     hasFilter: function () { return !!PS.store; },
     listPrepare: function () {
-      return api('GET', '/rest/v1/stores?select=id,name&order=name.asc&limit=500').then(function (r) { PS.stores = (r.ok && r.data) || []; });
+      return api('GET', '/rest/v1/stores?select=id,name,is_house&order=is_house.desc,name.asc&limit=500').then(function (r) { PS.stores = (r.ok && r.data) || []; });
     },
     listPath: function () {
       return '/rest/v1/products?select=*,stores(name),menu_sections(name)&order=created_at.desc&limit=1000' + (PS.store ? '&store_id=eq.' + encodeURIComponent(PS.store) : '');
     },
     toolbar: function () {
       return '<select class="gate-input" id="pf-store" aria-label="Filtrar por loja"><option value="">Todas as lojas</option>' +
-        (PS.stores || []).map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === PS.store ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>';
+        (PS.stores || []).map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === PS.store ? ' selected' : '') + '>' + esc(s.is_house ? 'MOVA · produtos próprios' : s.name) + '</option>'; }).join('') + '</select>';
     },
     bindToolbar: function (el, S, reload) {
       var sel = el.querySelector('#pf-store');
@@ -619,7 +619,7 @@
       return { thumb: thumb(p.image_path, p.tone), title: p.name, meta: meta, tags: tags };
     },
     prepare: function (item) {
-      return api('GET', '/rest/v1/stores?select=id,name,is_active&order=name.asc&limit=500').then(function (r) {
+      return api('GET', '/rest/v1/stores?select=id,name,is_active,is_house&order=is_house.desc,name.asc&limit=500').then(function (r) {
         var stores = (r.ok && r.data) || [], sid = item ? item.store_id : (PS.store || (stores[0] && stores[0].id) || '');
         var secP = sid ? api('GET', '/rest/v1/menu_sections?select=id,name&store_id=eq.' + encodeURIComponent(sid) + '&order=sort_order.asc,name.asc') : Promise.resolve({ ok: true, data: [] });
         return secP.then(function (s) { return { stores: stores, sections: (s.ok && s.data) || [], store: sid }; });
@@ -628,7 +628,7 @@
     defaults: function (d) { return { store_id: d.store, glyph: 'burger', tone: 'grill', sort_order: 0, is_available: true, is_popular: false, is_featured: false }; },
     fields: function (d) {
       return [
-        { key: 'store_id', label: 'Loja', type: 'select', required: true, options: d.stores.map(function (s) { return [s.id, s.name + (s.is_active ? '' : ' (inativa)')]; }), full: true, group: 'Produto',
+        { key: 'store_id', label: 'Loja', type: 'select', required: true, options: d.stores.map(function (s) { return [s.id, s.is_house ? 'MOVA · produto da própria MOVA (sem loja)' : s.name + (s.is_active ? '' : ' (inativa)')]; }), full: true, group: 'Produto',
           hint: d.stores.length ? '' : 'Ainda não há lojas. <a href="#lojas/novo">Adiciona uma loja</a> primeiro.' },
         { key: 'name', label: 'Nome do produto', type: 'text', required: true, max: 100, placeholder: 'Ex.: Hambúrguer Clássico', full: true },
         { key: 'section_id', label: 'Secção do menu', type: 'select', blank: '— Sem secção —', options: d.sections.map(function (s) { return [s.id, s.name]; }).concat([['__new', '＋ Nova secção…']]) },
@@ -968,6 +968,7 @@
     banners: ['Banners publicitários', 'Cartões grandes no topo do ecrã principal. Ficam sempre no topo; gere-os na lista abaixo.'],
     categories: ['Categorias', 'Todas as categorias ativas (gere em Categorias).'],
     popular: ['Restaurantes populares', 'Lojas marcadas como «popular» (em Lojas).'],
+    mova: ['Produtos da MOVA', 'Produtos que a própria MOVA vende, sem loja parceira (em Produtos e menus, escolhe a loja «MOVA»).'],
     ordered: ['Mais pedidos', 'Produtos marcados como «popular» (em Produtos e menus).'],
     featured: ['Produtos em destaque', 'Produtos marcados como «destaque» (em Produtos e menus).'],
     promos: ['Promoções especiais', 'Produtos com preço antigo preenchido (desconto).'],
@@ -1311,6 +1312,8 @@
       '<div class="fld full"><textarea class="gate-input" id="hp-abtx" rows="5" maxlength="2000" aria-label="Texto de Quem somos" placeholder="Conta quem é a MOVA, de onde vem e o que prometes aos clientes.">' + esc(help.about_text || '') + '</textarea></div>' +
       '<div class="form-actions"><button class="btn gate-btn-inline" type="submit" id="hp-save">Guardar</button></div></form></section>' : '') +
 
+      '<div id="legal-card"></div>' +
+
       '<section class="card" aria-labelledby="h-wh"><div class="card-head"><div><h2 class="card-title" id="h-wh">Notificações por webhook</h2>' +
       '<p class="card-sub">Quando há uma encomenda nova ou um comprovativo recebido, a MOVA envia uma mensagem para o endereço que indicares (Make, Zapier, n8n, Slack, Discord…).</p></div></div>' +
       '<form class="form" id="wh-form" novalidate><div class="gate-error form-error" id="wh-error" role="alert" hidden></div>' +
@@ -1325,6 +1328,9 @@
     var gwHost = el.querySelector('#gw-card');
     function mountGateway() { if (window.MovaGateway && gwHost && document.body.contains(gwHost) && !gwHost.firstChild) { window.MovaGateway.mount(gwHost, function () { settingsView(el); }); } }
     if (window.MovaGateway) { mountGateway(); } else { window.addEventListener('load', mountGateway, { once: true }); }
+    var lgHost = el.querySelector('#legal-card');
+    function mountLegal() { if (window.MovaLegal && lgHost && document.body.contains(lgHost) && !lgHost.firstChild) { window.MovaLegal.mount(lgHost); } }
+    if (window.MovaLegal) { mountLegal(); } else { window.addEventListener('load', mountLegal, { once: true }); }
 
     /* métodos: ativar/desativar */
     el.querySelector('#pm-list').onclick = function (e) {

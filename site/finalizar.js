@@ -23,6 +23,12 @@
   var coupon = null;   // { code, title, discount } — só vale depois de o servidor confirmar
   var tot = { gs: [], sub: 0, fees: 0 };
 
+  // Abre já a ligação segura ao servidor (poupa a espera no momento de pagar).
+  try {
+    var cfg = window.MOVA_CONFIG;
+    if (cfg && cfg.supabaseUrl) { var pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = cfg.supabaseUrl; pc.crossOrigin = 'anonymous'; document.head.appendChild(pc); }
+  } catch (e) { /* nada */ }
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -365,9 +371,9 @@
       var m = M.paymentMethods[Number(b.getAttribute('data-i'))];
       if (!m) { return; }
       submitting = true;
-      Array.prototype.forEach.call(ov.querySelectorAll('.pick'), function (x) { x.disabled = true; });
-      b.querySelector('.dt').textContent = 'A criar o teu pedido…';
-      $('sh-err').hidden = true;
+      // Resposta imediata ao toque: a folha passa já para «a preparar o pagamento» (a lista volta se algo falhar).
+      var sheet = ov.querySelector('.sheet'), sheetHtml = sheet.innerHTML;
+      sheet.innerHTML = '<div class="grab" aria-hidden="true"></div><div class="spin" role="status" style="min-height:0;padding:28px 0 18px;flex-direction:column;gap:8px;text-align:center"><b style="font-size:17px;letter-spacing:-0.02em;color:var(--ink)">A preparar o teu pagamento…</b><span style="font-size:13.5px;font-weight:500;color:var(--muted)">' + esc(m.name) + ' · ' + M.kz(ctx.total) + '</span></div>';
       placeOrder(ctx, m).then(function (res) {
         submitting = false;
         if (res.ok) { document.removeEventListener('keydown', onKey); if (ov.parentNode) { ov.parentNode.removeChild(ov); } document.body.style.overflow = ''; return; }
@@ -376,9 +382,9 @@
           sound('error'); formError(res.error);
           return;
         }
-        Array.prototype.forEach.call(ov.querySelectorAll('.pick'), function (x) { x.disabled = false; });
-        b.querySelector('.dt').textContent = methodHint(m);
+        sheet.innerHTML = sheetHtml;
         var er = $('sh-err'); er.textContent = res.error; er.hidden = false;
+        var again = ov.querySelector('.pick'); if (again) { again.focus(); }
       });
     });
     var first = ov.querySelector('.pick'); if (first) { first.focus(); }

@@ -91,7 +91,7 @@ const problems = [];
 
 for (const f of ['Main.dc.html', 'support.js', 'mova-data.js', 'config.js', 'admin/index.html', 'admin/admin.js', 'admin/modules.js', 'admin/admin.css',
   'brand/mova-logo.webp', 'brand/mova-mark.webp', 'brand/mova-logo-360.webp', 'brand/mova-mark-200.webp', 'brand/favicon-64.png', 'favicon.ico', 'apple-touch-icon.png',
-  'entrar.html', 'entrar.js', 'customer-guard.js', 'finalizar.html', 'finalizar.js', 'mova-sound.js', 'favoritos.html', 'favoritos.js', 'ajuda.html', 'ajuda.js', 'notificacoes.html', 'notificacoes.js', 'entrega.html', 'entrega.js', 'email.html', 'email.js', 'avaliar.html', 'avaliar.js', 'mova-ask.js', 'admin/clientes.js', 'admin/notificacoes.js', 'admin/automaticos.js', 'admin/avisos.js', 'admin/gateway.js', 'admin/aparencia.js', 'admin/avaliacoes.js', 'admin/frete.js', 'admin/ia.js', 'admin/relatorios.js',
+  'entrar.html', 'entrar.js', 'customer-guard.js', 'finalizar.html', 'finalizar.js', 'mova-sound.js', 'favoritos.html', 'favoritos.js', 'ajuda.html', 'ajuda.js', 'notificacoes.html', 'notificacoes.js', 'entrega.html', 'entrega.js', 'email.html', 'email.js', 'avaliar.html', 'avaliar.js', 'mova-ask.js', 'admin/clientes.js', 'admin/notificacoes.js', 'admin/automaticos.js', 'admin/avisos.js', 'admin/gateway.js', 'admin/legal.js', 'legal.html', 'legal.js', 'admin/aparencia.js', 'admin/avaliacoes.js', 'admin/frete.js', 'admin/ia.js', 'admin/relatorios.js',
   'mova-push.js', 'mova-festas.js', 'mova-theme.js', 'sw.js', 'OneSignalSDKWorker.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', '404.html']) {
   if (!existsSync(join(out, f))) problems.push('ficheiro em falta: ' + f);
 }
