@@ -4,14 +4,16 @@
 //   { "action": "start", "checkout_id": "…", "phone": "923456789"? }  -> cliente (sessão dele)
 //        cria a cobrança da compra (Express: pedido no telemóvel; Referência: entidade + referência) e guarda-a nos pagamentos.
 //        Resposta: { ok, state: "pending"|"paid", type: "mcx"|"reference", entity, reference, due_at, amount, phone }
+//   { "action": "check", "checkout_id": "…" }                        -> cliente: pergunta à Kambatime se a compra já foi paga e aprova-a (não depende do aviso)
 //   { "action": "test" }                                              -> administrador: confirma que a chave é aceite (não cria nenhum pagamento)
 //   { "action": "simulate", "payment_ref": "<uuid>", "status": "paid"|"failed"|"expired"|"cancelled" } -> administrador, só com chave de teste
 //
 // - O valor é sempre o que está na base de dados (o cliente nunca o envia). O cliente só pode cobrar compras dele.
 // - Repetir «start» não cria cobranças a mais: a referência volta igual; o pedido Express só se reenvia passados 2 minutos.
-// - A aprovação do pagamento NÃO é feita aqui: chega pelo aviso da Kambatime (função gateway-webhook).
+// - A aprovação chega por três vias: o aviso da Kambatime (gateway-webhook), a ação «check» (página aberta) e o relógio (gateway-sync).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { apiErrorText, clip, isUuid, kRequest, MIN_AMOUNT, money, normalizePhone, parseCharge } from "./kambatime.ts";
+import { settleFromKambatime } from "./settle.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -58,7 +60,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "bad_request" }, 400);
   }
   const action = String(body.action ?? "");
-  if (!["start", "test", "simulate"].includes(action)) return json({ error: "bad_request" }, 400);
+  if (!["start", "check", "test", "simulate"].includes(action)) return json({ error: "bad_request" }, 400);
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -69,7 +71,8 @@ Deno.serve(async (req: Request) => {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return json({ error: "unauthorized" }, 401);
   const t0 = Date.now();
-  let uid = action === "start" ? jwtSub(token) : "";
+  const isCustomer = action === "start" || action === "check";
+  let uid = isCustomer ? jwtSub(token) : "";
   if (!uid) {
     const who = await sb.auth.getUser(token);
     if (who.error || !who.data?.user) return json({ error: "unauthorized" }, 401);
@@ -78,12 +81,12 @@ Deno.serve(async (req: Request) => {
   // a chave e a leitura da compra pedem-se ao mesmo tempo (menos uma espera)
   const keyP = sb.rpc("get_vault_secret", { p_name: "KAMBATIME_API_KEY" });
   const ckEarly = String(body.checkout_id ?? "");
-  const qP = action === "start" && isUuid(ckEarly)
+  const qP = isCustomer && isUuid(ckEarly)
     ? sb.from("payments")
       .select("id,order_id,amount,status,provider,provider_kind,provider_ref,provider_status,gw_entity,gw_reference,gw_due_at,gw_phone,gw_attempts,gw_started_at,orders!inner(code,customer_id,contact_name,contact_phone)")
       .eq("checkout_id", ckEarly).eq("orders.customer_id", uid)
     : null;
-  if (action !== "start") {
+  if (!isCustomer) {
     const adm = await sb.from("admins").select("user_id").eq("user_id", uid).limit(1);
     if (adm.error) return json({ error: "server_error" }, 500);
     if (!adm.data || adm.data.length === 0) return json({ error: "forbidden" }, 403);
@@ -93,7 +96,7 @@ Deno.serve(async (req: Request) => {
   const kv = await keyP;
   const apiKey = typeof kv.data === "string" ? kv.data : "";
   if (!apiKey) {
-    return action === "start"
+    return isCustomer
       ? json({ ok: false, error: "not_configured", message: "O pagamento automático não está disponível agora. Escolhe outro método ou fala com a MOVA." })
       : json({ ok: false, error: "not_configured", message: "Ainda não guardaste a chave da Kambatime." });
   }
@@ -139,7 +142,7 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, error: "unexpected", message: "A Kambatime respondeu com um erro (" + apiErrorText(r.status, r.data) + ")." });
   }
 
-  // ---- start: cobrança de uma compra do cliente
+  // ---- start / check: uma compra do cliente
   const ck = String(body.checkout_id ?? "");
   if (!isUuid(ck)) return json({ error: "bad_request" }, 400);
   if (!qP) return json({ error: "bad_request" }, 400);
@@ -147,6 +150,20 @@ Deno.serve(async (req: Request) => {
   if (q.error) return json({ error: "server_error" }, 500);
   const rows = (q.data ?? []) as Row[];
   if (rows.length === 0) return json({ ok: false, error: "not_found", message: "Não encontrámos esta compra na tua conta." }, 404);
+
+  // ---- check: a Kambatime diz se já foi paga (assim a aprovação não depende do aviso)
+  if (action === "check") {
+    const pend = rows.filter((r) => r.provider === "kambatime" && r.status !== "confirmed" && r.provider_ref);
+    if (rows.every((r) => r.status === "confirmed")) return json({ ok: true, state: "paid" });
+    const byRef = new Map<string, number>();
+    for (const r of pend) byRef.set(String(r.provider_ref), (byRef.get(String(r.provider_ref)) ?? 0) + Number(r.amount || 0));
+    if (byRef.size > 0) await settleFromKambatime(sb, apiKey, [...byRef].map(([ref, expected]) => ({ ref, expected: money(expected) })), "cliente");
+    const again = await sb.from("payments").select("status,provider_status").eq("checkout_id", ck);
+    const all = (again.data ?? []) as { status: string; provider_status: string | null }[];
+    if (all.length > 0 && all.every((x) => x.status === "confirmed")) return json({ ok: true, state: "paid" });
+    const bad = all.find((x) => x.status !== "confirmed" && ["failed", "expired", "cancelled"].includes(String(x.provider_status)));
+    return json({ ok: true, state: bad ? bad.provider_status : "pending" });
+  }
   if (rows.some((r) => r.provider !== "kambatime")) return json({ ok: false, error: "not_gateway", message: "Esta compra não usa o pagamento automático." }, 400);
   const open = rows.filter((r) => r.status !== "confirmed");
   if (open.length === 0) return json({ ok: true, state: "paid" });

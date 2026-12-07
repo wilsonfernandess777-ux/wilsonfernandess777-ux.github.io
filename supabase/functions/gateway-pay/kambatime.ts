@@ -2,6 +2,7 @@
 // Documentação: https://api.kambatime.com/openapi.yaml  (servidor https://api.kambatime.com/api, chave em «Authorization: Bearer …»)
 //   POST /v1/mcx         pedido de pagamento Multicaixa Express (o cliente confirma com o PIN no telemóvel)
 //   POST /v1/references  referência Multicaixa (entidade + referência)
+//   GET  /v1/payments/{id}  estado de um pagamento (paid, pending, failed, expired, cancelled)
 //   POST /v1/sandbox/payments/{uuid}/simulate   só com a chave de teste
 
 export const API_BASE = "https://api.kambatime.com/api";
@@ -60,7 +61,7 @@ export type ApiResult = { status: number; data: unknown; network?: string };
 
 /** Chamada à API com tempo limite. Nunca lança: devolve { network } se a ligação falhar. */
 export async function kRequest(
-  fetchFn: typeof fetch, key: string, method: "POST", path: string, body: unknown, timeoutMs = 15000,
+  fetchFn: typeof fetch, key: string, method: "GET" | "POST", path: string, body?: unknown, timeoutMs = 15000,
 ): Promise<ApiResult> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
@@ -68,7 +69,7 @@ export async function kRequest(
     const res = await fetchFn(API_BASE + path, {
       method,
       headers: { Authorization: "Bearer " + key, Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
       signal: ctl.signal,
     });
     let data: unknown = null;

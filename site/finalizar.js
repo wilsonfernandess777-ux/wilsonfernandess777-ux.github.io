@@ -600,17 +600,28 @@
       if (ctx && ctx.autoSending) { startOnline(checkoutId, null, null, true, ctx); return; }
     }
     stopPoll();
-    // enquanto espera, a página olha de 3 em 3 segundos e muda sozinha quando o pagamento é aprovado ou muda de estado
-    pollTimer = window.setInterval(function () {
-      if (document.hidden) { return; }
-      G.api('GET', '/rest/v1/payments?select=status,provider_status,gw_reference&checkout_id=eq.' + checkoutId).then(function (pr) {
-        var rows = pr.ok && Array.isArray(pr.data) ? pr.data : [];
-        if (!rows.length) { return; }
-        if (rows.every(function (x) { return x.status === 'confirmed'; })) { sound('success'); showPay(checkoutId, { quiet: true, justConfirmed: true }); return; }
-        var now = rows.map(function (p) { return JSON.stringify([p.status, p.provider_status || null, p.gw_reference || null]); }).sort().join('|');
-        if (now !== ps.sig) { showPay(checkoutId, { quiet: true, autoTried: true, fresh: ctx.fresh, data: ctx.data, pm: ctx.pm, phone: ctx.phone, noFast: true }); }
-      });
-    }, 3000);
+    var again = { quiet: true, autoTried: true, fresh: ctx.fresh, data: ctx.data, pm: ctx.pm, phone: ctx.phone, noFast: true };
+    var busy = false;
+    function look() {
+      if (document.hidden || busy) { return; }
+      busy = true;
+      // 1) a MOVA pergunta à Kambatime se já foi paga (não depende do aviso deles); 2) lê o estado guardado para ver mudanças
+      G.api('POST', '/functions/v1/gateway-pay', { body: { action: 'check', checkout_id: checkoutId } }).then(function (cr) {
+        var d = cr.ok && cr.data && typeof cr.data === 'object' ? cr.data : null;
+        if (d && d.ok && d.state === 'paid') { busy = false; sound('success'); showPay(checkoutId, { quiet: true, justConfirmed: true }); return; }
+        return G.api('GET', '/rest/v1/payments?select=status,provider_status,gw_reference&checkout_id=eq.' + checkoutId).then(function (pr) {
+          busy = false;
+          var rows = pr.ok && Array.isArray(pr.data) ? pr.data : [];
+          if (!rows.length) { return; }
+          if (rows.every(function (x) { return x.status === 'confirmed'; })) { sound('success'); showPay(checkoutId, { quiet: true, justConfirmed: true }); return; }
+          var now = rows.map(function (p) { return JSON.stringify([p.status, p.provider_status || null, p.gw_reference || null]); }).sort().join('|');
+          if (now !== ps.sig) { showPay(checkoutId, again); }
+        });
+      }).catch(function () { busy = false; });
+    }
+    // Já foi pedido o pagamento: vê logo se entretanto foi pago (ex.: o cliente pagou e voltou a abrir a página) e depois de 4 em 4 segundos
+    if (ps.gw.status) { look(); }
+    pollTimer = window.setInterval(look, 4000);
   }
 
   function renderPay(checkoutId, orders, ctx) {
