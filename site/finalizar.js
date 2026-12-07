@@ -74,6 +74,7 @@
 
   function sound(name) { if (window.MovaSound) { window.MovaSound.play(name); } }
   var pollTimer = null;
+  var lastOrders = null;   // compra que está no ecrã (para atualizar já, sem voltar a ler)
   function stopPoll() { if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; } }
 
   /* ------------------------------------------------------------------ cupões de desconto (sem escrever códigos) */
@@ -411,7 +412,7 @@
       saveDelivery(ctx);
       try { window.history.replaceState(null, '', '/finalizar?compra=' + r.data.checkout_id); } catch (e) { /* nada */ }
       sound('processing');
-      showPay(r.data.checkout_id, { fresh: true, data: r.data });
+      showPay(r.data.checkout_id, { fresh: true, data: r.data, pm: m, phone: ctx.phone });
       return { ok: true };
     });
   }
@@ -425,28 +426,38 @@
     });
   }
 
+  /* Encomendas tal como o servidor acabou de as devolver (para mostrar o pagamento já, sem nova leitura). */
+  function freshOrders(ctx) {
+    return (ctx.data.orders || []).map(function (o) {
+      var gm = null;
+      M.paymentMethods.forEach(function (m) { if (!gm && (m.id === (ctx.pm && ctx.pm.id) || m.name === ctx.data.method) && /^gateway_/.test(m.kind)) { gm = m; } });
+      return { code: o.code, total: o.total, discount: o.discount, contact_phone: ctx.phone || '', stores: { name: o.store },
+        payments: [{ method: ctx.data.method, status: 'pending', amount: o.total, proof_path: null, payment_method_id: gm ? gm.id : null, provider: gm ? 'kambatime' : null, provider_kind: gm ? gm.kind.replace('gateway_', '') : null }] };
+    });
+  }
+
   /* ------------------------------------------------------------------ 2. pagamento e comprovativo */
   function showPay(checkoutId, ctx) {
     ctx = ctx || {};
     stopPoll();
     head(ctx.fresh ? 'Encomenda recebida' : 'Pagamento', ctx.fresh ? 'Falta só o pagamento.' : 'Paga e envia o comprovativo.', '/Pedidos.dc.html');
     if (!ctx.quiet) { app.innerHTML = '<div class="spin">A carregar…</div>'; }
+    // Compra acabada de fazer com pagamento automático: mostra já o ecrã e pede a cobrança logo, sem esperar pela leitura da base de dados.
+    if (ctx.fresh && ctx.data && ctx.pm && !ctx.noFast && /^gateway_/.test(ctx.pm.kind)) {
+      lastOrders = freshOrders(ctx);
+      renderPay(checkoutId, lastOrders, ctx);
+      return;
+    }
     G.api('GET', '/rest/v1/orders?select=id,code,total,discount,coupon_code,status,contact_phone,stores(name),payments(id,method,status,amount,proof_path,review_note,payment_method_id,provider,provider_kind,provider_status,gw_entity,gw_reference,gw_due_at,gw_phone)&checkout_id=eq.' + checkoutId + '&order=code.asc').then(function (r) {
       var orders = r.ok && Array.isArray(r.data) ? r.data : null;
-      if ((!orders || !orders.length) && ctx.fresh && ctx.data) {
-        // A encomenda foi criada mas a leitura falhou: mostramos o que o servidor acabou de responder.
-        orders = (ctx.data.orders || []).map(function (o) {
-          var gm = null;
-          M.paymentMethods.forEach(function (m) { if (!gm && m.name === ctx.data.method && /^gateway_/.test(m.kind)) { gm = m; } });
-          return { code: o.code, total: o.total, discount: o.discount, stores: { name: o.store }, payments: [{ method: ctx.data.method, status: 'pending', amount: o.total, proof_path: null, payment_method_id: null, provider: gm ? 'kambatime' : null, provider_kind: gm ? gm.kind.replace('gateway_', '') : null }] };
-        });
-      }
+      if ((!orders || !orders.length) && ctx.fresh && ctx.data) { orders = freshOrders(ctx); }
       if (!orders || !orders.length) {
         head('Pagamento', '', '/Pedidos.dc.html');
         app.innerHTML = '<section class="card hero-ok"><h2>Compra não encontrada</h2><p class="codes">' + (r.ok ? 'Não encontrámos esta compra na tua conta.' : esc(netMsg(r))) + '</p>' +
           '<div class="actions" style="margin-top:18px"><a class="cta" href="/Pedidos.dc.html">Ver os meus pedidos</a></div></section>';
         return;
       }
+      lastOrders = orders;
       var ps = renderPay(checkoutId, orders, ctx);
       // Enquanto espera pela MOVA, a página atualiza sozinha e avisa com um som quando o pagamento é aprovado ou recusado.
       if (ps.state === 'review') {
@@ -522,6 +533,9 @@
       return h;
     }
     var sent = !!g.status && !g.failed;
+    if (ctx && ctx.autoSending) {
+      return h + '<div class="state-banner" role="status"><img class="art-work" src="/art/a-processar.webp" alt="" width="84" height="84"><div><div class="t">A enviar o pedido ao teu telemóvel…</div><div class="d">Número ' + esc(fmtPhone(ctx.autoSending)) + '. Abre o Multicaixa Express e confirma com o PIN assim que chegar.</div></div></div>';
+    }
     if (sent) {
       h += '<div class="state-banner" role="status"><img class="art-work" src="/art/a-processar.webp" alt="" width="84" height="84"><div><div class="t">Pedido enviado ao teu telemóvel</div><div class="d">Abre o Multicaixa Express no número ' + esc(fmtPhone(g.phone)) + ' e confirma o pagamento com o teu PIN. Esta página atualiza sozinha.</div></div></div>';
     } else if (g.failed) {
@@ -530,25 +544,45 @@
     h += '<label for="on-phone" style="display:block;margin-top:16px">Número do Multicaixa Express</label>' +
       '<input id="on-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="' + esc(fmtPhone(g.phone || g.contact)) + '">' +
       '<p class="help">Vais receber um pedido de pagamento na app Multicaixa Express. Confirma com o teu PIN: a encomenda fica paga sozinha, sem comprovativo.</p>' +
-      '<p class="err" id="on-err" role="alert" hidden style="margin-top:12px"></p>' +
+      '<p class="err" id="on-err" role="alert"' + (ctx && ctx.autoErr ? '' : ' hidden') + ' style="margin-top:12px">' + esc((ctx && ctx.autoErr) || '') + '</p>' +
       '<div class="actions" style="margin-top:14px"><button type="button" class="cta' + (sent ? ' alt' : '') + '" id="on-start">' + (sent ? 'Não recebi · enviar de novo' : 'Enviar pedido de pagamento') + '</button></div>';
     return h;
   }
 
+  function nine(p) { p = String(p || '').replace(/\D/g, ''); if (p.indexOf('244') === 0 && p.length === 12) { p = p.slice(3); } return /^9\d{8}$/.test(p) ? p : ''; }
+
+  /* Guarda no ecrã o que o servidor acabou de criar (todas as encomendas da compra partilham a mesma cobrança). */
+  function applyStart(d, phone) {
+    (lastOrders || []).forEach(function (o) {
+      (o.payments || []).forEach(function (p) {
+        if (p.status === 'confirmed') { return; }
+        p.provider_status = 'pending'; p.gw_phone = phone || p.gw_phone || ''; p.gw_entity = d.entity || null; p.gw_reference = d.reference || null; p.gw_due_at = d.due_at || null;
+      });
+    });
+  }
+
   function startOnline(checkoutId, btn, phoneEl, auto, ctx) {
     ctx = ctx || {};
-    var keep = { quiet: true, autoTried: true, fresh: ctx.fresh, data: ctx.data };
+    var keep = { quiet: true, autoTried: true, fresh: ctx.fresh, data: ctx.data, pm: ctx.pm, phone: ctx.phone, noFast: true };
     var err = $('on-err');
     if (err) { err.hidden = true; }
     if (btn) { btn.disabled = true; btn.textContent = 'A enviar…'; }
+    var typed = phoneEl ? nine(phoneEl.value) : '';
     var body = { action: 'start', checkout_id: checkoutId };
     if (phoneEl && phoneEl.value.replace(/\D/g, '')) { body.phone = phoneEl.value.replace(/\D/g, ''); }
+    else if (auto && ctx.autoSending) { body.phone = ctx.autoSending; }
     G.api('POST', '/functions/v1/gateway-pay', { body: body }).then(function (r) {
       var d = r.data && typeof r.data === 'object' ? r.data : null;
-      if (r.ok && d && d.ok) { sound('processing'); showPay(checkoutId, keep); return; }
+      if (r.ok && d && d.ok) {
+        sound('processing');
+        if (d.state === 'paid') { showPay(checkoutId, { quiet: true, justConfirmed: true }); return; }
+        applyStart(d, d.phone || typed || body.phone || '');
+        renderPay(checkoutId, lastOrders, keep);   // já com a resposta do servidor, sem nova leitura
+        return;
+      }
       var msg = (d && d.message) || (r.status === 401 || r.status === 403 ? 'A tua sessão terminou. Entra de novo e tenta outra vez.' : r.status >= 500 || r.status === 404 ? 'O pagamento automático não está disponível agora. Tenta de novo daqui a pouco ou escolhe outro método.' : netMsg(r));
       sound('error');
-      if (auto) { keep.autoErr = msg; showPay(checkoutId, keep); return; }
+      if (auto) { keep.autoErr = msg; renderPay(checkoutId, lastOrders, keep); return; }
       if (err) { err.textContent = msg; err.hidden = false; }
       if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || 'Tentar de novo'; }
     });
@@ -560,8 +594,13 @@
       btn.setAttribute('data-label', btn.textContent);
       btn.addEventListener('click', function () { startOnline(checkoutId, btn, $('on-phone'), false, ctx); });
     }
-    if (ps.kind === 'reference' && !ps.gw.reference && !ps.gw.failed && !(ctx && (ctx.autoTried || ctx.autoErr))) { startOnline(checkoutId, null, null, true, ctx); }
-    // enquanto espera, a página olha de 5 em 5 segundos e avisa quando o pagamento é aprovado ou muda
+    // Pede a cobrança sozinha, sem mais toques: a Referência gera-se logo; o Express envia o pedido para o número da compra.
+    if (!ps.gw.status && !ps.gw.failed && !(ctx && (ctx.autoTried || ctx.autoErr))) {
+      if (ps.kind === 'reference') { startOnline(checkoutId, null, null, true, ctx); return; }
+      if (ctx && ctx.autoSending) { startOnline(checkoutId, null, null, true, ctx); return; }
+    }
+    stopPoll();
+    // enquanto espera, a página olha de 3 em 3 segundos e muda sozinha quando o pagamento é aprovado ou muda de estado
     pollTimer = window.setInterval(function () {
       if (document.hidden) { return; }
       G.api('GET', '/rest/v1/payments?select=status,provider_status,gw_reference&checkout_id=eq.' + checkoutId).then(function (pr) {
@@ -569,13 +608,18 @@
         if (!rows.length) { return; }
         if (rows.every(function (x) { return x.status === 'confirmed'; })) { sound('success'); showPay(checkoutId, { quiet: true, justConfirmed: true }); return; }
         var now = rows.map(function (p) { return JSON.stringify([p.status, p.provider_status || null, p.gw_reference || null]); }).sort().join('|');
-        if (now !== ps.sig) { showPay(checkoutId, { quiet: true, autoTried: true, fresh: ctx.fresh, data: ctx.data }); }
+        if (now !== ps.sig) { showPay(checkoutId, { quiet: true, autoTried: true, fresh: ctx.fresh, data: ctx.data, pm: ctx.pm, phone: ctx.phone, noFast: true }); }
       });
-    }, 5000);
+    }, 3000);
   }
 
   function renderPay(checkoutId, orders, ctx) {
     var ps = payState(orders);
+    // Express ainda não enviado e com o número da compra válido: já mostra «a enviar» e envia sozinho
+    if (ps.state === 'online' && ps.kind === 'mcx' && !ps.gw.status && !ps.gw.failed && !ctx.autoTried && !ctx.autoErr && !ctx.autoSending) {
+      var n = nine(ps.gw.phone || ps.gw.contact);
+      if (n) { ctx = Object.assign({}, ctx, { autoSending: n }); }
+    }
     var codes = orders.map(function (o) { return o.code; }).join(', ');
     var html = '';
     if (!ctx.fresh) {

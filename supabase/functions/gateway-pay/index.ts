@@ -24,6 +24,20 @@ function json(body: unknown, status = 200): Response {
 // deno-lint-ignore no-explicit-any
 type Sb = any;
 
+// A plataforma já verificou a assinatura e a validade do token (verify_jwt = true); aqui só lemos quem é.
+// Poupa uma ida ao serviço de autenticação em cada pedido.
+function jwtSub(token: string): string {
+  try {
+    const part = token.split(".")[1] ?? "";
+    const pl = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    if (pl.role !== "authenticated" || !isUuid(String(pl.sub ?? ""))) return "";
+    if (typeof pl.exp === "number" && pl.exp * 1000 < Date.now()) return "";
+    return String(pl.sub);
+  } catch {
+    return "";
+  }
+}
+
 const GENERIC = "Não foi possível criar o pagamento agora. Tenta de novo daqui a instantes ou escolhe outro método.";
 const RESEND_AFTER_MS = 120_000;
 
@@ -54,9 +68,21 @@ Deno.serve(async (req: Request) => {
   // ---- quem chama
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return json({ error: "unauthorized" }, 401);
-  const who = await sb.auth.getUser(token);
-  if (who.error || !who.data?.user) return json({ error: "unauthorized" }, 401);
-  const uid: string = who.data.user.id;
+  const t0 = Date.now();
+  let uid = action === "start" ? jwtSub(token) : "";
+  if (!uid) {
+    const who = await sb.auth.getUser(token);
+    if (who.error || !who.data?.user) return json({ error: "unauthorized" }, 401);
+    uid = who.data.user.id;
+  }
+  // a chave e a leitura da compra pedem-se ao mesmo tempo (menos uma espera)
+  const keyP = sb.rpc("get_vault_secret", { p_name: "KAMBATIME_API_KEY" });
+  const ckEarly = String(body.checkout_id ?? "");
+  const qP = action === "start" && isUuid(ckEarly)
+    ? sb.from("payments")
+      .select("id,order_id,amount,status,provider,provider_kind,provider_ref,provider_status,gw_entity,gw_reference,gw_due_at,gw_phone,gw_attempts,gw_started_at,orders!inner(code,customer_id,contact_name,contact_phone)")
+      .eq("checkout_id", ckEarly).eq("orders.customer_id", uid)
+    : null;
   if (action !== "start") {
     const adm = await sb.from("admins").select("user_id").eq("user_id", uid).limit(1);
     if (adm.error) return json({ error: "server_error" }, 500);
@@ -64,7 +90,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // ---- chave
-  const kv = await sb.rpc("get_vault_secret", { p_name: "KAMBATIME_API_KEY" });
+  const kv = await keyP;
   const apiKey = typeof kv.data === "string" ? kv.data : "";
   if (!apiKey) {
     return action === "start"
@@ -116,9 +142,8 @@ Deno.serve(async (req: Request) => {
   // ---- start: cobrança de uma compra do cliente
   const ck = String(body.checkout_id ?? "");
   if (!isUuid(ck)) return json({ error: "bad_request" }, 400);
-  const q = await sb.from("payments")
-    .select("id,order_id,amount,status,provider,provider_kind,provider_ref,provider_status,gw_entity,gw_reference,gw_due_at,gw_phone,gw_attempts,gw_started_at,orders!inner(code,customer_id,contact_name,contact_phone)")
-    .eq("checkout_id", ck).eq("orders.customer_id", uid);
+  if (!qP) return json({ error: "bad_request" }, 400);
+  const q = await qP;
   if (q.error) return json({ error: "server_error" }, 500);
   const rows = (q.data ?? []) as Row[];
   if (rows.length === 0) return json({ ok: false, error: "not_found", message: "Não encontrámos esta compra na tua conta." }, 404);
@@ -160,7 +185,9 @@ Deno.serve(async (req: Request) => {
     description: clip("MOVA · " + codes, 120),
     reference: "MOVA-" + ck.slice(0, 8) + "-" + attempt,
   };
+  const t1 = Date.now();
   const r = await kRequest(fetch, apiKey, "POST", kind === "mcx" ? "/v1/mcx" : "/v1/references", payload);
+  const t2 = Date.now();
   const charge = r.status >= 200 && r.status < 300 ? parseCharge(r.data) : null;
   if (!charge) {
     await sb.from("payments").update({ gw_started_at: null }).eq("checkout_id", ck).neq("status", "confirmed");
@@ -173,11 +200,15 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, error: "gateway", message: GENERIC });
   }
 
-  const upd = await sb.from("payments").update({
-    provider_ref: charge.id, provider_status: charge.status || "pending", gw_entity: charge.entity, gw_reference: charge.reference,
-    gw_due_at: charge.dueAt, gw_phone: phone, gw_attempts: attempt, gw_started_at: new Date().toISOString(),
-  }).eq("checkout_id", ck).neq("status", "confirmed").select("id");
+  const [upd] = await Promise.all([
+    sb.from("payments").update({
+      provider_ref: charge.id, provider_status: charge.status || "pending", gw_entity: charge.entity, gw_reference: charge.reference,
+      gw_due_at: charge.dueAt, gw_phone: phone, gw_attempts: attempt, gw_started_at: new Date().toISOString(),
+    }).eq("checkout_id", ck).neq("status", "confirmed").select("id"),
+    noteError(null),
+  ]);
   if (upd.error) return json({ error: "server_error" }, 500);
-  await noteError(null);
-  return json({ ok: true, state: "pending", type: kind, amount: total, phone, entity: charge.entity, reference: charge.reference, due_at: charge.dueAt });
+  const ms = { before: t1 - t0, kambatime: t2 - t1, after: Date.now() - t2 };
+  console.log("gateway-pay start " + kind + " " + JSON.stringify(ms));
+  return json({ ok: true, state: "pending", type: kind, amount: total, phone, entity: charge.entity, reference: charge.reference, due_at: charge.dueAt, ms });
 });
