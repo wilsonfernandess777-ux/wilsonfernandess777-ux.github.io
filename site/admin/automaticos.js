@@ -83,7 +83,7 @@
     /* ---------- dados ---------- */
     function load() {
       Promise.all([
-        api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,push_daily_cap,last_run_at,last_error,mail_user,email_admin_enabled,email_customers_enabled,email_confirm_signup,mail_tested_at&limit=1'),
+        api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,push_daily_cap,last_run_at,last_error,mail_user,email_admin_enabled,email_customers_enabled,email_confirm_signup,mail_tested_at,mail_transport&limit=1'),
         api('GET', '/rest/v1/scheduled_notifications?select=*&order=send_time.asc,name.asc&limit=100'),
         api('GET', '/rest/v1/email_log?select=id,to_email,subject,status,error,created_at&order=created_at.desc&limit=5'),
         A.push ? A.push.devices() : Promise.resolve(null)
@@ -269,25 +269,79 @@
         '<li>O Google mostra <strong>16 letras</strong> (em 4 grupos). Copia-as e cola aqui em baixo, com o teu Gmail, e toca em <strong>Guardar e enviar teste</strong>.</li></ol>' +
         '<p class="fhint">Esta palavra-passe <strong>não é a do teu Gmail</strong>: é uma chave só para a MOVA, que podes apagar quando quiseres na mesma página do Google. Fica guardada cifrada no servidor e nunca volta a aparecer aqui.</p>';
     }
+    /* Segundo método: um pequeno script do Google (Apps Script) na conta Gmail do dono, sem palavra-passe de aplicação.
+       O segredo é criado aqui, vai dentro do código que o dono cola no Google e é guardado cifrado no servidor. */
+    function scriptSecret() {
+      if (S.scriptSecret) { return S.scriptSecret; }
+      var v = '';
+      try { v = window.sessionStorage.getItem('mova_mail_secret') || ''; } catch (e) { v = ''; }
+      if (!/^[A-Za-z0-9]{24}$/.test(v)) {
+        var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(24);
+        window.crypto.getRandomValues(a); v = '';
+        for (var i = 0; i < 24; i++) { v += abc.charAt(a[i] % abc.length); }
+        try { window.sessionStorage.setItem('mova_mail_secret', v); } catch (e2) { /* sem armazenamento: vale só nesta página */ }
+      }
+      S.scriptSecret = v; return v;
+    }
+    function dropScriptSecret() { S.scriptSecret = null; try { window.sessionStorage.removeItem('mova_mail_secret'); } catch (e) { /* nada */ } }
+    function scriptCode(secret) {
+      return '// Script da MOVA: envia os e-mails da loja a partir deste Gmail.\n' +
+        'var SEGREDO = \'' + secret + '\';\n\n' +
+        'function doPost(e) {\n' +
+        '  var saida = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };\n' +
+        '  try {\n' +
+        '    var d = JSON.parse(e.postData.contents);\n' +
+        '    if (d.secret !== SEGREDO) { return saida({ ok: false, error: \'secret\' }); }\n' +
+        '    var lista = d.mails || [], res = [];\n' +
+        '    for (var i = 0; i < lista.length && i < 100; i++) {\n' +
+        '      try {\n' +
+        '        var m = lista[i];\n' +
+        '        MailApp.sendEmail({ to: m.to, subject: m.subject, body: m.text, htmlBody: m.html, name: d.name || \'MOVA\' });\n' +
+        '        res.push({ ok: true });\n' +
+        '      } catch (err) { res.push({ ok: false, error: String(err).slice(0, 150) }); }\n' +
+        '    }\n' +
+        '    return saida({ ok: true, results: res, quota: MailApp.getRemainingDailyQuota() });\n' +
+        '  } catch (err) { return saida({ ok: false, error: \'erro\' }); }\n' +
+        '}\n\n' +
+        'function doGet() { return ContentService.createTextOutput(\'Script da MOVA ativo.\'); }\n';
+    }
+    function scriptBox(open) {
+      var s = S.set, sec = scriptSecret();
+      return '<details id="ml-sbox"' + (open ? ' open' : '') + ' style="margin:0 0 16px"><summary style="cursor:pointer;font-weight:800;font-size:14px;padding:6px 0">Não consegues a palavra-passe de aplicação? Usa este método (sem palavra-passe)</summary>' +
+        '<ol class="ps-steps">' +
+        '<li>Abre <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer">script.google.com</a> com o teu Gmail e toca em <strong>Novo projeto</strong>.</li>' +
+        '<li>Apaga o que lá está, toca em <strong>Copiar código</strong> aqui em baixo e cola-o no editor. Guarda (ícone do disquete).</li>' +
+        '<li>Toca em <strong>Implementar › Nova implementação</strong>. No tipo escolhe <strong>Aplicação Web</strong>; em «Executar como» põe <strong>Eu</strong>; em «Quem tem acesso» põe <strong>Qualquer pessoa</strong>. Toca em <strong>Implementar</strong>.</li>' +
+        '<li>O Google pede autorização: <strong>Autorizar acesso</strong> › escolhe a tua conta › <strong>Avançadas</strong> › <strong>Aceder a (o teu projeto)</strong> › <strong>Permitir</strong>. O aviso de «não seguro» é normal: o script é teu.</li>' +
+        '<li>Copia o <strong>URL da aplicação Web</strong> (termina em <strong>/exec</strong>), cola-o aqui em baixo e toca em <strong>Guardar e enviar teste</strong>.</li></ol>' +
+        '<p class="fhint">Este editor do Google funciona melhor num computador. No telemóvel, abre o menu do navegador e escolhe «Site para computador». Por este método o Gmail envia até cerca de 100 e-mails por dia.</p>' +
+        '<div class="ps-actions"><button class="mini" type="button" id="ml-scopy">Copiar código</button></div>' +
+        '<textarea id="ml-code" class="gate-input" readonly rows="9" spellcheck="false" aria-label="Código do script do Google" style="width:100%;height:auto;min-height:170px;margin:8px 0 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.45">' + esc(scriptCode(sec)) + '</textarea>' +
+        '<form class="form" id="ml-sform" novalidate autocomplete="off">' +
+        '<div class="fld full"><label class="gate-label" for="ml-suser">O teu Gmail</label><input class="gate-input" id="ml-suser" type="email" inputmode="email" autocomplete="off" maxlength="80" placeholder="exemplo@gmail.com" value="' + esc(S.mailSUser != null ? S.mailSUser : (s.mail_user || '')) + '"></div>' +
+        '<div class="fld full"><label class="gate-label" for="ml-surl">URL da aplicação Web (termina em /exec)</label><input class="gate-input" id="ml-surl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(S.mailSUrl || '') + '"></div>' +
+        '<div class="form-actions"><button class="btn btn-sm" type="submit" id="ml-ssave"' + (S.mailBusy ? ' disabled' : '') + '>' + (S.mailBusy ? 'A guardar e a testar…' : 'Guardar e enviar teste') + '</button></div></form>' +
+        '<p class="fhint">O código leva um segredo só desta loja: sem ele, ninguém consegue usar o teu script para enviar e-mails. Fica guardado cifrado no servidor e nunca volta a aparecer aqui depois de o teste correr bem.</p></details>';
+    }
     function paintMail() {
       var host = body.querySelector('#au-mail');
       if (!host) { return; }
       var s = S.set, configured = !!s.mail_user, form = !configured || S.mailEdit, html;
       html = '<section class="card" aria-labelledby="h-mail"><div class="card-head"><h2 class="card-title" id="h-mail">E-mail por Gmail</h2>' +
         '<span class="tag ' + (configured ? 'tag-ok' : 'tag-off') + '">' + (configured ? 'Gmail guardado' : 'Ainda não ligado') + '</span></div>' +
-        '<p class="fhint" style="margin-top:0">A MOVA envia por Gmail: <strong>a ti</strong> — nova encomenda, comprovativo e pagamento recebido; <strong>aos clientes que confirmaram o e-mail</strong> — compra registada, pagamento, a caminho e entregue; e o <strong>código de confirmação</strong> de 6 números quando um cliente guarda o e-mail. Ofertas e novidades nunca vão por e-mail. O Gmail deixa enviar cerca de 500 e-mails por dia.</p>';
+        '<p class="fhint" style="margin-top:0">A MOVA envia por Gmail: <strong>a ti</strong> — nova encomenda, comprovativo e pagamento recebido; <strong>aos clientes que confirmaram o e-mail</strong> — compra registada, pagamento, a caminho e entregue; e o <strong>código de confirmação</strong> de 6 números quando um cliente guarda o e-mail. Ofertas e novidades nunca vão por e-mail. Com a palavra-passe de aplicação o Gmail deixa enviar cerca de 500 e-mails por dia; com o método do script do Google, cerca de 100.</p>';
       if (configured && !form) {
-        html += '<div class="ps-line"><strong>' + esc(s.mail_user) + '</strong>' +
+        html += '<div class="ps-line"><strong>' + esc(s.mail_user) + '</strong><span class="tag tag-off">' + (s.mail_transport === 'script' ? 'Script do Google' : 'Palavra-passe de aplicação') + '</span>' +
           (s.mail_tested_at ? '<span class="tag tag-ok">Testado ' + esc(when(s.mail_tested_at)) + '</span>' : '<span class="tag tag-off">Ainda não testado</span>') + '</div>' +
           '<div class="au-checks">' +
           check('email_admin_enabled', 'Receber por e-mail os avisos de encomendas (para ti)', 'Nova encomenda, comprovativo recebido, pagamento recebido e «não recebi», no teu Gmail de entrada no painel.') +
           check('email_customers_enabled', 'Enviar e-mails aos clientes com e-mail confirmado', 'Compra registada, pagamento confirmado ou recusado, a preparar, a caminho, entregue e cancelada.') +
           check('email_confirm_signup', 'Pedir o Gmail e um código a quem cria conta', 'Quem cria conta escreve o Gmail e confirma-o com um código antes de entrar. Só fica ativo depois de o e-mail de teste ter corrido bem. Se o Gmail falhar um dia, desliga aqui e ninguém fica impedido de comprar.') +
           '</div><div class="ps-actions"><button class="btn btn-sm" type="button" id="ml-test"' + (S.mailBusy ? ' disabled' : '') + '>Enviar e-mail de teste</button>' +
-          '<button class="mini" type="button" id="ml-edit">Trocar Gmail ou palavra-passe</button>' +
+          '<button class="mini" type="button" id="ml-edit">Trocar Gmail ou método</button>' +
           '<button class="mini' + (S.mailDel ? ' au-del' : '') + '" type="button" id="ml-del">' + (S.mailDel ? 'Toca outra vez para remover' : 'Remover') + '</button></div>';
       } else {
-        html += (configured ? '' : mailSteps()) +
+        html += scriptBox(!configured) + '<h3 class="au-sub">Ou com a palavra-passe de aplicação do Google</h3>' + (configured ? '' : mailSteps()) +
           '<form class="form" id="ml-form" novalidate autocomplete="off">' +
           '<div class="fld full"><label class="gate-label" for="ml-user">O teu Gmail</label><input class="gate-input" id="ml-user" type="email" inputmode="email" autocomplete="off" maxlength="80" placeholder="exemplo@gmail.com" value="' + esc(s.mail_user || '') + '"></div>' +
           '<div class="fld full"><label class="gate-label" for="ml-pass">Palavra-passe de aplicação (16 letras)</label><input class="gate-input" id="ml-pass" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="abcd efgh ijkl mnop"></div>' +
@@ -315,7 +369,7 @@
           S.mailDel = false;
           api('POST', '/rest/v1/rpc/admin_clear_mail', { body: {} }).then(function (r) {
             if (!alive(body)) { return; }
-            if (r.ok) { S.set.mail_user = null; S.set.mail_tested_at = null; S.mailEdit = false; S.mailMsg = { ok: true, text: 'Gmail removido. A palavra-passe foi apagada do servidor.' }; }
+            if (r.ok) { S.set.mail_user = null; S.set.mail_tested_at = null; S.set.mail_transport = 'smtp'; S.mailEdit = false; dropScriptSecret(); S.mailSUrl = ''; S.mailMsg = { ok: true, text: 'Gmail removido. A palavra-passe e o script foram apagados do servidor.' }; }
             else { S.mailMsg = { ok: false, text: r.error || 'Não foi possível remover.' }; }
             paintMail();
           });
@@ -334,11 +388,39 @@
             if (!alive(body)) { return; }
             var d2 = r.ok ? r.data : null;
             if (!r.ok || !d2 || d2.ok !== true) { S.mailBusy = false; return bad((d2 && d2.error) || r.error || 'Não foi possível guardar. Tenta de novo.'); }
-            S.set.mail_user = user; S.set.mail_tested_at = null; S.mailEdit = false;
+            S.set.mail_user = user; S.set.mail_transport = 'smtp'; S.set.mail_tested_at = null; S.mailEdit = false;
             sendTest(true);
           });
         };
-        var u = host.querySelector('#ml-user'); if (u && !u.value) { u.focus(); }
+        var u = host.querySelector('#ml-user'); if (u && !u.value && !host.querySelector('#ml-sbox[open]')) { u.focus(); }
+      }
+      var cp = host.querySelector('#ml-scopy'), sf = host.querySelector('#ml-sform');
+      if (cp) {
+        cp.onclick = function () {
+          var ta = host.querySelector('#ml-code'), txt = ta.value;
+          function done(ok) { cp.textContent = ok ? 'Código copiado ✓' : 'Seleciona o código e copia'; }
+          function fallback() { var ok = false; try { ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length); ok = document.execCommand('copy'); } catch (e) { ok = false; } done(ok); }
+          if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(function () { done(true); }, fallback); } else { fallback(); }
+        };
+      }
+      if (sf) {
+        sf.onsubmit = function (ev) {
+          ev.preventDefault();
+          var user = host.querySelector('#ml-suser').value.trim().toLowerCase(), url = host.querySelector('#ml-surl').value.trim();
+          if (/^AKfy[A-Za-z0-9_-]{20,}$/.test(url)) { url = 'https://script.google.com/macros/s/' + url + '/exec'; }
+          S.mailSUser = user; S.mailSUrl = url;
+          function bad(text) { S.mailMsg = { ok: false, text: text }; paintMail(); }
+          if (!/^[a-z0-9._%+-]+@(gmail|googlemail)\.com$/.test(user)) { return bad('Escreve o teu Gmail completo (termina em @gmail.com).'); }
+          if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(url)) { return bad('Cola o URL da aplicação Web do Google: começa por https://script.google.com/macros/s/ e termina em /exec. Está na janela «Implementação» depois de implementares.'); }
+          S.mailBusy = true; S.mailMsg = null; paintMail();
+          api('POST', '/rest/v1/rpc/admin_set_mail_script', { body: { p_user: user, p_url: url, p_secret: scriptSecret() } }).then(function (r) {
+            if (!alive(body)) { return; }
+            var d2 = r.ok ? r.data : null;
+            if (!r.ok || !d2 || d2.ok !== true) { S.mailBusy = false; return bad((d2 && d2.error) || r.error || 'Não foi possível guardar. Tenta de novo.'); }
+            S.set.mail_user = user; S.set.mail_transport = 'script'; S.set.mail_tested_at = null; S.mailEdit = false;
+            sendTest(true);
+          });
+        };
       }
     }
     function sendTest(justSaved) {
@@ -347,7 +429,10 @@
         if (!alive(body)) { return; }
         S.mailBusy = false;
         var d = r.ok ? r.data : null;
-        if (d && d.ok) { S.set.mail_tested_at = new Date().toISOString(); S.mailMsg = { ok: true, text: (justSaved ? 'Guardado. ' : '') + 'Enviei um e-mail de teste para ' + d.to + '. Abre o Gmail e vê se chegou (se não vir, procura em Spam).' }; }
+        if (d && d.ok) {
+          S.set.mail_tested_at = new Date().toISOString(); dropScriptSecret(); S.mailSUrl = '';
+          S.mailMsg = { ok: true, text: (justSaved ? 'Guardado. ' : '') + 'Enviei um e-mail de teste para ' + d.to + '. Abre o Gmail e vê se chegou (se não vir, procura em Spam).' + (typeof d.quota === 'number' ? ' Ainda podes enviar cerca de ' + d.quota + ' e-mails hoje por este método.' : '') };
+        }
         else { S.mailMsg = { ok: false, text: (justSaved ? 'O Gmail ficou guardado, mas o teste falhou: ' : '') + ((d && d.message) || r.error || 'Não foi possível enviar o teste. Tenta de novo.') }; }
         api('GET', '/rest/v1/email_log?select=id,to_email,subject,status,error,created_at&order=created_at.desc&limit=5').then(function (l) {
           if (!alive(body)) { return; }
