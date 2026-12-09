@@ -21,12 +21,11 @@
     on_the_way: ['order', 'bike'], delivered: ['ok', 'check'], payment_ok: ['ok', 'check'], payment_bad: ['bad', 'x'], cancelled: ['bad', 'x'],
     received_yes: ['ok', 'check'], received_no: ['bad', 'x']
   };
+  /* Foto de perfil da MOVA (o logo em círculo) em todos os avisos; nos de encomenda/pagamento leva ainda um selo pequeno com o estado. */
   function icon(kind, unread) {
-    var k = KIND[kind] || KIND.info;
-    if (!KIND[kind] || kind === 'info') {   // avisos da MOVA (ofertas e novidades): o logo simplificado da MOVA
-      return '<span class="ic ' + k[0] + '" aria-hidden="true"><img src="/icons/badge-96.png" alt="" width="26" height="26" decoding="async">' + (unread ? '<span class="dot"></span>' : '') + '</span>';
-    }
-    return '<span class="ic ' + k[0] + '" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + SVG[k[1]] + '</svg>' +
+    var k = KIND[kind] || KIND.info, own = !!KIND[kind] && kind !== 'info';
+    return '<span class="ic av ' + k[0] + '" aria-hidden="true"><img class="lg" src="/icons/icon-192.png" alt="" width="46" height="46" decoding="async">' +
+      (own ? '<span class="kd"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' + SVG[k[1]] + '</svg></span>' : '') +
       (unread ? '<span class="dot"></span>' : '') + '</span>';
   }
   var CHEV = '<svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';

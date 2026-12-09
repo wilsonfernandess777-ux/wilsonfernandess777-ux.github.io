@@ -86,12 +86,14 @@
         api('GET', '/rest/v1/auto_settings?select=news_enabled,season_enabled,admin_extra_enabled,push_daily_cap,last_run_at,last_error,mail_user,email_admin_enabled,email_customers_enabled,email_confirm_signup,mail_tested_at,mail_transport&limit=1'),
         api('GET', '/rest/v1/scheduled_notifications?select=*&order=send_time.asc,name.asc&limit=100'),
         api('GET', '/rest/v1/email_log?select=id,to_email,subject,status,error,created_at&order=created_at.desc&limit=5'),
-        A.push ? A.push.devices() : Promise.resolve(null)
+        A.push ? A.push.devices() : Promise.resolve(null),
+        api('POST', '/rest/v1/rpc/admin_mail_methods', { body: {} })
       ]).then(function (rs) {
         if (!alive(body)) { return; }
         var a = rs[0], b = rs[1];
         S.log = rs[2] && rs[2].ok && Array.isArray(rs[2].data) ? rs[2].data : [];
         S.devices = typeof rs[3] === 'number' ? rs[3] : null;
+        S.methods = rs[4] && rs[4].ok && rs[4].data && typeof rs[4].data === 'object' ? rs[4].data : null;
         if (!a.ok || !Array.isArray(a.data) || !a.data[0]) { body.innerHTML = '<div class="empty"><p>' + esc(a.error || 'Não foi possível carregar os avisos automáticos.') + '</p></div>'; return; }
         S.set = a.data[0];
         S.list = b.ok && Array.isArray(b.data) ? b.data : [];
@@ -323,6 +325,15 @@
         '<div class="form-actions"><button class="btn btn-sm" type="submit" id="ml-ssave"' + (S.mailBusy ? ' disabled' : '') + '>' + (S.mailBusy ? 'A guardar e a testar…' : 'Guardar e enviar teste') + '</button></div></form>' +
         '<p class="fhint">O código leva um segredo só desta loja: sem ele, ninguém consegue usar o teu script para enviar e-mails. Fica guardado cifrado no servidor e nunca volta a aparecer aqui depois de o teste correr bem.</p></details>';
     }
+    function mName(t) { return t === 'script' ? 'Script do Google' : 'Palavra-passe de aplicação'; }
+    function otherOf(s) {
+      var main = s.mail_transport === 'script' ? 'script' : 'smtp', other = main === 'script' ? 'smtp' : 'script';
+      return S.methods && S.methods[other] ? other : null;
+    }
+    function methodTags(s) {
+      var main = s.mail_transport === 'script' ? 'script' : 'smtp', other = otherOf(s);
+      return '<span class="tag tag-off">' + (other ? 'Principal: ' : '') + esc(mName(main)) + '</span>' + (other ? '<span class="tag tag-off">Reserva: ' + esc(mName(other)) + '</span>' : '');
+    }
     function paintMail() {
       var host = body.querySelector('#au-mail');
       if (!host) { return; }
@@ -331,17 +342,18 @@
         '<span class="tag ' + (configured ? 'tag-ok' : 'tag-off') + '">' + (configured ? 'Gmail guardado' : 'Ainda não ligado') + '</span></div>' +
         '<p class="fhint" style="margin-top:0">A MOVA envia por Gmail: <strong>a ti</strong> — nova encomenda, comprovativo e pagamento recebido; <strong>aos clientes que confirmaram o e-mail</strong> — compra registada, pagamento, a caminho e entregue; e o <strong>código de confirmação</strong> de 6 números quando um cliente guarda o e-mail. Ofertas e novidades nunca vão por e-mail. Com a palavra-passe de aplicação o Gmail deixa enviar cerca de 500 e-mails por dia; com o método do script do Google, cerca de 100.</p>';
       if (configured && !form) {
-        html += '<div class="ps-line"><strong>' + esc(s.mail_user) + '</strong><span class="tag tag-off">' + (s.mail_transport === 'script' ? 'Script do Google' : 'Palavra-passe de aplicação') + '</span>' +
+        html += '<div class="ps-line"><strong>' + esc(s.mail_user) + '</strong>' + methodTags(s) +
           (s.mail_tested_at ? '<span class="tag tag-ok">Testado ' + esc(when(s.mail_tested_at)) + '</span>' : '<span class="tag tag-off">Ainda não testado</span>') + '</div>' +
           '<div class="au-checks">' +
           check('email_admin_enabled', 'Receber por e-mail os avisos de encomendas (para ti)', 'Nova encomenda, comprovativo recebido, pagamento recebido e «não recebi», no teu Gmail de entrada no painel.') +
           check('email_customers_enabled', 'Enviar e-mails aos clientes com e-mail confirmado', 'Compra registada, pagamento confirmado ou recusado, a preparar, a caminho, entregue e cancelada.') +
           check('email_confirm_signup', 'Pedir o Gmail e um código a quem cria conta', 'Quem cria conta escreve o Gmail e confirma-o com um código antes de entrar. Só fica ativo depois de o e-mail de teste ter corrido bem. Se o Gmail falhar um dia, desliga aqui e ninguém fica impedido de comprar.') +
           '</div><div class="ps-actions"><button class="btn btn-sm" type="button" id="ml-test"' + (S.mailBusy ? ' disabled' : '') + '>Enviar e-mail de teste</button>' +
-          '<button class="mini" type="button" id="ml-edit">Trocar Gmail ou método</button>' +
+          (otherOf(s) ? '<button class="mini" type="button" id="ml-swap">Usar «' + esc(mName(otherOf(s))) + '» como principal</button>' : '') +
+          '<button class="mini" type="button" id="ml-edit">' + (otherOf(s) ? 'Trocar Gmail ou método' : 'Juntar outro método (reserva)') + '</button>' +
           '<button class="mini' + (S.mailDel ? ' au-del' : '') + '" type="button" id="ml-del">' + (S.mailDel ? 'Toca outra vez para remover' : 'Remover') + '</button></div>';
       } else {
-        html += scriptBox(!configured) + '<h3 class="au-sub">Ou com a palavra-passe de aplicação do Google</h3>' + (configured ? '' : mailSteps()) +
+        html += scriptBox(!configured || !!(S.methods && !S.methods.script)) + '<h3 class="au-sub">Ou com a palavra-passe de aplicação do Google</h3><p class="fhint" style="margin-top:0">Podes ter os dois métodos guardados: o principal envia primeiro e, se falhar ou o limite do dia acabar, a MOVA envia pelo outro.</p>' + (configured ? '' : mailSteps()) +
           '<form class="form" id="ml-form" novalidate autocomplete="off">' +
           '<div class="fld full"><label class="gate-label" for="ml-user">O teu Gmail</label><input class="gate-input" id="ml-user" type="email" inputmode="email" autocomplete="off" maxlength="80" placeholder="exemplo@gmail.com" value="' + esc(s.mail_user || '') + '"></div>' +
           '<div class="fld full"><label class="gate-label" for="ml-pass">Palavra-passe de aplicação (16 letras)</label><input class="gate-input" id="ml-pass" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="abcd efgh ijkl mnop"></div>' +
@@ -359,6 +371,20 @@
       host.innerHTML = html + '</section>';
 
       host.querySelectorAll('[data-set]').forEach(function (c) { c.onchange = function () { saveSetting(c.getAttribute('data-set'), c.checked); }; });
+      var sw = host.querySelector('#ml-swap');
+      if (sw) {
+        sw.onclick = function () {
+          var to = otherOf(S.set); if (!to) { return; }
+          sw.disabled = true;
+          api('POST', '/rest/v1/rpc/admin_set_mail_transport', { body: { p_transport: to } }).then(function (r) {
+            if (!alive(body)) { return; }
+            var d3 = r.ok ? r.data : null;
+            if (d3 && d3.ok) { S.set.mail_transport = to; S.mailMsg = { ok: true, text: 'Agora o método principal é: ' + mName(to) + '. O outro fica de reserva. Toca em «Enviar e-mail de teste» para confirmar.' }; }
+            else { S.mailMsg = { ok: false, text: (d3 && d3.error) || r.error || 'Não foi possível mudar o método.' }; }
+            paintMail();
+          });
+        };
+      }
       var t = host.querySelector('#ml-test'), e = host.querySelector('#ml-edit'), d = host.querySelector('#ml-del'), f = host.querySelector('#ml-form'), c = host.querySelector('#ml-cancel');
       if (t) { t.onclick = function () { sendTest(false); }; }
       if (e) { e.onclick = function () { S.mailEdit = true; S.mailMsg = null; S.mailDel = false; paintMail(); }; }
@@ -369,7 +395,7 @@
           S.mailDel = false;
           api('POST', '/rest/v1/rpc/admin_clear_mail', { body: {} }).then(function (r) {
             if (!alive(body)) { return; }
-            if (r.ok) { S.set.mail_user = null; S.set.mail_tested_at = null; S.set.mail_transport = 'smtp'; S.mailEdit = false; dropScriptSecret(); S.mailSUrl = ''; S.mailMsg = { ok: true, text: 'Gmail removido. A palavra-passe e o script foram apagados do servidor.' }; }
+            if (r.ok) { S.set.mail_user = null; S.set.mail_tested_at = null; S.set.mail_transport = 'smtp'; S.methods = { smtp: false, script: false }; S.mailEdit = false; dropScriptSecret(); S.mailSUrl = ''; S.mailMsg = { ok: true, text: 'Gmail removido. A palavra-passe e o script foram apagados do servidor.' }; }
             else { S.mailMsg = { ok: false, text: r.error || 'Não foi possível remover.' }; }
             paintMail();
           });
@@ -388,7 +414,7 @@
             if (!alive(body)) { return; }
             var d2 = r.ok ? r.data : null;
             if (!r.ok || !d2 || d2.ok !== true) { S.mailBusy = false; return bad((d2 && d2.error) || r.error || 'Não foi possível guardar. Tenta de novo.'); }
-            S.set.mail_user = user; S.set.mail_transport = 'smtp'; S.set.mail_tested_at = null; S.mailEdit = false;
+            S.set.mail_user = user; S.set.mail_transport = 'smtp'; S.set.mail_tested_at = null; S.mailEdit = false; S.methods = S.methods || {}; S.methods.smtp = true;
             sendTest(true);
           });
         };
@@ -417,7 +443,7 @@
             if (!alive(body)) { return; }
             var d2 = r.ok ? r.data : null;
             if (!r.ok || !d2 || d2.ok !== true) { S.mailBusy = false; return bad((d2 && d2.error) || r.error || 'Não foi possível guardar. Tenta de novo.'); }
-            S.set.mail_user = user; S.set.mail_transport = 'script'; S.set.mail_tested_at = null; S.mailEdit = false;
+            S.set.mail_user = user; S.set.mail_transport = 'script'; S.set.mail_tested_at = null; S.mailEdit = false; S.methods = S.methods || {}; S.methods.script = true;
             sendTest(true);
           });
         };
@@ -431,7 +457,7 @@
         var d = r.ok ? r.data : null;
         if (d && d.ok) {
           S.set.mail_tested_at = new Date().toISOString(); dropScriptSecret(); S.mailSUrl = '';
-          S.mailMsg = { ok: true, text: (justSaved ? 'Guardado. ' : '') + 'Enviei um e-mail de teste para ' + d.to + '. Abre o Gmail e vê se chegou (se não vir, procura em Spam).' + (typeof d.quota === 'number' ? ' Ainda podes enviar cerca de ' + d.quota + ' e-mails hoje por este método.' : '') };
+          S.mailMsg = { ok: true, text: (justSaved ? 'Guardado. ' : '') + 'Enviei um e-mail de teste para ' + d.to + '. Abre o Gmail e vê se chegou (se não vir, procura em Spam e toca em «Não é spam»).' + (d.backup ? ' Atenção: o método principal falhou e o e-mail saiu pela reserva.' : '') + (typeof d.quota === 'number' ? ' Ainda podes enviar cerca de ' + d.quota + ' e-mails hoje por este método.' : '') };
         }
         else { S.mailMsg = { ok: false, text: (justSaved ? 'O Gmail ficou guardado, mas o teste falhou: ' : '') + ((d && d.message) || r.error || 'Não foi possível enviar o teste. Tenta de novo.') }; }
         api('GET', '/rest/v1/email_log?select=id,to_email,subject,status,error,created_at&order=created_at.desc&limit=5').then(function (l) {

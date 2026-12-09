@@ -15,6 +15,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Conn, type Mail, sendBatch } from "./smtp.ts";
 import { sendViaScript } from "./script.ts";
+import { sendWithFallback, type Sender } from "./route.ts";
 import { renderCode, renderMail } from "./mail.ts";
 
 const CORS = {
@@ -93,8 +94,8 @@ Deno.serve(async (req: Request) => {
   }
 
   // ---- definições
-  const st = await sb.from("auto_settings").select("mail_user,email_admin_enabled,email_customers_enabled").eq("id", true).limit(1);
-  const cfg = st.data && st.data[0] as { mail_user: string | null; email_admin_enabled: boolean; email_customers_enabled: boolean } | undefined;
+  const st = await sb.from("auto_settings").select("mail_user,mail_transport,email_admin_enabled,email_customers_enabled").eq("id", true).limit(1);
+  const cfg = st.data && st.data[0] as { mail_user: string | null; mail_transport: string | null; email_admin_enabled: boolean; email_customers_enabled: boolean } | undefined;
   const pw = await sb.rpc("get_vault_secret", { p_name: "GMAIL_APP_PASSWORD" });
   const password = typeof pw.data === "string" ? pw.data : "";
   const su = await sb.rpc("get_vault_secret", { p_name: "GMAIL_SCRIPT_URL" });
@@ -105,12 +106,20 @@ Deno.serve(async (req: Request) => {
   if (!cfg || !cfg.mail_user || (!password && !useScript)) {
     return action === "test" ? json({ ok: false, error: "not_configured", message: "Ainda não guardaste o Gmail e a forma de envio (palavra-passe de aplicação ou código do Google)." }) : json({ ok: true, skipped: "not_configured" });
   }
-  const smtp = { user: cfg.mail_user, password, fromName: "MOVA", connect: connectGmail };
-  const send = (mails: Mail[]) => useScript ? sendViaScript(scriptUrl, scriptSecret, "MOVA", mails) : sendBatch(smtp, mails);
+  // Dois métodos podem estar guardados ao mesmo tempo: o principal envia primeiro e o outro fica de reserva.
+  const smtp = { user: cfg.mail_user, password, fromName: "MOVA", connect: connectGmail, helo: new URL(SITE_URL).hostname };
+  const hasSmtp = !!password;
+  const smtpSend: Sender = (mails: Mail[]) => sendBatch(smtp, mails);
+  const scriptSend: Sender = (mails: Mail[]) => sendViaScript(scriptUrl, scriptSecret, "MOVA", mails);
+  const primaryIsScript = cfg.mail_transport === "script" ? useScript : !hasSmtp;
+  const primary = primaryIsScript ? scriptSend : smtpSend;
+  const backup = primaryIsScript ? (hasSmtp ? smtpSend : null) : (useScript ? scriptSend : null);
+  const nameOf = (isScript: boolean) => (isScript ? "script" : "smtp");
+  const send = (mails: Mail[]) => sendWithFallback(mails, primary, backup);
 
   // ---- código de confirmação do e-mail de um cliente (o código nunca fica guardado em claro nem no registo)
   if (action === "code") {
-    const r = await send([{ to: codeEmail, ...renderCode(code) }]);
+    const r = await send([{ to: codeEmail, ...renderCode(code, SITE_URL) }]);
     await sb.from("email_log").insert([{ notification_id: null, to_email: codeEmail, subject: "MOVA · Código de confirmação", status: r.ok ? "sent" : "failed", error: r.ok ? null : (r.results[0]?.error ?? r.detail ?? "erro").slice(0, 300) }]);
     return json({ ok: r.ok });
   }
@@ -125,9 +134,11 @@ Deno.serve(async (req: Request) => {
     const r = await send([{ to: cfg.mail_user, ...m }]);
     if (r.ok) {
       await sb.from("auto_settings").update({ mail_tested_at: new Date().toISOString() }).eq("id", true);
-      return json({ ok: true, to: cfg.mail_user, via: useScript ? "script" : "smtp", quota: (r as { quota?: number }).quota ?? null });
+      return json({ ok: true, to: cfg.mail_user, via: nameOf(r.usedBackup ? !primaryIsScript : primaryIsScript), quota: r.usedBackup ? null : (r.quota ?? null), backup: r.usedBackup });
     }
-    return json({ ok: false, error: r.error ?? "protocol", message: (useScript ? MSG_SCRIPT : MSG)[r.error ?? "protocol"] + (r.results[0]?.error && r.error === "protocol" ? " (" + r.results[0].error + ")" : "") });
+    // Falhou em todos os métodos: explica o do método principal (e o da reserva, se houver).
+    const why = (isScript: boolean) => (isScript ? MSG_SCRIPT : MSG)[r.error ?? "protocol"];
+    return json({ ok: false, error: r.error ?? "protocol", message: why(primaryIsScript) + (r.results[0]?.error && r.error === "protocol" ? " (" + r.results[0].error + ")" : "") + (backup ? " Também falhou o método de reserva." : "") });
   }
 
   // ---- notify

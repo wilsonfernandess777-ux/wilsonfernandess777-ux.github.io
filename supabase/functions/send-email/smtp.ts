@@ -2,7 +2,7 @@
 // A ligação é entregue por quem chama (Deno.connectTls no Supabase; um servidor falso nos testes).
 export type Conn = { read(p: Uint8Array): Promise<number | null>; write(p: Uint8Array): Promise<number>; close(): void };
 export type Mail = { to: string; subject: string; text: string; html: string };
-export type Opts = { user: string; password: string; fromName: string; connect: () => Promise<Conn>; timeoutMs?: number };
+export type Opts = { user: string; password: string; fromName: string; connect: () => Promise<Conn>; timeoutMs?: number; helo?: string };
 export type Result = { to: string; ok: boolean; error?: string };
 export type Batch = { ok: boolean; error?: "connect" | "auth" | "protocol"; detail?: string; results: Result[] };
 
@@ -15,9 +15,6 @@ export function b64(s: string | Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
 }
-function wrap76(s: string): string {
-  return s.replace(/.{1,76}/g, "$&\r\n");
-}
 function word(s: string): string {
   return "=?UTF-8?B?" + b64(s.replace(/[\r\n]+/g, " ")) + "?=";
 }
@@ -25,19 +22,49 @@ function oneLine(s: string): string {
   return s.replace(/[\r\n]+/g, " ").trim();
 }
 
+// Quoted-printable (RFC 2045): texto legível nas duas partes da mensagem, como fazem os clientes de e-mail normais.
+export function qp(s: string): string {
+  const bytes = enc.encode(s.replace(/\r\n|\r|\n/g, "\n"));
+  const hex = (b: number) => "=" + (b < 16 ? "0" : "") + b.toString(16).toUpperCase();
+  let out = "";
+  let line = "";
+  const flush = (hard: boolean) => {
+    if (hard) {
+      if (line.endsWith(" ")) line = line.slice(0, -1) + "=20";
+      else if (line.endsWith("\t")) line = line.slice(0, -1) + "=09";
+      out += line + "\r\n";
+    } else out += line + "=\r\n";
+    line = "";
+  };
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    if (b === 10) { flush(true); continue; }
+    const tok = b === 32 || b === 9 || (b >= 33 && b <= 126 && b !== 61) ? String.fromCharCode(b) : hex(b);
+    if (line.length + tok.length > 72) flush(false);
+    line += tok;
+  }
+  if (line) {
+    if (line.endsWith(" ")) line = line.slice(0, -1) + "=20";
+    else if (line.endsWith("\t")) line = line.slice(0, -1) + "=09";
+    out += line + "\r\n";
+  }
+  return out;
+}
+
+// Sem «Message-ID» inventado: o Gmail cria um verdadeiro (um domínio falso é sinal de spam).
 export function buildMessage(user: string, fromName: string, m: Mail): string {
   const boundary = "mova_" + crypto.randomUUID().replace(/-/g, "");
   const head = [
     "From: " + word(fromName) + " <" + user + ">",
     "To: <" + oneLine(m.to) + ">",
+    "Reply-To: <" + user + ">",
     "Subject: " + word(m.subject),
     "Date: " + new Date().toUTCString().replace("GMT", "+0000"),
-    "Message-ID: <" + crypto.randomUUID() + "@mova.local>",
     "MIME-Version: 1.0",
     'Content-Type: multipart/alternative; boundary="' + boundary + '"',
   ].join("\r\n");
   const part = (type: string, body: string) =>
-    "--" + boundary + "\r\nContent-Type: " + type + '; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + wrap76(b64(body));
+    "--" + boundary + "\r\nContent-Type: " + type + '; charset="UTF-8"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n' + qp(body);
   const msg = head + "\r\n\r\n" + part("text/plain", m.text) + part("text/html", m.html) + "--" + boundary + "--\r\n";
   return msg.replace(/^\./gm, ".."); // «dot-stuffing»: uma linha só com ponto terminaria a mensagem
 }
@@ -109,7 +136,7 @@ export async function sendBatch(o: Opts, mails: Mail[]): Promise<Batch> {
   try {
     const hello = await reply(s);
     if (hello.code !== 220) throw smtpErr(hello.code, hello.text);
-    await cmd(s, "EHLO mova.local", [250]);
+    await cmd(s, "EHLO " + (o.helo || "mova.local"), [250]);
     try {
       await cmd(s, "AUTH PLAIN " + b64("\0" + o.user + "\0" + o.password), [235]);
     } catch (e) {
