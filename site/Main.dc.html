@@ -317,7 +317,7 @@ class Component extends DCLogic {
     const M = window.MOVA;
     const s = this.state;
     const dec = (p) => Object.assign({}, p, { added: !!s.added[p.id], add: () => this.add(p) });
-    const st = (x) => Object.assign({}, x, { closed: !M.isOpen(x), feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)', feeInk: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--ink-2)' });
+    const st = (x) => Object.assign({}, x, { closed: !M.isOpen(x), feeText: M.feeLabel(x), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)', feeInk: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--ink-2)' });
     const promo = (p) => ({ id: p.id, href: p.href, name: p.name, tone: p.tone, glyph: p.glyph, img: p.img || '', store: (M.store(p.store) || {}).name || '', priceText: M.kz(p.price), oldText: M.kz(p.old), badge: '-' + M.discount(p) + '%' });
     const popular = M.shops.filter((x) => x.popular).map(st);
     const ordered = M.products.filter((x) => x.popular).slice(0, 6).map(dec);
@@ -341,7 +341,7 @@ class Component extends DCLogic {
         label: 'Ver promoção ' + (i + 1),
         go: () => this.setState({ bi: i })
       })),
-      cats: M.categories.slice(0, (window.matchMedia && window.matchMedia('(min-width:700px)').matches) ? 12 : 8).map((c) => { const n = M.shops.filter((x) => x.cat === c.id).length; return Object.assign({}, c, { href: 'Categorias.dc.html?cat=' + c.id, soon: n === 0, aria: c.label + (n === 0 ? ', em breve' : ', ' + n + (n === 1 ? ' loja' : ' lojas')) }); }),
+      cats: M.categories.slice(0, (window.matchMedia && window.matchMedia('(min-width:700px)').matches) ? 12 : 8).map((c) => { const n = M.shops.filter((x) => x.cat === c.id || x.cat2 === c.id).length; return Object.assign({}, c, { href: 'Categorias.dc.html?cat=' + c.id, soon: n === 0, aria: c.label + (n === 0 ? ', em breve' : ', ' + n + (n === 1 ? ' loja' : ' lojas')) }); }),
       search: (e) => {
         if (e && e.preventDefault) { e.preventDefault(); }
         const f = e && e.target;

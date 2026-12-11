@@ -208,8 +208,10 @@
     head('Finalizar compra', 'Só o essencial: onde entregar e quem és.', '/Carrinho.dc.html');
 
     var sub = 0, fees = 0, nItems = 0;
+    var u = M.user || {};
+    if (!geo && u.lat != null && u.lng != null) { geo = { lat: u.lat, lng: u.lng, accuracy: u.accuracy || 0, saved: true }; }
     var summary = gs.map(function (g) {
-      var fee = M.feeFor(g.store, g.sub);
+      var fee = M.feeFor(g.store, g.sub, geo);
       sub += g.sub; fees += fee;
       return '<div class="store"><div class="store-name">' + esc(g.store.name) + '</div>' +
         g.lines.map(function (x) {
@@ -218,13 +220,11 @@
           return '<div class="line"><div class="what"><div class="nm">' + x.l.qty + '× ' + esc(x.p.name) + '</div>' +
             (det ? '<div class="dt">' + esc(det) + '</div>' : '') + '</div><div class="pr">' + M.kz(x.l.unit * x.l.qty) + '</div></div>';
         }).join('') +
-        '<div class="fee"><span>Entrega</span><span>' + (fee === 0 ? 'Grátis' : M.kz(fee)) + '</span></div></div>';
+        '<div class="fee"><span>Entrega' + (g.store.byDist ? ' (pela distância)' : '') + '</span><span data-fee="' + esc(g.store.id) + '">' + (fee === 0 ? 'Grátis' : M.kz(fee)) + '</span></div></div>';
     }).join('');
     tot = { gs: gs, sub: sub, fees: fees };
     var total = currentTotal();
 
-    var u = M.user || {};
-    if (!geo && u.lat != null && u.lng != null) { geo = { lat: u.lat, lng: u.lng, accuracy: u.accuracy || 0, saved: true }; }
     var chev = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
     app.innerHTML =
@@ -237,7 +237,7 @@
         '<p class="lead">O entregador usa isto para te encontrar. Guardamos para a próxima compra.</p>' +
         '<div class="geo"><div class="t">Localização exata</div>' +
           '<p class="d">Pedimos a localização uma única vez, agora, só para o entregador chegar ao sítio certo. Não seguimos o teu movimento.</p>' +
-          '<div id="geo-box"></div></div>' +
+          '<div id="geo-box"></div><p class="geo-warn" id="geo-need" role="status" hidden></p></div>' +
         '<label for="f-ref">Ponto de referência</label>' +
         '<input id="f-ref" type="text" maxlength="200" autocomplete="street-address" placeholder="Ex.: Bairro Académico, casa azul ao lado da farmácia" value="' + esc(u.reference || u.address || '') + '" required>' +
         '<label for="f-name">O teu nome</label>' +
@@ -266,9 +266,31 @@
   }
 
   /* ------------------------------------------------------------------ localização (uma vez, só ao tocar) */
+  /* Frete de cada loja com a localização atual (as lojas que cobram pela distância precisam dela). Mostra o motivo se faltar ou se for longe demais. */
+  function refreshFees() {
+    if (!tot.gs.length) { return; }
+    var fees = 0, need = [], far = [];
+    tot.gs.forEach(function (g) {
+      var q = M.feeQuote(g.store, g.sub, geo);
+      fees += q.fee;
+      if (q.needsLoc) { need.push(g.store.name); }
+      if (q.tooFar) { far.push(g.store.name + ' (máximo ' + String(q.maxKm).replace('.', ',') + ' km)'); }
+      var el = app.querySelector('[data-fee="' + g.store.id + '"]');
+      if (el) { el.textContent = q.needsLoc ? 'desde ' + M.kz(q.fee) : (q.fee === 0 ? 'Grátis' : M.kz(q.fee)); }
+    });
+    tot.fees = fees; tot.need = need; tot.far = far;
+    var w = $('geo-need');
+    if (w) {
+      w.hidden = !(need.length || far.length);
+      w.textContent = far.length ? 'Fica fora da zona de entrega de ' + far.join(', ') + '. Tira os produtos dessa loja ou muda a localização.'
+        : (need.length ? 'A entrega de ' + need.join(', ') + ' depende da distância. Toca em «Usar a minha localização» para ver o valor certo.' : '');
+    }
+    drawTotals();
+  }
   function renderGeo(state, msg) {
     var box = $('geo-box');
     if (!box) { return; }
+    refreshFees();
     if (state === 'ok' && geo) {
       box.innerHTML = '<div class="geo-ok"><span>✓ ' + (geo.saved ? 'Localização guardada' : 'Ponto marcado') + (geo.accuracy ? ' (precisão de cerca de ' + geo.accuracy + ' m)' : '') + '</span>' +
         '<span><a href="https://www.openstreetmap.org/?mlat=' + geo.lat + '&amp;mlon=' + geo.lng + '#map=17/' + geo.lat + '/' + geo.lng + '" target="_blank" rel="noopener noreferrer">Ver no mapa</a> ' +
@@ -326,6 +348,8 @@
     if (ref.length < 5) { return formError('Escreve um ponto de referência (bairro e algo fácil de ver).', 'f-ref'); }
     if (name.length < 2) { return formError('Indica o teu nome.', 'f-name'); }
     if (!/^\+?[0-9]{9,15}$/.test(phone)) { return formError('Indica um número de telemóvel válido.', 'f-phone'); }
+    if (tot.far && tot.far.length) { return formError('Fica fora da zona de entrega de ' + tot.far.join(', ') + '. Tira os produtos dessa loja do carrinho ou muda a localização.'); }
+    if (tot.need && tot.need.length) { return formError('Para fechar a entrega de ' + tot.need.join(', ') + ' precisamos da tua localização. Toca em «Usar a minha localização».'); }
     if (!M.paymentMethods.length) { return formError('De momento não há métodos de pagamento disponíveis. Tenta de novo mais tarde.'); }
     openSheet({ gs: gs, total: total, name: name, phone: phone, ref: ref, notes: notes });
   }

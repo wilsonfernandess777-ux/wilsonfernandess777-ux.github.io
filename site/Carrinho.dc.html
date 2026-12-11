@@ -196,6 +196,7 @@ class Component extends DCLogic {
     });
     let subtotal = 0;
     let delivery = 0;
+    let byDist = false;
     let count = 0;
     const issues = [];
     const groups = byStore.map((g) => {
@@ -219,8 +220,9 @@ class Component extends DCLogic {
         };
       });
       subtotal += sub;
-      const fee = M.feeFor(g.store, sub);
+      const fq = M.feeQuote(g.store, sub, null), fee = fq.fee;
       delivery += fee;
+      if (fq.needsLoc) { byDist = true; }
       const issue = M.storeIssue(g.store, sub);
       if (issue) { issues.push(g.store.name + ': ' + issue); }
       // «Poupe»: quanto falta para a entrega grátis e o que juntar para lá chegar
@@ -245,7 +247,7 @@ class Component extends DCLogic {
         issue: issue, poupeText: poupeText, poupeCls: poupeCls, poupeBar: poupeBar, poupeW: poupeW,
         hasSug: sug.length > 0, sug: sug, sugTitle: ff > 0 && sub < ff && !issue ? 'Junta ao pedido' : 'Combina bem com o teu pedido',
         hid: 'h-' + g.store.id, name: g.store.name, initials: g.store.initials, eta: g.store.eta || 'Entrega no Huambo',
-        feeText: fee === 0 ? 'Entrega grátis' : 'Entrega ' + M.kz(fee),
+        feeText: fee === 0 ? 'Entrega grátis' : (fq.needsLoc ? 'Entrega desde ' : 'Entrega ') + M.kz(fee),
         feeBg: fee === 0 ? '#E3F5EA' : '#F1EEF6',
         feeFg: fee === 0 ? '#1A6B3F' : '#4A4457',
         subtotal: M.kz(sub), lines: lines
@@ -259,9 +261,9 @@ class Component extends DCLogic {
       heroLine: count > 0 ? count + (count === 1 ? ' artigo' : ' artigos') + ' · ' + storesN + (storesN === 1 ? ' loja' : ' lojas') : 'Ainda sem artigos',
       count: count,
       countWord: count === 1 ? 'artigo' : 'artigos',
-      summaryLine: storesN > 1 ? 'Pedido com ' + storesN + ' lojas · taxa de entrega por loja.' : 'Pedido de uma loja.',
+      summaryLine: (storesN > 1 ? 'Pedido com ' + storesN + ' lojas · taxa de entrega por loja.' : 'Pedido de uma loja.') + (byDist ? ' A entrega depende da distância: o valor final fica fechado no passo seguinte, com a tua localização.' : ''),
       subtotal: M.kz(subtotal),
-      deliveryText: delivery === 0 ? 'Grátis' : M.kz(delivery),
+      deliveryText: delivery === 0 ? 'Grátis' : (byDist ? 'desde ' : '') + M.kz(delivery),
       total: M.kz(subtotal + delivery),
       toast: s.toast,
       canUndo: s.undoable,

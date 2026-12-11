@@ -19,7 +19,7 @@
     if (stores.length) {
       html += '<section class="card" aria-label="Lojas favoritas"><h2>Lojas</h2>' + stores.map(function (s) {
         return '<div class="row"><a class="go" href="' + esc(s.href) + '">' + thumb(s.logo || s.img, s.initials) + '<span class="tx"><span class="nm">' + esc(s.name) + '</span><span class="dt" style="display:block">' +
-          esc([s.kind, s.eta, s.fee === 0 ? 'Entrega grátis' : 'Entrega ' + M.kz(s.fee)].filter(Boolean).join(' · ')) + '</span></span></a>' +
+          esc([s.kind, s.eta, s.byDist ? 'Entrega desde ' + M.kz(s.fee) : (s.fee === 0 ? 'Entrega grátis' : 'Entrega ' + M.kz(s.fee))].filter(Boolean).join(' · ')) + '</span></span></a>' +
           '<button type="button" class="heart" data-kind="store" data-id="' + esc(s.id) + '" aria-label="Tirar ' + esc(s.name) + ' dos favoritos">' + HEART + '</button></div>';
       }).join('') + '</section>';
     }

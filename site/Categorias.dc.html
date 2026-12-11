@@ -210,12 +210,12 @@ class Component extends DCLogic {
     const M = window.MOVA;
     const s = this.state;
     const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const n = (id) => M.shops.filter((x) => x.cat === id).length;
+    const n = (id) => M.shops.filter((x) => x.cat === id || x.cat2 === id).length;
     const word = (k) => k === 0 ? 'Em breve' : (k === 1 ? '1 loja' : k + ' lojas');
     const open = (id) => () => this.setState({ sel: id, q: '' });
     const cat = M.category(s.sel) || M.categories[0] || { label: '', glyph: 'dots' };
-    const list = s.sel ? M.shops.filter((x) => x.cat === s.sel) : [];
-    const fee = (x) => Object.assign({}, x, { closed: !M.isOpen(x), feeText: x.fee === 0 ? 'Grátis' : M.kz(x.fee), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)' });
+    const list = s.sel ? M.shops.filter((x) => x.cat === s.sel || x.cat2 === s.sel) : [];
+    const fee = (x) => Object.assign({}, x, { closed: !M.isOpen(x), feeText: M.feeLabel(x), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)' });
     const q = norm(s.q);
     const isSearch = q.length > 0;
     const words = q.split(/\s+/).filter(Boolean);

@@ -113,7 +113,26 @@
     return a ? 'Fechada agora · abre às ' + a : 'Fechada de momento';
   };
   /* Frete desta loja para um subtotal: grátis a partir do valor definido (da loja ou geral). */
-  M.feeFor = function (s, sub) { return s && s.freeFrom > 0 && sub >= s.freeFrom ? 0 : (s ? s.fee : 0); };
+  /* Distância em metros entre dois pontos (linha reta). */
+  function haversine(la1, ln1, la2, ln2) {
+    var r = Math.PI / 180, a = Math.sin((la2 - la1) * r / 2), b = Math.sin((ln2 - ln1) * r / 2);
+    return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a * a + Math.cos(la1 * r) * Math.cos(la2 * r) * b * b)));
+  }
+  /* Frete pela distância (as mesmas contas do servidor, que é quem decide): taxa base até «incM» metros, depois «stepP» Kz a cada «stepM» metros.
+     Devolve { fee, needsLoc (falta a localização do cliente), tooFar (fora da zona), maxKm, meters }. */
+  M.feeQuote = function (s, sub, loc) {
+    if (!s) { return { fee: 0 }; }
+    if (s.freeFrom > 0 && sub >= s.freeFrom) { return { fee: 0 }; }
+    if (!s.byDist) { return { fee: s.fee }; }
+    if (!loc || loc.lat == null || loc.lng == null) { return { fee: s.fee, needsLoc: true }; }
+    var d = haversine(s.lat, s.lng, Number(loc.lat), Number(loc.lng)) * s.roadF;
+    if (s.maxM > 0 && d > s.maxM) { return { fee: s.fee, tooFar: true, maxKm: s.maxM / 1000, meters: d }; }
+    return { fee: s.fee + Math.ceil(Math.max(0, d - s.incM) / s.stepM) * s.stepP, meters: d };
+  };
+  /* Frete desta loja para um subtotal (e, se a loja cobra pela distância, para a localização do cliente). */
+  M.feeFor = function (s, sub, loc) { return M.feeQuote(s, sub, loc).fee; };
+  /* Texto curto do frete de uma loja nas listas: «Grátis», «Kz 500» ou «Desde Kz 500» (pela distância). */
+  M.feeLabel = function (s) { return !s ? '' : (s.byDist ? 'Desde ' + M.kz(s.fee) : (s.fee === 0 ? 'Grátis' : M.kz(s.fee))); };
   /* Texto do que impede a compra desta loja (vazio = pode comprar). */
   M.storeIssue = function (s, sub) {
     if (!s) { return ''; }
@@ -187,7 +206,7 @@
   function fetchRaw() {
     return Promise.all([
       rest('categories?select=id,slug,name,glyph,tone,image_path&is_active=eq.true&order=sort_order.asc,name.asc'),
-      rest('stores?select=id,slug,name,category_id,kind,description,tone,glyph,logo_path,cover_path,address,phone,hours_text,delivery_fee,eta_min_minutes,eta_max_minutes,is_verified,is_popular,is_recommended,min_order,free_from,is_open,opens_at,closes_at,is_house&is_active=eq.true&order=name.asc'),
+      rest('stores?select=id,slug,name,category_id,kind,description,tone,glyph,logo_path,cover_path,address,phone,hours_text,delivery_fee,eta_min_minutes,eta_max_minutes,is_verified,is_popular,is_recommended,min_order,free_from,is_open,opens_at,closes_at,is_house,category2_id,lat,lng,fee_by_distance,fee_included_m,fee_step_m,fee_step_price,fee_road_factor,max_distance_m&is_active=eq.true&order=name.asc'),
       rest('menu_sections?select=id,store_id,name,sort_order&order=sort_order.asc,name.asc&limit=2000'),
       rest('products?select=id,store_id,section_id,name,description,price,old_price,tone,glyph,image_path,is_popular,is_featured,sort_order&is_available=eq.true&order=sort_order.asc,name.asc&limit=1000'),
       rest('product_option_groups?select=id,product_id,title,note,is_required,is_multiple,sort_order,product_options(id,label,extra_price,sort_order)&order=sort_order.asc&limit=2000'),
@@ -229,7 +248,10 @@
         rating: rt, hasRating: rt != null, ratingText: rt != null ? rt.toFixed(1).replace('.', ',') : '', reviews: nrev, reviewsInline: nrev > 0 ? '(' + nrev + ')' : '',
         reviewsText: nrev + (nrev === 1 ? ' avaliação' : ' avaliações'), hasReviews: nrev > 0, orders: nord, hasOrders: nord > 0, ordersText: nord + (nord === 1 ? ' pedido' : ' pedidos'), ordersLong: nord + (nord === 1 ? ' pedido feito' : ' pedidos feitos'),
         noLogo: !s.logo_path,
-        id: s.id, isHouse: !!s.is_house, name: s.name, initials: initialsOf(s.name), cat: s.category_id, kind: s.kind || '',
+        id: s.id, isHouse: !!s.is_house, name: s.name, initials: initialsOf(s.name), cat: s.category_id, cat2: s.category2_id || '', kind: s.kind || '',
+        byDist: M.shop.mode !== 'flat' && !!s.fee_by_distance && s.lat != null && s.lng != null, lat: Number(s.lat), lng: Number(s.lng),
+        incM: s.fee_included_m != null ? Number(s.fee_included_m) : 1000, stepM: Number(s.fee_step_m) || 500, stepP: s.fee_step_price != null ? Number(s.fee_step_price) : 150,
+        roadF: Number(s.fee_road_factor) || 1.3, maxM: s.max_distance_m != null ? Number(s.max_distance_m) : 0,
         tone: tones[s.tone] ? s.tone : 'grill', glyph: s.glyph || 'utensils',
         eta: etaText(s.eta_min_minutes, s.eta_max_minutes), fee: M.shop.mode === 'flat' ? M.shop.flatFee : (Number(s.delivery_fee) || 0),
         freeFrom: s.free_from != null ? Number(s.free_from) : M.shop.freeFrom, minOrder: Number(s.min_order) || 0,

@@ -526,14 +526,14 @@
     toggle: { key: 'is_active', on: 'Desativar', off: 'Ativar' },
     empty: { icon: 'store', title: 'Ainda não há lojas', text: 'Adiciona a primeira loja ou restaurante. Depois podes criar os produtos e o menu dela.' },
     renderItem: function (s) {
-      var tags = tag(s.is_active ? 'Ativa' : 'Inativa', s.is_active ? 'ok' : 'off') + (s.is_house ? tag('Loja da MOVA · produtos próprios', 'brand') : '') + (s.is_verified ? tag('Verificada', 'brand') : '') + (s.is_popular ? tag('Popular') : '') + (s.is_recommended ? tag('Recomendada') : '') + (s.is_open === false ? tag('Fechada', 'off') : '') + (s.min_order > 0 ? tag('Mínimo ' + A.kz(s.min_order)) : '');
+      var tags = tag(s.is_active ? 'Ativa' : 'Inativa', s.is_active ? 'ok' : 'off') + (s.is_house ? tag('Loja da MOVA · produtos próprios', 'brand') : '') + (s.is_verified ? tag('Verificada', 'brand') : '') + (s.is_popular ? tag('Popular') : '') + (s.is_recommended ? tag('Recomendada') : '') + (s.is_open === false ? tag('Fechada', 'off') : '') + (s.min_order > 0 ? tag('Mínimo ' + A.kz(s.min_order)) : '') + (s.fee_by_distance ? tag(s.lat != null ? 'Frete pela distância' : 'Frete pela distância · falta a localização', s.lat != null ? '' : 'off') : '');
       var bits = [s.kind, s.categories && s.categories.name, s.delivery_fee > 0 ? 'Entrega ' + kz(s.delivery_fee) : 'Entrega grátis'].filter(Boolean).map(esc);
       return { thumb: thumb(s.logo_path, s.tone), title: s.name, meta: bits.join(' · '), tags: tags };
     },
     prepare: function () {
       return api('GET', '/rest/v1/categories?select=id,name&order=sort_order.asc,name.asc').then(function (r) { return { cats: (r.ok && r.data) || [] }; });
     },
-    defaults: function () { return { glyph: 'utensils', tone: 'grill', delivery_fee: 0, min_order: 0, is_open: true, is_active: true, is_verified: false, is_popular: false, is_recommended: false }; },
+    defaults: function () { return { glyph: 'utensils', tone: 'grill', delivery_fee: 0, min_order: 0, fee_included_m: 1000, fee_step_m: 500, fee_step_price: 150, is_open: true, is_active: true, is_verified: false, is_popular: false, is_recommended: false }; },
     afterRender: function (form) {
       if (!A.aiAttach) { return; }
       A.aiAttach(form.querySelector('[data-fld="description"]'), {
@@ -551,12 +551,24 @@
         { key: 'name', label: 'Nome da loja', type: 'text', required: true, max: 80, placeholder: 'Ex.: Burger House', full: true, group: 'Informação' },
         { key: 'category_id', label: 'Categoria', type: 'select', blank: '— Sem categoria —', options: d.cats.map(function (c) { return [c.id, c.name]; }),
           hint: d.cats.length ? '' : 'Ainda não há categorias. <a href="#categorias/novo">Cria uma categoria</a> primeiro.' },
+        { key: 'category2_id', label: 'Segunda categoria (opcional)', type: 'select', blank: '— Nenhuma —', options: d.cats.map(function (c) { return [c.id, c.name]; }),
+          hint: 'A loja aparece nas duas abas de categorias (por exemplo Restaurantes e Fast food).' },
         { key: 'kind', label: 'Tipo de loja', type: 'text', max: 60, placeholder: 'Ex.: Hambúrgueres' },
         { key: 'description', label: 'Descrição', type: 'textarea', max: 400, full: true },
         { key: 'address', label: 'Morada', type: 'text', max: 160, placeholder: 'Rua, bairro, Huambo' },
         { key: 'phone', label: 'Telefone', type: 'tel', max: 30, placeholder: '923 000 000' },
         { key: 'hours_text', label: 'Horário', type: 'text', max: 80, placeholder: 'Ex.: Aberto até às 23:00', full: true },
         { key: 'delivery_fee', label: 'Taxa de entrega (Kz)', type: 'money', required: true, hint: 'Escreve 0 para entrega grátis.', group: 'Entrega', full: true },
+        { key: 'fee_by_distance', label: 'Cobrar a entrega pela distância até ao cliente', type: 'check', full: true,
+          hint: 'A taxa acima é o valor base. Depois dos metros incluídos, soma o acréscimo a cada bloco de metros. Precisa das coordenadas da loja.' },
+        { key: 'lat', label: 'Latitude da loja', type: 'text', max: 20, placeholder: 'Ex.: -12.7761',
+          hint: 'No Google Maps, toca sem largar no sítio da loja e copia os dois números (latitude e longitude).' },
+        { key: 'lng', label: 'Longitude da loja', type: 'text', max: 20, placeholder: 'Ex.: 15.7392' },
+        { key: 'fee_included_m', label: 'Metros incluídos na taxa base', type: 'whole', placeholder: '1000', hint: '1000 = o primeiro quilómetro está incluído.' },
+        { key: 'fee_step_m', label: 'Acrescenta a cada (metros)', type: 'whole', placeholder: '500' },
+        { key: 'fee_step_price', label: 'Acréscimo por bloco (Kz)', type: 'money', placeholder: '150', hint: '150 a cada 500 m = 300 Kz por quilómetro a mais.' },
+        { key: 'max_distance_m', label: 'Distância máxima de entrega (metros)', type: 'whole', placeholder: 'Vazio = sem limite',
+          hint: 'Medida pelas ruas (já com a margem de 30 % sobre a linha reta). Vazio = sem limite.' },
         { key: 'eta_min_minutes', label: 'Tempo mínimo (min)', type: 'whole', placeholder: '25' },
         { key: 'eta_max_minutes', label: 'Tempo máximo (min)', type: 'whole', placeholder: '35' },
         { key: 'tone', label: 'Cor do cartão', type: 'select', options: TONES, group: 'Aparência' },
@@ -584,6 +596,16 @@
       if (v.eta_min_minutes != null && v.eta_max_minutes != null && v.eta_max_minutes < v.eta_min_minutes) { return { error: 'O tempo máximo tem de ser igual ou maior que o mínimo.', field: 'eta_max_minutes' }; }
       if (v.min_order == null) { v.min_order = 0; }
       if (!(v.free_from > 0)) { v.free_from = null; }
+      var cd = function (x) { var t = String(x == null ? '' : x).trim().replace(',', '.'); if (!t) { return null; } return /^-?\d{1,3}(\.\d{1,8})?$/.test(t) ? Number(t) : NaN; };
+      var la = cd(v.lat), ln = cd(v.lng);
+      if (isNaN(la) || isNaN(ln) || (la == null) !== (ln == null) || (la != null && (Math.abs(la) > 90 || Math.abs(ln) > 180))) { return { error: 'As coordenadas têm de ser dois números (latitude e longitude), por exemplo -12.7761 e 15.7392.', field: 'lat' }; }
+      v.lat = la; v.lng = ln;
+      if (v.fee_by_distance && la == null) { return { error: 'Para cobrar a entrega pela distância, escreve a latitude e a longitude da loja.', field: 'lat' }; }
+      if (v.fee_included_m == null) { v.fee_included_m = 1000; }
+      if (!(v.fee_step_m >= 100)) { v.fee_step_m = 500; }
+      if (v.fee_step_price == null) { v.fee_step_price = 150; }
+      if (!(v.max_distance_m > 0)) { v.max_distance_m = null; }
+      if (!v.category2_id) { v.category2_id = null; }
       if (!v.opens_at !== !v.closes_at) { return { error: 'Para ter horário, preenche «Abre às» e «Fecha às» (ou deixa os dois vazios).', field: v.opens_at ? 'closes_at' : 'opens_at' }; }
       return null;
     }

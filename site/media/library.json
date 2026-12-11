@@ -2,6 +2,161 @@
   "_nota": "Biblioteca de imagens para o painel. Cada grupo tem itens { path, label, thumb }. path começa por / (ficheiro do site) ou https://.",
   "groups": [
     {
+      "label": "Restaurante Like",
+      "items": [
+        {
+          "path": "/media/like/banner-like.webp",
+          "thumb": "/media/like/banner-like.webp",
+          "label": "Faixa do Início · Bitoque"
+        },
+        {
+          "path": "/media/like/bitoque.webp",
+          "thumb": "/media/like/bitoque.webp",
+          "label": "Bitoque"
+        },
+        {
+          "path": "/media/like/cachorro-especial.webp",
+          "thumb": "/media/like/cachorro-especial.webp",
+          "label": "Cachorro especial"
+        },
+        {
+          "path": "/media/like/cachorro-normal.webp",
+          "thumb": "/media/like/cachorro-normal.webp",
+          "label": "Cachorro normal"
+        },
+        {
+          "path": "/media/like/cha-com-leite.webp",
+          "thumb": "/media/like/cha-com-leite.webp",
+          "label": "Cha com leite"
+        },
+        {
+          "path": "/media/like/cha-simples.webp",
+          "thumb": "/media/like/cha-simples.webp",
+          "label": "Cha simples"
+        },
+        {
+          "path": "/media/like/cha-takeaway.webp",
+          "thumb": "/media/like/cha-takeaway.webp",
+          "label": "Cha takeaway"
+        },
+        {
+          "path": "/media/like/chamussa.webp",
+          "thumb": "/media/like/chamussa.webp",
+          "label": "Chamussa"
+        },
+        {
+          "path": "/media/like/churrasco-completo.webp",
+          "thumb": "/media/like/churrasco-completo.webp",
+          "label": "Churrasco completo"
+        },
+        {
+          "path": "/media/like/coxa-batatas-salada.webp",
+          "thumb": "/media/like/coxa-batatas-salada.webp",
+          "label": "Coxa batatas salada"
+        },
+        {
+          "path": "/media/like/dose-de-batata.webp",
+          "thumb": "/media/like/dose-de-batata.webp",
+          "label": "Dose de batata"
+        },
+        {
+          "path": "/media/like/fahita-carne-extra-queijo.webp",
+          "thumb": "/media/like/fahita-carne-extra-queijo.webp",
+          "label": "Fahita carne extra queijo"
+        },
+        {
+          "path": "/media/like/fahita-de-carne.webp",
+          "thumb": "/media/like/fahita-de-carne.webp",
+          "label": "Fahita de carne"
+        },
+        {
+          "path": "/media/like/fahita-de-frango.webp",
+          "thumb": "/media/like/fahita-de-frango.webp",
+          "label": "Fahita de frango"
+        },
+        {
+          "path": "/media/like/fahita-especial.webp",
+          "thumb": "/media/like/fahita-especial.webp",
+          "label": "Fahita especial"
+        },
+        {
+          "path": "/media/like/fahita-mista.webp",
+          "thumb": "/media/like/fahita-mista.webp",
+          "label": "Fahita mista"
+        },
+        {
+          "path": "/media/like/fahita-vegetariana.webp",
+          "thumb": "/media/like/fahita-vegetariana.webp",
+          "label": "Fahita vegetariana"
+        },
+        {
+          "path": "/media/like/galao-takeaway.webp",
+          "thumb": "/media/like/galao-takeaway.webp",
+          "label": "Galao takeaway"
+        },
+        {
+          "path": "/media/like/galao.webp",
+          "thumb": "/media/like/galao.webp",
+          "label": "Galao"
+        },
+        {
+          "path": "/media/like/hamburguer-duplo.webp",
+          "thumb": "/media/like/hamburguer-duplo.webp",
+          "label": "Hamburguer duplo"
+        },
+        {
+          "path": "/media/like/hamburguer-especial.webp",
+          "thumb": "/media/like/hamburguer-especial.webp",
+          "label": "Hamburguer especial"
+        },
+        {
+          "path": "/media/like/hamburguer-normal.webp",
+          "thumb": "/media/like/hamburguer-normal.webp",
+          "label": "Hamburguer normal"
+        },
+        {
+          "path": "/media/like/hamburguer-vegetariano.webp",
+          "thumb": "/media/like/hamburguer-vegetariano.webp",
+          "label": "Hamburguer vegetariano"
+        },
+        {
+          "path": "/media/like/meio-churrasco.webp",
+          "thumb": "/media/like/meio-churrasco.webp",
+          "label": "Meio churrasco"
+        },
+        {
+          "path": "/media/like/omelete-chapati.webp",
+          "thumb": "/media/like/omelete-chapati.webp",
+          "label": "Omelete chapati"
+        },
+        {
+          "path": "/media/like/prego-no-pao.webp",
+          "thumb": "/media/like/prego-no-pao.webp",
+          "label": "Prego no pao"
+        },
+        {
+          "path": "/media/like/prego-no-prato.webp",
+          "thumb": "/media/like/prego-no-prato.webp",
+          "label": "Prego no prato"
+        },
+        {
+          "path": "/media/like/sopa-de-feijao.webp",
+          "thumb": "/media/like/sopa-de-feijao.webp",
+          "label": "Sopa de feijao"
+        },
+        {
+          "path": "/media/like/torta.webp",
+          "thumb": "/media/like/torta.webp",
+          "label": "Torta"
+        },
+        {
+          "path": "/media/like/tosta-especial.webp",
+          "thumb": "/media/like/tosta-especial.webp",
+          "label": "Tosta especial"
+        }
+      ]
+    },
+    {
       "label": "Tecnologia",
       "items": [
         {
