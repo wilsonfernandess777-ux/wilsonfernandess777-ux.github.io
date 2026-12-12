@@ -325,7 +325,11 @@ class Component extends DCLogic {
     const promos = M.products.filter((x) => x.old).slice(0, 4).map(promo);
     const recommended = M.shops.filter((x) => x.recommended).map(st);
     const house = M.stores.filter((x) => x.isHouse)[0];
-    const mova = house ? M.products.filter((x) => x.store === house.id).slice(0, 12).map(dec) : [];
+    const housePs = house ? M.products.filter((x) => x.store === house.id) : [];
+    const bySec = {}; housePs.forEach((x) => { (bySec[x.sec] = bySec[x.sec] || []).push(x); });
+    const secLists = Object.keys(bySec).map((k) => bySec[k]);
+    const mix = []; for (let i = 0; mix.length < 12 && i < 12; i++) { secLists.forEach((l) => { if (l[i] && mix.length < 12) { mix.push(l[i]); } }); }
+    const mova = mix.map(dec);
     const movaHref = house ? house.href : 'Categorias.dc.html';
     const H = M.home;
     const T = window.MovaTheme, fest = T ? T.ribbon() : null, dark = !!T && T.resolved() === 'dark';
