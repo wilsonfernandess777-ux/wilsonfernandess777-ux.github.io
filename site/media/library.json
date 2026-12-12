@@ -2,6 +2,286 @@
   "_nota": "Biblioteca de imagens para o painel. Cada grupo tem itens { path, label, thumb }. path começa por / (ficheiro do site) ou https://.",
   "groups": [
     {
+      "label": "Base de imagens (fundo branco)",
+      "items": [
+        {
+          "path": "/media/base/arroz-cenoura-coxa.webp",
+          "thumb": "/media/base/arroz-cenoura-coxa.webp",
+          "label": "Arroz de cenoura com coxa"
+        },
+        {
+          "path": "/media/base/arroz-cenoura-frango.webp",
+          "thumb": "/media/base/arroz-cenoura-frango.webp",
+          "label": "Arroz de cenoura com frango"
+        },
+        {
+          "path": "/media/base/arroz-feijao-preto.webp",
+          "thumb": "/media/base/arroz-feijao-preto.webp",
+          "label": "Arroz de feijão preto com frango"
+        },
+        {
+          "path": "/media/base/banana-bife.webp",
+          "thumb": "/media/base/banana-bife.webp",
+          "label": "Bife com banana-pão"
+        },
+        {
+          "path": "/media/base/batido-verde.webp",
+          "thumb": "/media/base/batido-verde.webp",
+          "label": "Batido verde"
+        },
+        {
+          "path": "/media/base/bifana.webp",
+          "thumb": "/media/base/bifana.webp",
+          "label": "Bifana"
+        },
+        {
+          "path": "/media/base/cachorro-ketchup.webp",
+          "thumb": "/media/base/cachorro-ketchup.webp",
+          "label": "Cachorro quente (ketchup)"
+        },
+        {
+          "path": "/media/base/cachorro-mostarda.webp",
+          "thumb": "/media/base/cachorro-mostarda.webp",
+          "label": "Cachorro quente (mostarda)"
+        },
+        {
+          "path": "/media/base/coca-cola.webp",
+          "thumb": "/media/base/coca-cola.webp",
+          "label": "Coca-Cola lata"
+        },
+        {
+          "path": "/media/base/compal.webp",
+          "thumb": "/media/base/compal.webp",
+          "label": "Sumo Compal"
+        },
+        {
+          "path": "/media/base/cone-baunilha.webp",
+          "thumb": "/media/base/cone-baunilha.webp",
+          "label": "Gelado em cone (baunilha)"
+        },
+        {
+          "path": "/media/base/cone-chocolate.webp",
+          "thumb": "/media/base/cone-chocolate.webp",
+          "label": "Gelado em cone (chocolate)"
+        },
+        {
+          "path": "/media/base/cone-rosa.webp",
+          "thumb": "/media/base/cone-rosa.webp",
+          "label": "Gelado em cone (morango)"
+        },
+        {
+          "path": "/media/base/copo.webp",
+          "thumb": "/media/base/copo.webp",
+          "label": "Copo de gelado"
+        },
+        {
+          "path": "/media/base/coxa-batata.webp",
+          "thumb": "/media/base/coxa-batata.webp",
+          "label": "Coxa de frango com batata frita"
+        },
+        {
+          "path": "/media/base/fahita-carne.webp",
+          "thumb": "/media/base/fahita-carne.webp",
+          "label": "Fahita de carne"
+        },
+        {
+          "path": "/media/base/fahita-frango.webp",
+          "thumb": "/media/base/fahita-frango.webp",
+          "label": "Fahita de frango"
+        },
+        {
+          "path": "/media/base/fahita-mista.webp",
+          "thumb": "/media/base/fahita-mista.webp",
+          "label": "Fahita mista"
+        },
+        {
+          "path": "/media/base/fanta.webp",
+          "thumb": "/media/base/fanta.webp",
+          "label": "Fanta lata"
+        },
+        {
+          "path": "/media/base/feijao-preto-carne.webp",
+          "thumb": "/media/base/feijao-preto-carne.webp",
+          "label": "Feijão preto com carne"
+        },
+        {
+          "path": "/media/base/frango-arroz.webp",
+          "thumb": "/media/base/frango-arroz.webp",
+          "label": "Frango com arroz"
+        },
+        {
+          "path": "/media/base/franguite.webp",
+          "thumb": "/media/base/franguite.webp",
+          "label": "Franguite"
+        },
+        {
+          "path": "/media/base/funge.webp",
+          "thumb": "/media/base/funge.webp",
+          "label": "Funge com verdura"
+        },
+        {
+          "path": "/media/base/hamburguer-batata.webp",
+          "thumb": "/media/base/hamburguer-batata.webp",
+          "label": "Hambúrguer com batata"
+        },
+        {
+          "path": "/media/base/hamburguer.webp",
+          "thumb": "/media/base/hamburguer.webp",
+          "label": "Hambúrguer"
+        },
+        {
+          "path": "/media/base/kombucha.webp",
+          "thumb": "/media/base/kombucha.webp",
+          "label": "Kombucha"
+        },
+        {
+          "path": "/media/base/mojito.webp",
+          "thumb": "/media/base/mojito.webp",
+          "label": "Mojito"
+        },
+        {
+          "path": "/media/base/mufete.webp",
+          "thumb": "/media/base/mufete.webp",
+          "label": "Mufete"
+        },
+        {
+          "path": "/media/base/omelete-batata.webp",
+          "thumb": "/media/base/omelete-batata.webp",
+          "label": "Omelete com batata"
+        },
+        {
+          "path": "/media/base/omelete-prato.webp",
+          "thumb": "/media/base/omelete-prato.webp",
+          "label": "Omelete no prato"
+        },
+        {
+          "path": "/media/base/omelete-salada.webp",
+          "thumb": "/media/base/omelete-salada.webp",
+          "label": "Omelete com salada"
+        },
+        {
+          "path": "/media/base/omelete-simples.webp",
+          "thumb": "/media/base/omelete-simples.webp",
+          "label": "Omelete simples"
+        },
+        {
+          "path": "/media/base/ovo-fervido.webp",
+          "thumb": "/media/base/ovo-fervido.webp",
+          "label": "Ovo fervido"
+        },
+        {
+          "path": "/media/base/prato-feijao-ovo.webp",
+          "thumb": "/media/base/prato-feijao-ovo.webp",
+          "label": "Prato de feijão com ovo e bife"
+        },
+        {
+          "path": "/media/base/redbull.webp",
+          "thumb": "/media/base/redbull.webp",
+          "label": "Red Bull"
+        },
+        {
+          "path": "/media/base/refrigerantes.webp",
+          "thumb": "/media/base/refrigerantes.webp",
+          "label": "Refrigerantes (3 latas)"
+        },
+        {
+          "path": "/media/base/salsicha-acebolada.webp",
+          "thumb": "/media/base/salsicha-acebolada.webp",
+          "label": "Salsicha acebolada"
+        },
+        {
+          "path": "/media/base/sandes-de-ovo.webp",
+          "thumb": "/media/base/sandes-de-ovo.webp",
+          "label": "Sandes de ovo"
+        },
+        {
+          "path": "/media/base/sprite.webp",
+          "thumb": "/media/base/sprite.webp",
+          "label": "Sprite lata"
+        },
+        {
+          "path": "/media/base/sumo-laranja.webp",
+          "thumb": "/media/base/sumo-laranja.webp",
+          "label": "Sumo natural de laranja"
+        },
+        {
+          "path": "/media/base/tijela-1.webp",
+          "thumb": "/media/base/tijela-1.webp",
+          "label": "Tijela de gelado (grande)"
+        },
+        {
+          "path": "/media/base/tijela-2.webp",
+          "thumb": "/media/base/tijela-2.webp",
+          "label": "Tijela de gelado (média)"
+        }
+      ]
+    },
+    {
+      "label": "Restaurante Boa Vibe",
+      "items": [
+        {
+          "path": "/media/boa-vibe/capa.webp",
+          "thumb": "/media/boa-vibe/capa.webp",
+          "label": "Capa"
+        },
+        {
+          "path": "/media/boa-vibe/destaque.webp",
+          "thumb": "/media/boa-vibe/destaque.webp",
+          "label": "Destaque do Início"
+        },
+        {
+          "path": "/media/boa-vibe/logo.webp",
+          "thumb": "/media/boa-vibe/logo.webp",
+          "label": "Logótipo"
+        }
+      ]
+    },
+    {
+      "label": "Restaurante Fahiteiro",
+      "items": [
+        {
+          "path": "/media/fahiteiro/bife-ovo.webp",
+          "thumb": "/media/fahiteiro/bife-ovo.webp",
+          "label": "Bife com ovo e batata"
+        },
+        {
+          "path": "/media/fahiteiro/capa.webp",
+          "thumb": "/media/fahiteiro/capa.webp",
+          "label": "Capa"
+        },
+        {
+          "path": "/media/fahiteiro/frango-panado.webp",
+          "thumb": "/media/fahiteiro/frango-panado.webp",
+          "label": "Frango panado com salada"
+        },
+        {
+          "path": "/media/fahiteiro/logo.webp",
+          "thumb": "/media/fahiteiro/logo.webp",
+          "label": "Logótipo"
+        },
+        {
+          "path": "/media/fahiteiro/pizza.webp",
+          "thumb": "/media/fahiteiro/pizza.webp",
+          "label": "Pizza Fahiteiro"
+        },
+        {
+          "path": "/media/fahiteiro/wraps-a.webp",
+          "thumb": "/media/fahiteiro/wraps-a.webp",
+          "label": "Chawarma (travessa)"
+        },
+        {
+          "path": "/media/fahiteiro/wraps-b.webp",
+          "thumb": "/media/fahiteiro/wraps-b.webp",
+          "label": "Fahitas (travessa)"
+        },
+        {
+          "path": "/media/fahiteiro/wraps-c.webp",
+          "thumb": "/media/fahiteiro/wraps-c.webp",
+          "label": "Wraps com batata frita"
+        }
+      ]
+    },
+    {
       "label": "Restaurante Like",
       "items": [
         {
