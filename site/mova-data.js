@@ -93,6 +93,20 @@
   M.store = function (id) { return byId(M.stores, id); };
   M.product = function (id) { return byId(M.products, id); };
   M.category = function (id) { return byId(M.categories, id); };
+  /* Produtos de uma categoria: a categoria própria do produto ou, se não tiver, a da sua loja. */
+  M.productsOf = function (catId) {
+    return M.products.filter(function (p) {
+      if (p.cat) { return p.cat === catId; }
+      var s = M.store(p.store); return !!s && (s.cat === catId || s.cat2 === catId);
+    });
+  };
+  /* 'products' = produtos primeiro (lojas em cima para escolher); 'stores' = lojas primeiro (restaurantes). */
+  M.catLayout = function (catId) {
+    var c = M.category(catId), mode = c ? c.layout : 'auto', np = M.productsOf(catId).length;
+    var ns = M.shops.filter(function (x) { return x.cat === catId || x.cat2 === catId; }).length;
+    if (mode === 'auto') { mode = np > ns ? 'products' : 'stores'; }
+    return mode === 'products' && np > 0 ? 'products' : 'stores';
+  };
   M.discount = function (p) { return p.old ? Math.round((1 - p.price / p.old) * 100) : 0; };
   /* ---------------------------------------------------------------- regras da loja: aberta/fechada, pedido mínimo, frete, «Poupe» */
   /* Hora de Luanda (UTC+1, sem horário de verão). O servidor aplica as mesmas regras ao fazer a encomenda. */
@@ -205,10 +219,10 @@
      quando veio tudo bem (uma lista opcional em falta não fica gravada como se estivesse vazia). */
   function fetchRaw() {
     return Promise.all([
-      rest('categories?select=id,slug,name,glyph,tone,image_path&is_active=eq.true&order=sort_order.asc,name.asc'),
+      rest('categories?select=id,slug,name,glyph,tone,image_path,layout&is_active=eq.true&order=sort_order.asc,name.asc'),
       rest('stores?select=id,slug,name,category_id,kind,description,tone,glyph,logo_path,cover_path,address,phone,hours_text,delivery_fee,eta_min_minutes,eta_max_minutes,is_verified,is_popular,is_recommended,min_order,free_from,is_open,opens_at,closes_at,is_house,category2_id,lat,lng,fee_by_distance,fee_included_m,fee_step_m,fee_step_price,fee_road_factor,max_distance_m&is_active=eq.true&order=name.asc'),
       rest('menu_sections?select=id,store_id,name,sort_order&order=sort_order.asc,name.asc&limit=2000'),
-      rest('products?select=id,store_id,section_id,name,description,price,old_price,tone,glyph,image_path,is_popular,is_featured,sort_order&is_available=eq.true&order=sort_order.asc,name.asc&limit=1000'),
+      rest('products?select=id,store_id,section_id,category_id,name,description,price,old_price,tone,glyph,image_path,is_popular,is_featured,sort_order&is_available=eq.true&order=sort_order.asc,name.asc&limit=1000'),
       rest('product_option_groups?select=id,product_id,title,note,is_required,is_multiple,sort_order,product_options(id,label,extra_price,sort_order)&order=sort_order.asc&limit=2000'),
       rest('promotions?select=id,title,text,cta_label,tone,glyph,image_path,sort_order,starts_at,ends_at,advertiser,target_store_id,target_product_id,target_category_id,target_url&is_active=eq.true&order=sort_order.asc,created_at.desc'),
       rest('home_sections?select=key,title,is_visible,sort_order'),
@@ -232,7 +246,7 @@
 
     M.categories = cats.map(function (c, i) {
       var tl = tile(c.tone, i);
-      return { id: c.id, label: c.name, glyph: c.glyph || 'dots', tone: tones[c.tone] ? c.tone : 'night', img: imgUrl(c.image_path), tileBg: tl.bg, tileGlow: tl.glow };
+      return { id: c.id, label: c.name, glyph: c.glyph || 'dots', tone: tones[c.tone] ? c.tone : 'night', img: imgUrl(c.image_path), layout: c.layout || 'auto', tileBg: tl.bg, tileGlow: tl.glow };
     });
 
     var sh = raw.settings || {};
@@ -272,7 +286,7 @@
     var plist = prods.filter(function (p) { return storeIds[p.store_id]; }).map(function (p) {
       var sec = p.section_id && secInfo[p.section_id];
       return {
-        id: p.id, store: p.store_id, sec: sec ? sec.name : 'Menu', _so: sec ? sec.sort_order : 9999, _po: p.sort_order || 0,
+        id: p.id, store: p.store_id, cat: p.category_id || '', sec: sec ? sec.name : 'Menu', _so: sec ? sec.sort_order : 9999, _po: p.sort_order || 0,
         name: p.name, desc: p.description || '', price: Number(p.price) || 0, old: p.old_price ? Number(p.old_price) : 0,
         tone: tones[p.tone] ? p.tone : 'grill', glyph: p.glyph || 'bowl', popular: !!p.is_popular, featured: !!p.is_featured,
         house: false, img: imgUrl(p.image_path), href: 'Produto.dc.html?produto=' + p.id
@@ -323,17 +337,17 @@
        • cópia mais antiga: espera pelos dados atuais (e usa a cópia só se a rede falhar, até 7 dias);
        • /finalizar (data-fresh) nunca usa a cópia: preços sempre atuais.
      O preço final é sempre recalculado no servidor, qualquer que seja a cópia. */
-  var CACHE_KEY = 'mova.catalog.v3';
+  var CACHE_KEY = 'mova.catalog.v4';
   var USE_MS = 6 * 3600 * 1000, MAX_MS = 7 * 24 * 3600 * 1000, CHECK_AFTER_MS = 60 * 1000;
   function cacheRead() {
     try {
       var c = JSON.parse(window.localStorage.getItem(CACHE_KEY));
-      if (c && c.v === 3 && c.u === CFG.supabaseUrl && typeof c.t === 'number' && c.d && Array.isArray(c.d.cats) && Array.isArray(c.d.stores) && Array.isArray(c.d.prods)) { return c; }
+      if (c && c.v === 4 && c.u === CFG.supabaseUrl && typeof c.t === 'number' && c.d && Array.isArray(c.d.cats) && Array.isArray(c.d.stores) && Array.isArray(c.d.prods)) { return c; }
     } catch (e) { /* sem cópia válida */ }
     return null;
   }
   function cacheWrite(raw) {
-    try { window.localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 3, u: CFG.supabaseUrl, t: Date.now(), d: raw })); } catch (e) { /* sem espaço: fica só a rede */ }
+    try { window.localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 4, u: CFG.supabaseUrl, t: Date.now(), d: raw })); } catch (e) { /* sem espaço: fica só a rede */ }
   }
   var touched = false;
   ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(function (ev) {

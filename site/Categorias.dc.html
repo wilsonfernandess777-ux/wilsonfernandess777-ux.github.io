@@ -22,6 +22,9 @@
 <helmet>
 <style>
 @keyframes mvin{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:translateY(0)}}
+.sc-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}.sc-row::-webkit-scrollbar{display:none}
+.sc-chip{flex:none;border:0;cursor:pointer;font:inherit;font-size:13.5px;font-weight:700;padding:10px 16px;border-radius:999px;background:var(--card);color:var(--ink);box-shadow:var(--sh-1)}
+.sc-chip.on{background:var(--brand);color:#fff}
 </style>
 </helmet>
 <div class="mv-page">
@@ -120,6 +123,25 @@
   </sc-if>
 
   <sc-if value="{{isList}}" hint-placeholder-val="{{ false }}">
+    <sc-if value="{{showProducts}}" hint-placeholder-val="{{ false }}">
+      <main style="flex:1;padding:18px 0 36px;animation:mvin .3s ease">
+        <div class="sc-row" aria-label="Lojas">
+          <sc-for list="{{storeChips}}" as="c" hint-placeholder-count="3">
+            <button type="button" class="{{c.cls}}" onClick="{{c.pick}}" aria-pressed="{{c.on}}">{{c.label}}</button>
+          </sc-for>
+        </div>
+        <h2 class="res-h" style="margin-top:16px">{{prodHeading}}</h2>
+        <div class="mv-grid-prod">
+          <sc-for list="{{catProducts}}" as="it" hint-placeholder-count="4">
+            <dc-import name="ProductCard" item="{{it}}" hint-size="100%,250px"></dc-import>
+          </sc-for>
+        </div>
+        <sc-if value="{{hasMoreProducts}}" hint-placeholder-val="{{ false }}">
+          <div style="text-align:center;margin-top:22px"><button type="button" class="mv-btn" onClick="{{showMore}}">Ver mais produtos</button></div>
+        </sc-if>
+      </main>
+    </sc-if>
+
     <sc-if value="{{hasStores}}" hint-placeholder-val="{{ true }}">
       <main style="flex:1;padding:24px 0 36px;animation:mvin .3s ease">
         <div class="mv-grid-2">
@@ -191,7 +213,7 @@ class Component extends DCLogic {
     super(props);
     const sp = new URLSearchParams(window.location.search);
     const want = sp.get('cat') || this.props.initial || '';
-    this.state = { sel: window.MOVA.category(want) ? want : '', q: (sp.get('q') || '').trim(), added: {}, toast: '', count: window.MOVA.cartCount() };
+    this.state = { sel: window.MOVA.category(want) ? want : '', store: '', limit: 48, q: (sp.get('q') || '').trim(), added: {}, toast: '', count: window.MOVA.cartCount() };
     this.timers = [];
   }
   componentDidMount() {
@@ -212,9 +234,18 @@ class Component extends DCLogic {
     const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const n = (id) => M.shops.filter((x) => x.cat === id || x.cat2 === id).length;
     const word = (k) => k === 0 ? 'Em breve' : (k === 1 ? '1 loja' : k + ' lojas');
-    const open = (id) => () => this.setState({ sel: id, q: '' });
+    const countOf = (id) => { if (M.catLayout(id) === 'products') { const k = M.productsOf(id).length; return k === 1 ? '1 produto' : k + ' produtos'; } return word(n(id)); };
+    const open = (id) => () => this.setState({ sel: id, q: '', store: '', limit: 48 });
     const cat = M.category(s.sel) || M.categories[0] || { label: '', glyph: 'dots' };
-    const list = s.sel ? M.shops.filter((x) => x.cat === s.sel || x.cat2 === s.sel) : [];
+    const rank = (x) => (x.verified ? 4 : 0) + (x.recommended ? 2 : 0) + (x.popular ? 1 : 0);
+    const list = s.sel ? M.shops.filter((x) => x.cat === s.sel || x.cat2 === s.sel).sort((a, b) => (rank(b) - rank(a)) || String(a.name).localeCompare(String(b.name))) : [];
+    const prodMode = !!s.sel && M.catLayout(s.sel) === 'products';
+    const allProds = prodMode ? M.productsOf(s.sel) : [];
+    const shownProds = s.store ? allProds.filter((p) => p.store === s.store) : allProds;
+    const houseHas = allProds.some((p) => { const st = M.store(p.store); return st && st.isHouse; });
+    const chipStores = (houseHas ? M.stores.filter((x) => x.isHouse) : []).concat(list);
+    const storeChips = [{ label: 'Todos', on: !s.store, cls: !s.store ? 'sc-chip on' : 'sc-chip', pick: () => this.setState({ store: '', limit: 48 }) }].concat(chipStores.map((x) => ({ label: x.isHouse ? 'MOVA' : x.name, on: s.store === x.id, cls: s.store === x.id ? 'sc-chip on' : 'sc-chip', pick: () => this.setState({ store: x.id, limit: 48 }) })));
+    const catProducts = shownProds.slice(0, s.limit).map((p) => Object.assign({}, p, { added: !!s.added[p.id], add: () => this.add(p) }));
     const fee = (x) => Object.assign({}, x, { closed: !M.isOpen(x), feeText: M.feeLabel(x), free: x.fee === 0, feeClass: x.fee === 0 ? 'free' : '', feeColor: x.fee === 0 ? 'var(--green-ink-2)' : 'var(--brand-ink)' });
     const q = norm(s.q);
     const isSearch = q.length > 0;
@@ -223,6 +254,7 @@ class Component extends DCLogic {
     const foundStores = isSearch ? M.shops.filter((x) => hit(x.name + ' ' + x.kind + ' ' + x.desc)).map(fee) : [];
     const foundProducts = isSearch ? M.products.filter((x) => hit(x.name + ' ' + x.desc + ' ' + ((M.store(x.store) || {}).name || ''))).slice(0, 40).map((p) => Object.assign({}, p, { added: !!s.added[p.id], add: () => this.add(p) })) : [];
     const isList = !!s.sel && !isSearch;
+    const showProducts = isList && prodMode;
     const isGrid = !s.sel && !isSearch;
     return {
       isGrid: isGrid,
@@ -230,7 +262,7 @@ class Component extends DCLogic {
       isSearch: isSearch,
       showBack: !!s.sel || isSearch,
       title: isSearch ? 'Pesquisa' : (s.sel ? cat.label : 'Categorias'),
-      subtitle: isSearch ? ((foundStores.length + foundProducts.length) + ' resultados para “' + s.q + '”') : (s.sel ? ((list.length === 0 ? 'Em breve' : word(list.length)) + ' · ' + M.city) : 'Tudo perto. Escolhe por onde começar.'),
+      subtitle: isSearch ? ((foundStores.length + foundProducts.length) + ' resultados para “' + s.q + '”') : (s.sel ? ((prodMode ? countOf(s.sel) : (list.length === 0 ? 'Em breve' : word(list.length))) + ' · ' + M.city) : 'Tudo perto. Escolhe por onde começar.'),
       q: s.q,
       city: M.city,
       count: s.count,
@@ -238,7 +270,7 @@ class Component extends DCLogic {
       hasToast: !!s.toast,
       noSubmit: (e) => { if (e && e.preventDefault) { e.preventDefault(); } },
       onQuery: (e) => { const v = e && e.target ? e.target.value : ''; this.setState({ q: String(v || '').trim() }); },
-      tiles: M.categories.map((c) => ({ label: c.label, glyph: c.glyph, tone: c.tone, img: c.img, countText: word(n(c.id)), open: open(c.id) })),
+      tiles: M.categories.map((c) => ({ label: c.label, glyph: c.glyph, tone: c.tone, img: c.img, countText: countOf(c.id), open: open(c.id) })),
       chips: M.categories.map((c) => ({ label: c.label, on: c.id === s.sel, cls: c.id === s.sel ? 'chip-b on' : 'chip-b', open: open(c.id) })),
       backToGrid: () => {
         const el = document.getElementById('q'); if (el) { el.value = ''; }
@@ -246,8 +278,14 @@ class Component extends DCLogic {
       },
       selLabel: cat.label,
       selGlyph: cat.glyph,
-      hasStores: list.length > 0,
-      noStores: list.length === 0,
+      showProducts: showProducts,
+      storeChips: storeChips,
+      catProducts: catProducts,
+      prodHeading: shownProds.length + (shownProds.length === 1 ? ' produto' : ' produtos'),
+      hasMoreProducts: shownProds.length > s.limit,
+      showMore: () => this.setState((st) => ({ limit: st.limit + 48 })),
+      hasStores: !prodMode && list.length > 0,
+      noStores: !prodMode && list.length === 0,
       stores: list.map(fee),
       foundStores: foundStores,
       hasFoundStores: foundStores.length > 0,

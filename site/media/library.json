@@ -2,6 +2,936 @@
  "_nota": "Biblioteca de imagens para o painel. Cada grupo tem itens { path, label, thumb }. path começa por / (ficheiro do site) ou https://.",
  "groups": [
   {
+   "label": "Produtos MOVA (fotos reais)",
+   "items": [
+    {
+     "path": "/media/produtos/itel-a70.webp",
+     "thumb": "/media/produtos/itel-a70.webp",
+     "label": "itel A70"
+    },
+    {
+     "path": "/media/produtos/itel-s25.webp",
+     "thumb": "/media/produtos/itel-s25.webp",
+     "label": "itel S25"
+    },
+    {
+     "path": "/media/produtos/auriculares-tws.webp",
+     "thumb": "/media/produtos/auriculares-tws.webp",
+     "label": "Auriculares TWS"
+    },
+    {
+     "path": "/media/produtos/fone-bluetooth.webp",
+     "thumb": "/media/produtos/fone-bluetooth.webp",
+     "label": "Fone Bluetooth"
+    },
+    {
+     "path": "/media/produtos/coluna-bluetooth.webp",
+     "thumb": "/media/produtos/coluna-bluetooth.webp",
+     "label": "Coluna Bluetooth"
+    },
+    {
+     "path": "/media/produtos/tv-32.webp",
+     "thumb": "/media/produtos/tv-32.webp",
+     "label": "TV Normal 32\""
+    },
+    {
+     "path": "/media/produtos/smart-tv-43.webp",
+     "thumb": "/media/produtos/smart-tv-43.webp",
+     "label": "Smart TV 43\""
+    },
+    {
+     "path": "/media/produtos/fogao-4.webp",
+     "thumb": "/media/produtos/fogao-4.webp",
+     "label": "Fogão 4 Bocas"
+    },
+    {
+     "path": "/media/produtos/fogao-5.webp",
+     "thumb": "/media/produtos/fogao-5.webp",
+     "label": "Fogão 5 Bocas"
+    },
+    {
+     "path": "/media/produtos/frigorifico-250.webp",
+     "thumb": "/media/produtos/frigorifico-250.webp",
+     "label": "Frigorífico 250L"
+    },
+    {
+     "path": "/media/produtos/frigorifico-321.webp",
+     "thumb": "/media/produtos/frigorifico-321.webp",
+     "label": "Frigorífico 321L"
+    },
+    {
+     "path": "/media/produtos/arca-congeladora.webp",
+     "thumb": "/media/produtos/arca-congeladora.webp",
+     "label": "Arca Congeladora"
+    },
+    {
+     "path": "/media/produtos/air-fryer-6l.webp",
+     "thumb": "/media/produtos/air-fryer-6l.webp",
+     "label": "Air Fryer 6L"
+    },
+    {
+     "path": "/media/produtos/liquidificador.webp",
+     "thumb": "/media/produtos/liquidificador.webp",
+     "label": "Liquidificador"
+    },
+    {
+     "path": "/media/produtos/micro-ondas.webp",
+     "thumb": "/media/produtos/micro-ondas.webp",
+     "label": "Micro-ondas"
+    },
+    {
+     "path": "/media/produtos/maquina-lavar.webp",
+     "thumb": "/media/produtos/maquina-lavar.webp",
+     "label": "Máquina de Lavar"
+    },
+    {
+     "path": "/media/produtos/ferro-vapor.webp",
+     "thumb": "/media/produtos/ferro-vapor.webp",
+     "label": "Ferro a Vapor"
+    },
+    {
+     "path": "/media/produtos/aspirador.webp",
+     "thumb": "/media/produtos/aspirador.webp",
+     "label": "Aspirador"
+    },
+    {
+     "path": "/media/produtos/ventoinha.webp",
+     "thumb": "/media/produtos/ventoinha.webp",
+     "label": "Ventoinha"
+    },
+    {
+     "path": "/media/produtos/chaleira.webp",
+     "thumb": "/media/produtos/chaleira.webp",
+     "label": "Chaleira"
+    },
+    {
+     "path": "/media/produtos/batedeira.webp",
+     "thumb": "/media/produtos/batedeira.webp",
+     "label": "Batedeira"
+    },
+    {
+     "path": "/media/produtos/sanduicheira.webp",
+     "thumb": "/media/produtos/sanduicheira.webp",
+     "label": "Sanduicheira"
+    },
+    {
+     "path": "/media/produtos/panelas.webp",
+     "thumb": "/media/produtos/panelas.webp",
+     "label": "Panelas"
+    },
+    {
+     "path": "/media/produtos/panela-pressao.webp",
+     "thumb": "/media/produtos/panela-pressao.webp",
+     "label": "Panela de Pressão"
+    },
+    {
+     "path": "/media/produtos/colchao-casal.webp",
+     "thumb": "/media/produtos/colchao-casal.webp",
+     "label": "Colchão Casal"
+    },
+    {
+     "path": "/media/produtos/arroz-patriota.webp",
+     "thumb": "/media/produtos/arroz-patriota.webp",
+     "label": "Arroz Patriota"
+    },
+    {
+     "path": "/media/produtos/acucar-patriota.webp",
+     "thumb": "/media/produtos/acucar-patriota.webp",
+     "label": "Açúcar Patriota"
+    },
+    {
+     "path": "/media/produtos/oleo-girassol.webp",
+     "thumb": "/media/produtos/oleo-girassol.webp",
+     "label": "Óleo Girassol"
+    },
+    {
+     "path": "/media/produtos/sal-marinho.webp",
+     "thumb": "/media/produtos/sal-marinho.webp",
+     "label": "Sal Marinho"
+    },
+    {
+     "path": "/media/produtos/massa-cuca.webp",
+     "thumb": "/media/produtos/massa-cuca.webp",
+     "label": "Massa Cuca"
+    },
+    {
+     "path": "/media/produtos/molho-tomate.webp",
+     "thumb": "/media/produtos/molho-tomate.webp",
+     "label": "Molho de Tomate"
+    },
+    {
+     "path": "/media/produtos/batata.webp",
+     "thumb": "/media/produtos/batata.webp",
+     "label": "Batata"
+    },
+    {
+     "path": "/media/produtos/cebola.webp",
+     "thumb": "/media/produtos/cebola.webp",
+     "label": "Cebola"
+    },
+    {
+     "path": "/media/produtos/alho.webp",
+     "thumb": "/media/produtos/alho.webp",
+     "label": "Alho"
+    },
+    {
+     "path": "/media/produtos/tomate.webp",
+     "thumb": "/media/produtos/tomate.webp",
+     "label": "Tomate"
+    },
+    {
+     "path": "/media/produtos/pasta-colgate.webp",
+     "thumb": "/media/produtos/pasta-colgate.webp",
+     "label": "Pasta Colgate"
+    },
+    {
+     "path": "/media/produtos/sabonete-lux.webp",
+     "thumb": "/media/produtos/sabonete-lux.webp",
+     "label": "Sabonete Lux"
+    },
+    {
+     "path": "/media/produtos/detergente-omo.webp",
+     "thumb": "/media/produtos/detergente-omo.webp",
+     "label": "Detergente OMO"
+    },
+    {
+     "path": "/media/produtos/champo-palmolive.webp",
+     "thumb": "/media/produtos/champo-palmolive.webp",
+     "label": "Champô Palmolive"
+    },
+    {
+     "path": "/media/produtos/papel-higienico.webp",
+     "thumb": "/media/produtos/papel-higienico.webp",
+     "label": "Papel Higiénico"
+    },
+    {
+     "path": "/media/produtos/garrafao-20l.webp",
+     "thumb": "/media/produtos/garrafao-20l.webp",
+     "label": "Garrafão 20L"
+    },
+    {
+     "path": "/media/produtos/garrafao-5l.webp",
+     "thumb": "/media/produtos/garrafao-5l.webp",
+     "label": "Garrafão 5L"
+    },
+    {
+     "path": "/media/produtos/balde-12l.webp",
+     "thumb": "/media/produtos/balde-12l.webp",
+     "label": "Balde 12L"
+    },
+    {
+     "path": "/media/produtos/bacia-10l.webp",
+     "thumb": "/media/produtos/bacia-10l.webp",
+     "label": "Bacia 10L"
+    },
+    {
+     "path": "/media/produtos/vassoura.webp",
+     "thumb": "/media/produtos/vassoura.webp",
+     "label": "Vassoura"
+    },
+    {
+     "path": "/media/produtos/mesa-plastica.webp",
+     "thumb": "/media/produtos/mesa-plastica.webp",
+     "label": "Mesa Plástica"
+    },
+    {
+     "path": "/media/produtos/cadeira-plastica.webp",
+     "thumb": "/media/produtos/cadeira-plastica.webp",
+     "label": "Cadeira Plástica"
+    },
+    {
+     "path": "/media/produtos/estante.webp",
+     "thumb": "/media/produtos/estante.webp",
+     "label": "Estante"
+    },
+    {
+     "path": "/media/produtos/kit-ferramentas.webp",
+     "thumb": "/media/produtos/kit-ferramentas.webp",
+     "label": "Kit de Ferramentas"
+    },
+    {
+     "path": "/media/produtos/mochila-escolar.webp",
+     "thumb": "/media/produtos/mochila-escolar.webp",
+     "label": "Mochila Escolar"
+    },
+    {
+     "path": "/media/produtos/pendrive-32gb.webp",
+     "thumb": "/media/produtos/pendrive-32gb.webp",
+     "label": "Pendrive 32GB"
+    },
+    {
+     "path": "/media/produtos/cartao-sd-32gb.webp",
+     "thumb": "/media/produtos/cartao-sd-32gb.webp",
+     "label": "Cartão de Memória SD"
+    },
+    {
+     "path": "/media/produtos/power-bank.webp",
+     "thumb": "/media/produtos/power-bank.webp",
+     "label": "Power Bank"
+    },
+    {
+     "path": "/media/produtos/bola-futebol.webp",
+     "thumb": "/media/produtos/bola-futebol.webp",
+     "label": "Bola de Futebol"
+    },
+    {
+     "path": "/media/produtos/balde-grande.webp",
+     "thumb": "/media/produtos/balde-grande.webp",
+     "label": "Balde Grande"
+    },
+    {
+     "path": "/media/produtos/auriculares-tws-pretos.webp",
+     "thumb": "/media/produtos/auriculares-tws-pretos.webp",
+     "label": "Auriculares TWS Pretos"
+    },
+    {
+     "path": "/media/produtos/auriculares-fio-pretos.webp",
+     "thumb": "/media/produtos/auriculares-fio-pretos.webp",
+     "label": "Auriculares com Fio Pretos"
+    },
+    {
+     "path": "/media/produtos/auriculares-fio-brancos.webp",
+     "thumb": "/media/produtos/auriculares-fio-brancos.webp",
+     "label": "Auriculares com Fio Brancos"
+    },
+    {
+     "path": "/media/produtos/fone-bluetooth-bege.webp",
+     "thumb": "/media/produtos/fone-bluetooth-bege.webp",
+     "label": "Fone Bluetooth Bege"
+    },
+    {
+     "path": "/media/produtos/coluna-bluetooth-portatil.webp",
+     "thumb": "/media/produtos/coluna-bluetooth-portatil.webp",
+     "label": "Coluna Bluetooth Portátil"
+    },
+    {
+     "path": "/media/produtos/coluna-bluetooth-vermelha.webp",
+     "thumb": "/media/produtos/coluna-bluetooth-vermelha.webp",
+     "label": "Coluna Bluetooth Vermelha"
+    },
+    {
+     "path": "/media/produtos/power-bank-preto.webp",
+     "thumb": "/media/produtos/power-bank-preto.webp",
+     "label": "Power Bank Preto"
+    },
+    {
+     "path": "/media/produtos/carregador-parede.webp",
+     "thumb": "/media/produtos/carregador-parede.webp",
+     "label": "Carregador de Parede"
+    },
+    {
+     "path": "/media/produtos/carregador-cabo-usb.webp",
+     "thumb": "/media/produtos/carregador-cabo-usb.webp",
+     "label": "Carregador com Cabo USB"
+    },
+    {
+     "path": "/media/produtos/cabo-usb-branco.webp",
+     "thumb": "/media/produtos/cabo-usb-branco.webp",
+     "label": "Cabo USB Branco"
+    },
+    {
+     "path": "/media/produtos/smartwatch-preto.webp",
+     "thumb": "/media/produtos/smartwatch-preto.webp",
+     "label": "Smartwatch Preto"
+    },
+    {
+     "path": "/media/produtos/smartwatch-quadrado.webp",
+     "thumb": "/media/produtos/smartwatch-quadrado.webp",
+     "label": "Smartwatch Quadrado"
+    },
+    {
+     "path": "/media/produtos/ventoinha-pe-preta.webp",
+     "thumb": "/media/produtos/ventoinha-pe-preta.webp",
+     "label": "Ventoinha de Pé Preta"
+    },
+    {
+     "path": "/media/produtos/ventoinha-pe-azul.webp",
+     "thumb": "/media/produtos/ventoinha-pe-azul.webp",
+     "label": "Ventoinha de Pé Azul"
+    },
+    {
+     "path": "/media/produtos/ventoinha-pe-inox.webp",
+     "thumb": "/media/produtos/ventoinha-pe-inox.webp",
+     "label": "Ventoinha de Pé Preta Grande"
+    },
+    {
+     "path": "/media/produtos/arca-congeladora-200l.webp",
+     "thumb": "/media/produtos/arca-congeladora-200l.webp",
+     "label": "Arca Congeladora 200L"
+    },
+    {
+     "path": "/media/produtos/arca-congeladora-150l.webp",
+     "thumb": "/media/produtos/arca-congeladora-150l.webp",
+     "label": "Arca Congeladora 150L"
+    },
+    {
+     "path": "/media/produtos/fogao-mesa-1-boca.webp",
+     "thumb": "/media/produtos/fogao-mesa-1-boca.webp",
+     "label": "Fogão de Mesa 1 Boca"
+    },
+    {
+     "path": "/media/produtos/micro-ondas-25l.webp",
+     "thumb": "/media/produtos/micro-ondas-25l.webp",
+     "label": "Micro-ondas 25L"
+    },
+    {
+     "path": "/media/produtos/liquidificador-preto.webp",
+     "thumb": "/media/produtos/liquidificador-preto.webp",
+     "label": "Liquidificador Preto"
+    },
+    {
+     "path": "/media/produtos/extrator-sumos.webp",
+     "thumb": "/media/produtos/extrator-sumos.webp",
+     "label": "Extrator de Sumos"
+    },
+    {
+     "path": "/media/produtos/dispensador-agua.webp",
+     "thumb": "/media/produtos/dispensador-agua.webp",
+     "label": "Dispensador de Água"
+    },
+    {
+     "path": "/media/produtos/maquina-cafe.webp",
+     "thumb": "/media/produtos/maquina-cafe.webp",
+     "label": "Máquina de Café"
+    },
+    {
+     "path": "/media/produtos/panela-eletrica.webp",
+     "thumb": "/media/produtos/panela-eletrica.webp",
+     "label": "Panela Elétrica Multifunções"
+    },
+    {
+     "path": "/media/produtos/torradeira.webp",
+     "thumb": "/media/produtos/torradeira.webp",
+     "label": "Torradeira"
+    },
+    {
+     "path": "/media/produtos/sanduicheira-dupla.webp",
+     "thumb": "/media/produtos/sanduicheira-dupla.webp",
+     "label": "Sanduicheira Preta"
+    },
+    {
+     "path": "/media/produtos/grelhador-eletrico.webp",
+     "thumb": "/media/produtos/grelhador-eletrico.webp",
+     "label": "Grelhador Elétrico"
+    },
+    {
+     "path": "/media/produtos/grelhador-contacto.webp",
+     "thumb": "/media/produtos/grelhador-contacto.webp",
+     "label": "Grelhador de Contacto"
+    },
+    {
+     "path": "/media/produtos/grelhador-mesa.webp",
+     "thumb": "/media/produtos/grelhador-mesa.webp",
+     "label": "Grelhador Elétrico de Mesa"
+    },
+    {
+     "path": "/media/produtos/aspirador-vertical.webp",
+     "thumb": "/media/produtos/aspirador-vertical.webp",
+     "label": "Aspirador Vertical sem Fios"
+    },
+    {
+     "path": "/media/produtos/aspirador-vermelho.webp",
+     "thumb": "/media/produtos/aspirador-vermelho.webp",
+     "label": "Aspirador Vermelho com Cabo"
+    },
+    {
+     "path": "/media/produtos/ferro-vapor-roxo.webp",
+     "thumb": "/media/produtos/ferro-vapor-roxo.webp",
+     "label": "Ferro a Vapor Roxo"
+    },
+    {
+     "path": "/media/produtos/ferro-vapor-azul.webp",
+     "thumb": "/media/produtos/ferro-vapor-azul.webp",
+     "label": "Ferro a Vapor Azul Premium"
+    },
+    {
+     "path": "/media/produtos/secador-cabelo.webp",
+     "thumb": "/media/produtos/secador-cabelo.webp",
+     "label": "Secador de Cabelo"
+    },
+    {
+     "path": "/media/produtos/moedor-carne-inox.webp",
+     "thumb": "/media/produtos/moedor-carne-inox.webp",
+     "label": "Moedor de Carne Inox"
+    },
+    {
+     "path": "/media/produtos/moedor-carne-preto.webp",
+     "thumb": "/media/produtos/moedor-carne-preto.webp",
+     "label": "Moedor de Carne Preto"
+    },
+    {
+     "path": "/media/produtos/botija-gas-azul.webp",
+     "thumb": "/media/produtos/botija-gas-azul.webp",
+     "label": "Botija de Gás Azul"
+    },
+    {
+     "path": "/media/produtos/botija-gas-vermelha.webp",
+     "thumb": "/media/produtos/botija-gas-vermelha.webp",
+     "label": "Botija de Gás Vermelha"
+    },
+    {
+     "path": "/media/produtos/panela-inox-grande.webp",
+     "thumb": "/media/produtos/panela-inox-grande.webp",
+     "label": "Panela Inox Grande"
+    },
+    {
+     "path": "/media/produtos/panelas-antiaderentes.webp",
+     "thumb": "/media/produtos/panelas-antiaderentes.webp",
+     "label": "Conjunto de Panelas Antiaderentes"
+    },
+    {
+     "path": "/media/produtos/cacarola-inox.webp",
+     "thumb": "/media/produtos/cacarola-inox.webp",
+     "label": "Caçarola Inox"
+    },
+    {
+     "path": "/media/produtos/frigideira-funda.webp",
+     "thumb": "/media/produtos/frigideira-funda.webp",
+     "label": "Frigideira Funda Antiaderente"
+    },
+    {
+     "path": "/media/produtos/garrafa-termica-vermelha.webp",
+     "thumb": "/media/produtos/garrafa-termica-vermelha.webp",
+     "label": "Garrafa Térmica Vermelha"
+    },
+    {
+     "path": "/media/produtos/garrafa-termica-azul.webp",
+     "thumb": "/media/produtos/garrafa-termica-azul.webp",
+     "label": "Garrafa Térmica Azul"
+    },
+    {
+     "path": "/media/produtos/garrafa-termica-amarela.webp",
+     "thumb": "/media/produtos/garrafa-termica-amarela.webp",
+     "label": "Garrafa Térmica Amarela"
+    },
+    {
+     "path": "/media/produtos/tabua-cortar.webp",
+     "thumb": "/media/produtos/tabua-cortar.webp",
+     "label": "Tábua de Cortar de Bambu"
+    },
+    {
+     "path": "/media/produtos/pratos-brancos.webp",
+     "thumb": "/media/produtos/pratos-brancos.webp",
+     "label": "Pratos Brancos (conjunto)"
+    },
+    {
+     "path": "/media/produtos/canecas-copos.webp",
+     "thumb": "/media/produtos/canecas-copos.webp",
+     "label": "Canecas e Copos (conjunto)"
+    },
+    {
+     "path": "/media/produtos/talheres-inox.webp",
+     "thumb": "/media/produtos/talheres-inox.webp",
+     "label": "Talheres Inox (conjunto)"
+    },
+    {
+     "path": "/media/produtos/mesa-plastica-branca.webp",
+     "thumb": "/media/produtos/mesa-plastica-branca.webp",
+     "label": "Mesa Plástica Branca"
+    },
+    {
+     "path": "/media/produtos/cadeira-plastica-verde.webp",
+     "thumb": "/media/produtos/cadeira-plastica-verde.webp",
+     "label": "Cadeira Plástica Verde"
+    },
+    {
+     "path": "/media/produtos/guarda-fato-madeira.webp",
+     "thumb": "/media/produtos/guarda-fato-madeira.webp",
+     "label": "Guarda-Fato de Madeira"
+    },
+    {
+     "path": "/media/produtos/estante-madeira.webp",
+     "thumb": "/media/produtos/estante-madeira.webp",
+     "label": "Estante de Madeira"
+    },
+    {
+     "path": "/media/produtos/balde-vermelho.webp",
+     "thumb": "/media/produtos/balde-vermelho.webp",
+     "label": "Balde Vermelho"
+    },
+    {
+     "path": "/media/produtos/balde-verde.webp",
+     "thumb": "/media/produtos/balde-verde.webp",
+     "label": "Balde Verde"
+    },
+    {
+     "path": "/media/produtos/pa-lixo.webp",
+     "thumb": "/media/produtos/pa-lixo.webp",
+     "label": "Pá de Lixo"
+    },
+    {
+     "path": "/media/produtos/vassoura-pa.webp",
+     "thumb": "/media/produtos/vassoura-pa.webp",
+     "label": "Vassoura e Pá (conjunto)"
+    },
+    {
+     "path": "/media/produtos/vassoura-preta.webp",
+     "thumb": "/media/produtos/vassoura-preta.webp",
+     "label": "Vassoura de Cerdas Pretas"
+    },
+    {
+     "path": "/media/produtos/cesto-roupa-verde.webp",
+     "thumb": "/media/produtos/cesto-roupa-verde.webp",
+     "label": "Cesto de Roupa Verde"
+    },
+    {
+     "path": "/media/produtos/balde-amarelo.webp",
+     "thumb": "/media/produtos/balde-amarelo.webp",
+     "label": "Balde Amarelo com Asa"
+    },
+    {
+     "path": "/media/produtos/balde-azul-escuro.webp",
+     "thumb": "/media/produtos/balde-azul-escuro.webp",
+     "label": "Balde Azul Escuro Grande"
+    },
+    {
+     "path": "/media/produtos/extensao-enrolador.webp",
+     "thumb": "/media/produtos/extensao-enrolador.webp",
+     "label": "Extensão com Enrolador"
+    },
+    {
+     "path": "/media/produtos/extensao-5-tomadas.webp",
+     "thumb": "/media/produtos/extensao-5-tomadas.webp",
+     "label": "Extensão Elétrica 5 Tomadas"
+    },
+    {
+     "path": "/media/produtos/lampadas-led.webp",
+     "thumb": "/media/produtos/lampadas-led.webp",
+     "label": "Lâmpadas LED (3 unid.)"
+    },
+    {
+     "path": "/media/produtos/corda-amarela.webp",
+     "thumb": "/media/produtos/corda-amarela.webp",
+     "label": "Corda Amarela"
+    },
+    {
+     "path": "/media/produtos/lanterna-led.webp",
+     "thumb": "/media/produtos/lanterna-led.webp",
+     "label": "Lanterna LED"
+    },
+    {
+     "path": "/media/produtos/martelo.webp",
+     "thumb": "/media/produtos/martelo.webp",
+     "label": "Martelo"
+    },
+    {
+     "path": "/media/produtos/alicate.webp",
+     "thumb": "/media/produtos/alicate.webp",
+     "label": "Alicate"
+    },
+    {
+     "path": "/media/produtos/alicates-chave.webp",
+     "thumb": "/media/produtos/alicates-chave.webp",
+     "label": "Alicates e Chave"
+    },
+    {
+     "path": "/media/produtos/chaves-fenda.webp",
+     "thumb": "/media/produtos/chaves-fenda.webp",
+     "label": "Chaves de Fendas (3 unid.)"
+    },
+    {
+     "path": "/media/produtos/chave-ajustavel.webp",
+     "thumb": "/media/produtos/chave-ajustavel.webp",
+     "label": "Chave Ajustável"
+    },
+    {
+     "path": "/media/produtos/serrote.webp",
+     "thumb": "/media/produtos/serrote.webp",
+     "label": "Serrote"
+    },
+    {
+     "path": "/media/produtos/berbequim.webp",
+     "thumb": "/media/produtos/berbequim.webp",
+     "label": "Berbequim a Bateria"
+    },
+    {
+     "path": "/media/produtos/toalhas-coloridas.webp",
+     "thumb": "/media/produtos/toalhas-coloridas.webp",
+     "label": "Toalhas Coloridas (conjunto)"
+    },
+    {
+     "path": "/media/produtos/toalhas-banho.webp",
+     "thumb": "/media/produtos/toalhas-banho.webp",
+     "label": "Toalhas de Banho Amarela e Azul"
+    },
+    {
+     "path": "/media/produtos/cobertor-vermelho.webp",
+     "thumb": "/media/produtos/cobertor-vermelho.webp",
+     "label": "Cobertor Vermelho"
+    },
+    {
+     "path": "/media/produtos/toalhas-cinzentas.webp",
+     "thumb": "/media/produtos/toalhas-cinzentas.webp",
+     "label": "Toalhas Cinzentas e Azuis"
+    },
+    {
+     "path": "/media/produtos/almofadas-brancas.webp",
+     "thumb": "/media/produtos/almofadas-brancas.webp",
+     "label": "Almofadas Brancas"
+    },
+    {
+     "path": "/media/produtos/lencois-floral.webp",
+     "thumb": "/media/produtos/lencois-floral.webp",
+     "label": "Conjunto de Lençóis Floral"
+    },
+    {
+     "path": "/media/produtos/cobertor-azul.webp",
+     "thumb": "/media/produtos/cobertor-azul.webp",
+     "label": "Cobertor Azul e Almofada"
+    },
+    {
+     "path": "/media/produtos/cadernos-escolares.webp",
+     "thumb": "/media/produtos/cadernos-escolares.webp",
+     "label": "Cadernos Escolares (conjunto)"
+    },
+    {
+     "path": "/media/produtos/mochila-preta.webp",
+     "thumb": "/media/produtos/mochila-preta.webp",
+     "label": "Mochila Escolar Preta"
+    },
+    {
+     "path": "/media/produtos/mochila-rosa.webp",
+     "thumb": "/media/produtos/mochila-rosa.webp",
+     "label": "Mochila Escolar Rosa"
+    },
+    {
+     "path": "/media/produtos/tenis-azul.webp",
+     "thumb": "/media/produtos/tenis-azul.webp",
+     "label": "Ténis Desportivo Azul"
+    },
+    {
+     "path": "/media/produtos/tenis-azul-branco.webp",
+     "thumb": "/media/produtos/tenis-azul-branco.webp",
+     "label": "Ténis Desportivo Azul e Branco"
+    },
+    {
+     "path": "/media/produtos/oleo-girassol-5l.webp",
+     "thumb": "/media/produtos/oleo-girassol-5l.webp",
+     "label": "Óleo de Girassol 5L"
+    },
+    {
+     "path": "/media/produtos/arroz-agulha.webp",
+     "thumb": "/media/produtos/arroz-agulha.webp",
+     "label": "Arroz Agulha (saco)"
+    },
+    {
+     "path": "/media/produtos/arroz-cuca.webp",
+     "thumb": "/media/produtos/arroz-cuca.webp",
+     "label": "Arroz Cuca"
+    },
+    {
+     "path": "/media/produtos/feijao-cuca.webp",
+     "thumb": "/media/produtos/feijao-cuca.webp",
+     "label": "Feijão Cuca"
+    },
+    {
+     "path": "/media/produtos/arroz-kibom.webp",
+     "thumb": "/media/produtos/arroz-kibom.webp",
+     "label": "Arroz Kibom"
+    },
+    {
+     "path": "/media/produtos/massa-masta.webp",
+     "thumb": "/media/produtos/massa-masta.webp",
+     "label": "Massa Masta"
+    },
+    {
+     "path": "/media/produtos/massa-esparguete.webp",
+     "thumb": "/media/produtos/massa-esparguete.webp",
+     "label": "Massa Esparguete (pacote)"
+    },
+    {
+     "path": "/media/produtos/massa-penne.webp",
+     "thumb": "/media/produtos/massa-penne.webp",
+     "label": "Massa Penne (pacote)"
+    },
+    {
+     "path": "/media/produtos/feijao-preto-frasco.webp",
+     "thumb": "/media/produtos/feijao-preto-frasco.webp",
+     "label": "Feijão Preto (frasco)"
+    },
+    {
+     "path": "/media/produtos/feijao-frade-frasco.webp",
+     "thumb": "/media/produtos/feijao-frade-frasco.webp",
+     "label": "Feijão Frade (frasco)"
+    },
+    {
+     "path": "/media/produtos/conservas-tomate-pack.webp",
+     "thumb": "/media/produtos/conservas-tomate-pack.webp",
+     "label": "Conservas de Tomate (pack de 4)"
+    },
+    {
+     "path": "/media/produtos/conservas-variadas.webp",
+     "thumb": "/media/produtos/conservas-variadas.webp",
+     "label": "Conservas Variadas"
+    },
+    {
+     "path": "/media/produtos/batatas-fritas-snack.webp",
+     "thumb": "/media/produtos/batatas-fritas-snack.webp",
+     "label": "Batatas Fritas (snack)"
+    },
+    {
+     "path": "/media/produtos/biscoitos-dourados.webp",
+     "thumb": "/media/produtos/biscoitos-dourados.webp",
+     "label": "Biscoitos Dourados"
+    },
+    {
+     "path": "/media/produtos/cafe-moido.webp",
+     "thumb": "/media/produtos/cafe-moido.webp",
+     "label": "Café Moído"
+    },
+    {
+     "path": "/media/produtos/leite-uht-1l.webp",
+     "thumb": "/media/produtos/leite-uht-1l.webp",
+     "label": "Leite UHT 1L"
+    },
+    {
+     "path": "/media/produtos/sumo-fruta-1l.webp",
+     "thumb": "/media/produtos/sumo-fruta-1l.webp",
+     "label": "Sumo de Fruta 1L"
+    },
+    {
+     "path": "/media/produtos/sumo-laranja-1l.webp",
+     "thumb": "/media/produtos/sumo-laranja-1l.webp",
+     "label": "Sumo de Laranja 1L"
+    },
+    {
+     "path": "/media/produtos/agua-mineral.webp",
+     "thumb": "/media/produtos/agua-mineral.webp",
+     "label": "Água Mineral (3 garrafas)"
+    },
+    {
+     "path": "/media/produtos/refrigerantes-sortidos.webp",
+     "thumb": "/media/produtos/refrigerantes-sortidos.webp",
+     "label": "Refrigerantes Sortidos"
+    },
+    {
+     "path": "/media/produtos/detergente-sunlight.webp",
+     "thumb": "/media/produtos/detergente-sunlight.webp",
+     "label": "Detergente Sunlight"
+    },
+    {
+     "path": "/media/produtos/lixivia.webp",
+     "thumb": "/media/produtos/lixivia.webp",
+     "label": "Lixívia 1L"
+    },
+    {
+     "path": "/media/produtos/detergente-liquido.webp",
+     "thumb": "/media/produtos/detergente-liquido.webp",
+     "label": "Detergente Líquido"
+    },
+    {
+     "path": "/media/produtos/sabonete-protex.webp",
+     "thumb": "/media/produtos/sabonete-protex.webp",
+     "label": "Sabonete Protex"
+    },
+    {
+     "path": "/media/produtos/pasta-closeup.webp",
+     "thumb": "/media/produtos/pasta-closeup.webp",
+     "label": "Pasta de Dentes Close Up"
+    },
+    {
+     "path": "/media/produtos/fraldas-pampers.webp",
+     "thumb": "/media/produtos/fraldas-pampers.webp",
+     "label": "Fraldas Pampers (pack)"
+    },
+    {
+     "path": "/media/produtos/pensos-higienicos.webp",
+     "thumb": "/media/produtos/pensos-higienicos.webp",
+     "label": "Pensos Higiénicos"
+    },
+    {
+     "path": "/media/produtos/lencos-papel.webp",
+     "thumb": "/media/produtos/lencos-papel.webp",
+     "label": "Lenços de Papel (caixa)"
+    },
+    {
+     "path": "/media/produtos/toalhetes-humidos.webp",
+     "thumb": "/media/produtos/toalhetes-humidos.webp",
+     "label": "Toalhetes Húmidos"
+    },
+    {
+     "path": "/media/produtos/sabonete-dove.webp",
+     "thumb": "/media/produtos/sabonete-dove.webp",
+     "label": "Sabonete Dove"
+    },
+    {
+     "path": "/media/produtos/sabonete-pack.webp",
+     "thumb": "/media/produtos/sabonete-pack.webp",
+     "label": "Sabonete (pack)"
+    },
+    {
+     "path": "/media/produtos/desodorizante-preto.webp",
+     "thumb": "/media/produtos/desodorizante-preto.webp",
+     "label": "Desodorizante Preto"
+    },
+    {
+     "path": "/media/produtos/champo-roxo.webp",
+     "thumb": "/media/produtos/champo-roxo.webp",
+     "label": "Champô Roxo"
+    },
+    {
+     "path": "/media/produtos/locao-corporal-azul.webp",
+     "thumb": "/media/produtos/locao-corporal-azul.webp",
+     "label": "Loção Corporal Azul"
+    },
+    {
+     "path": "/media/produtos/desodorizante-man.webp",
+     "thumb": "/media/produtos/desodorizante-man.webp",
+     "label": "Desodorizante Man"
+    },
+    {
+     "path": "/media/produtos/desodorizante-rosa.webp",
+     "thumb": "/media/produtos/desodorizante-rosa.webp",
+     "label": "Desodorizante Rosa"
+    },
+    {
+     "path": "/media/produtos/desodorizantes-par.webp",
+     "thumb": "/media/produtos/desodorizantes-par.webp",
+     "label": "Desodorizantes (par)"
+    },
+    {
+     "path": "/media/produtos/fragrancias.webp",
+     "thumb": "/media/produtos/fragrancias.webp",
+     "label": "Conjunto de Fragrâncias"
+    },
+    {
+     "path": "/media/produtos/gel-banho-azul.webp",
+     "thumb": "/media/produtos/gel-banho-azul.webp",
+     "label": "Gel de Banho Azul"
+    },
+    {
+     "path": "/media/produtos/gel-banho-rosa.webp",
+     "thumb": "/media/produtos/gel-banho-rosa.webp",
+     "label": "Gel de Banho Rosa"
+    },
+    {
+     "path": "/media/produtos/gel-banho-verde.webp",
+     "thumb": "/media/produtos/gel-banho-verde.webp",
+     "label": "Gel de Banho Verde"
+    },
+    {
+     "path": "/media/produtos/gel-banho-laranja.webp",
+     "thumb": "/media/produtos/gel-banho-laranja.webp",
+     "label": "Gel de Banho Laranja"
+    },
+    {
+     "path": "/media/produtos/spark-30.webp",
+     "thumb": "/media/produtos/spark-30.webp",
+     "label": "Tecno Spark 30"
+    },
+    {
+     "path": "/media/produtos/camon-30.webp",
+     "thumb": "/media/produtos/camon-30.webp",
+     "label": "Tecno Camon 30"
+    },
+    {
+     "path": "/media/produtos/pova-6.webp",
+     "thumb": "/media/produtos/pova-6.webp",
+     "label": "Tecno Pova 6"
+    }
+   ]
+  },
+  {
    "label": "Catálogo MOVA (ilustrações)",
    "items": [
     {

@@ -496,10 +496,12 @@
     prepare: function () {
       return api('GET', '/rest/v1/categories?select=sort_order&order=sort_order.desc&limit=1').then(function (r) { return { next: ((r.ok && r.data && r.data[0]) ? r.data[0].sort_order : 0) + 1 }; });
     },
-    defaults: function (d) { return { glyph: 'dots', tone: 'night', sort_order: d.next, is_active: true }; },
+    defaults: function (d) { return { glyph: 'dots', tone: 'night', sort_order: d.next, is_active: true, layout: 'auto' }; },
     fields: function () {
       return [
         { key: 'name', label: 'Nome da categoria', type: 'text', required: true, max: 60, placeholder: 'Ex.: Restaurantes', full: true },
+        { key: 'layout', label: 'O que aparece primeiro', type: 'select', full: true,
+          options: [['auto', 'Automático: produtos primeiro se houver mais produtos do que lojas'], ['products', 'Produtos primeiro (lojas em cima para escolher)'], ['stores', 'Lojas primeiro (como os restaurantes)']] },
         { key: 'glyph', label: 'Ícone', type: 'select', options: GLYPHS },
         { key: 'tone', label: 'Cor', type: 'select', options: TONES },
         { key: 'sort_order', label: 'Ordem de apresentação', type: 'whole', hint: 'Números menores aparecem primeiro.' },
@@ -644,7 +646,8 @@
       return api('GET', '/rest/v1/stores?select=id,name,is_active,is_house&order=is_house.desc,name.asc&limit=500').then(function (r) {
         var stores = (r.ok && r.data) || [], sid = item ? item.store_id : (PS.store || (stores[0] && stores[0].id) || '');
         var secP = sid ? api('GET', '/rest/v1/menu_sections?select=id,name&store_id=eq.' + encodeURIComponent(sid) + '&order=sort_order.asc,name.asc') : Promise.resolve({ ok: true, data: [] });
-        return secP.then(function (s) { return { stores: stores, sections: (s.ok && s.data) || [], store: sid }; });
+        var catP = api('GET', '/rest/v1/categories?select=id,name&order=sort_order.asc,name.asc');
+        return Promise.all([secP, catP]).then(function (rs) { return { stores: stores, sections: (rs[0].ok && rs[0].data) || [], store: sid, cats: (rs[1].ok && rs[1].data) || [] }; });
       });
     },
     defaults: function (d) { return { store_id: d.store, glyph: 'burger', tone: 'grill', sort_order: 0, is_available: true, is_popular: false, is_featured: false }; },
@@ -655,6 +658,8 @@
         { key: 'name', label: 'Nome do produto', type: 'text', required: true, max: 100, placeholder: 'Ex.: Hambúrguer Clássico', full: true },
         { key: 'section_id', label: 'Secção do menu', type: 'select', blank: '— Sem secção —', options: d.sections.map(function (s) { return [s.id, s.name]; }).concat([['__new', '＋ Nova secção…']]) },
         { key: 'new_section', label: 'Nome da nova secção', type: 'text', max: 60, placeholder: 'Ex.: Combos', hidden: true, skip: true },
+        { key: 'category_id', label: 'Categoria do produto', type: 'select', blank: '— Usa a categoria da loja —', options: (d.cats || []).map(function (c) { return [c.id, c.name]; }),
+          hint: 'É nesta categoria que o cliente encontra o produto. Para produtos da MOVA, escolhe sempre uma categoria.' },
         { key: 'description', label: 'Descrição', type: 'textarea', max: 400, full: true },
         { key: 'price', label: 'Preço (Kz)', type: 'money', required: true, placeholder: '5000', group: 'Preço' },
         { key: 'old_price', label: 'Preço antigo (Kz)', type: 'money', hint: 'Opcional. Se preencheres, aparece riscado (tem de ser maior que o preço).' },
@@ -706,7 +711,7 @@
         return v;
       });
     },
-    payload: function (p) { if (p.sort_order == null) { p.sort_order = 0; } return p; },
+    payload: function (p) { if (p.sort_order == null) { p.sort_order = 0; } if (!p.category_id) { p.category_id = null; } return p; },
     afterSave: function (row) { PS.store = row.store_id; }
   }));
 
