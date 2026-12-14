@@ -655,3 +655,16 @@ iframe#nl-badge-frame { display: none !important; }
 .ps-msg.bad { background: var(--bad-tint); color: var(--bad-ink); }
 .au-cap { display: grid; gap: 10px; margin: 14px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 .au-cap select { max-width: 260px; }
+
+/* Preços e margem */
+.pr-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line,rgba(0,0,0,.08))}
+.pr-row:first-child{border-top:0}
+.pr-main{flex:1 1 180px;min-width:0}
+.pr-name{font-weight:800;font-size:14px;overflow-wrap:anywhere}
+.pr-sub{font-size:12px;color:var(--muted,#85808e)}
+.pr-price{font-weight:800;white-space:nowrap}
+.pr-edit{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;padding:6px 0 4px}
+.pr-chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.pr-tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.pr-tools .gate-input{flex:1 1 160px}
+.pr-stores{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 12px;margin:8px 0}

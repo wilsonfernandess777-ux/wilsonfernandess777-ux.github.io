@@ -22,8 +22,8 @@
     el.innerHTML =
       '<div class="mod-head"><div><h2 class="mod-title">Entrega e frete</h2>' +
       '<p class="card-sub">Define como cobras a entrega, a partir de quanto ela é grátis e o que o carrinho sugere para os clientes poupar. Aplica-se a todas as lojas.</p></div></div>' +
-      '<div id="fr-body"><p class="card-sub" role="status">A carregar…</p></div>';
-    var body = el.querySelector('#fr-body');
+      '<div id="fr-body"><p class="card-sub" role="status">A carregar…</p></div><div id="fr-multi"></div>';
+    var body = el.querySelector('#fr-body'), multi = el.querySelector('#fr-multi');
 
     function paint() {
       var r = S.row, flat = S.mode === 'flat';
@@ -82,10 +82,49 @@
       api('PATCH', '/rest/v1/shop_settings?id=eq.true', { body: patch, prefer: 'return=representation' }).then(function (r) {
         if (!alive(body)) { return; }
         S.busy = false;
-        if (r.ok && Array.isArray(r.data) && r.data[0]) { S.row = r.data[0]; S.mode = S.row.shipping_mode; paint(); toast('Guardado. O carrinho dos clientes já usa estas regras.'); try { localStorage.removeItem('mova.catalog.v3'); } catch (e) { /* sem armazenamento */ } }
+        if (r.ok && Array.isArray(r.data) && r.data[0]) { S.row = r.data[0]; S.mode = S.row.shipping_mode; paint(); toast('Guardado. O carrinho dos clientes já usa estas regras.'); try { localStorage.removeItem('mova.catalog.v4'); } catch (e) { /* sem armazenamento */ } }
         else { S.err = r.error || 'Não foi possível guardar. Tenta de novo.'; paint(); }
       });
     }
+
+    /* Transporte por loja: define um valor e escolhe as lojas que o usam (cada loja continua a poder ter o seu na ficha). */
+    var M = { stores: [], pick: {}, fee: '', busy: false, msg: '' };
+    function paintMulti() {
+      if (!alive(multi)) { return; }
+      var all = M.stores.length > 0 && M.stores.every(function (s) { return M.pick[s.id]; });
+      multi.innerHTML = '<section class="card" aria-labelledby="h-mt"><div class="card-head"><h2 class="card-title" id="h-mt">Transporte por loja</h2></div>' +
+        '<p class="fhint" style="margin-top:0">Define um valor de transporte e escolhe as lojas que o vão usar. Serve para agrupar lojas com o mesmo frete. Só tem efeito quando o modo é «Cada loja define o seu frete».</p>' +
+        '<div class="fld"><label class="gate-label" for="mt-fee">Transporte (Kz)</label><input class="gate-input" id="mt-fee" type="text" inputmode="decimal" maxlength="12" placeholder="Ex.: 900 (0 = grátis)" value="' + esc(M.fee) + '"></div>' +
+        '<label class="ap-check" style="margin-top:10px"><input type="checkbox" id="mt-all"' + (all ? ' checked' : '') + '> <span><b>Escolher todas as lojas</b></span></label>' +
+        '<div class="pr-stores">' + M.stores.map(function (s) {
+          return '<label class="ap-check"><input type="checkbox" data-st="' + esc(s.id) + '"' + (M.pick[s.id] ? ' checked' : '') + '> <span>' + esc(s.name) + ' <span class="fhint" style="margin:0">· ' + (Number(s.delivery_fee) > 0 ? kz(Number(s.delivery_fee)) : 'grátis') + '</span></span></label>';
+        }).join('') + '</div>' +
+        (M.msg ? '<p class="fhint" role="status">' + esc(M.msg) + '</p>' : '') +
+        '<div class="form-actions"><button class="btn btn-sm" type="button" id="mt-apply"' + (M.busy ? ' disabled' : '') + '>Aplicar às lojas escolhidas</button></div></section>';
+      multi.querySelector('#mt-fee').oninput = function () { M.fee = this.value; };
+      multi.querySelector('#mt-all').onchange = function () { var on = this.checked; M.stores.forEach(function (s) { M.pick[s.id] = on; }); paintMulti(); };
+      multi.querySelectorAll('[data-st]').forEach(function (c) { c.onchange = function () { M.pick[c.getAttribute('data-st')] = c.checked; }; });
+      multi.querySelector('#mt-apply').onclick = function () {
+        var v = parseKz(M.fee), ids = M.stores.filter(function (s) { return M.pick[s.id]; }).map(function (s) { return s.id; });
+        if (v == null || isNaN(v)) { M.msg = 'Escreve o valor do transporte (por exemplo 900, ou 0 para grátis).'; paintMulti(); return; }
+        if (!ids.length) { M.msg = 'Escolhe pelo menos uma loja.'; paintMulti(); return; }
+        M.busy = true; M.msg = ''; paintMulti();
+        api('PATCH', '/rest/v1/stores?id=in.(' + ids.map(encodeURIComponent).join(',') + ')', { body: { delivery_fee: v }, prefer: 'return=minimal' }).then(function (r) {
+          if (!alive(multi)) { return; }
+          M.busy = false;
+          if (r.ok) {
+            M.stores.forEach(function (s) { if (M.pick[s.id]) { s.delivery_fee = v; } });
+            M.msg = 'Feito: ' + ids.length + (ids.length === 1 ? ' loja usa' : ' lojas usam') + ' agora ' + (v === 0 ? 'entrega grátis' : kz(v)) + '.';
+            try { localStorage.removeItem('mova.catalog.v4'); } catch (e) { /* sem armazenamento */ }
+          } else { M.msg = r.error || 'Não foi possível guardar. Tenta de novo.'; }
+          paintMulti();
+        });
+      };
+    }
+    api('GET', '/rest/v1/stores?select=id,name,delivery_fee,is_house&is_house=eq.false&order=name.asc&limit=500').then(function (r) {
+      if (!alive(multi)) { return; }
+      M.stores = (r.ok && r.data) || []; paintMulti();
+    });
 
     api('GET', '/rest/v1/shop_settings?select=shipping_mode,flat_fee,free_from,poupe_enabled,suggestions_enabled&limit=1').then(function (r) {
       if (!alive(body)) { return; }

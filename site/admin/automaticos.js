@@ -102,6 +102,13 @@
       });
     }
 
+    function syncGm(c) {
+      if (c.getAttribute('data-set') !== 'email_confirm_signup') { return; }
+      var on = c.checked, tag = body.querySelector('#au-gm-tag'), txt = body.querySelector('#au-gm-txt');
+      body.querySelectorAll('[data-set="email_confirm_signup"]').forEach(function (o) { o.checked = on; });
+      if (tag) { tag.textContent = on ? 'Com Gmail' : 'Sem Gmail'; tag.className = 'tag ' + (on ? 'tag-ok' : 'tag-off'); }
+      if (txt) { txt.textContent = (on ? 'Ligado: quem cria conta escreve o Gmail e confirma-o com um código.' : 'Desligado: qualquer pessoa cria conta só com o número de telemóvel e a palavra-passe, sem Gmail.') + ' Podes mudar com um clique, quando quiseres.'; }
+    }
     function saveSetting(key, value) {
       var patch = {}; patch[key] = value; patch.updated_at = new Date().toISOString();
       S.set[key] = value;
@@ -154,6 +161,11 @@
       var s = S.set;
       body.innerHTML =
         '<div class="gate-error form-error" role="alert"' + (S.err ? '' : ' hidden') + '>' + esc(S.err) + '</div>' + clockLine() +
+        '<section class="card" aria-labelledby="h-gm"><div class="card-head"><h2 class="card-title" id="h-gm">Criar conta: com ou sem Gmail</h2>' +
+        '<span class="tag ' + (s.email_confirm_signup ? 'tag-ok' : 'tag-off') + '" id="au-gm-tag">' + (s.email_confirm_signup ? 'Com Gmail' : 'Sem Gmail') + '</span></div>' +
+        '<label class="ap-check au-row"><input type="checkbox" data-set="email_confirm_signup" id="au-gm"' + (s.email_confirm_signup ? ' checked' : '') + '> <span><strong>Pedir o Gmail e um código a quem cria conta</strong><br>' +
+        '<span class="fhint" id="au-gm-txt" style="margin:0">' + (s.email_confirm_signup ? 'Ligado: quem cria conta escreve o Gmail e confirma-o com um código.' : 'Desligado: qualquer pessoa cria conta só com o número de telemóvel e a palavra-passe, sem Gmail.') + ' Podes mudar com um clique, quando quiseres.</span></span></label>' +
+        (s.mail_user ? '' : '<p class="fhint">Para ligar, primeiro guarda o teu Gmail aqui em baixo («E-mail por Gmail») e envia o e-mail de teste.</p>') + '</section>' +
         '<div id="au-push"></div><div id="au-mail"></div>' +
         '<section class="card" aria-labelledby="h-auto"><div class="card-head"><h2 class="card-title" id="h-auto">Avisos automáticos</h2></div>' +
         '<p class="fhint" style="margin-top:0">Estes avisos saem sozinhos, na app e no ecrã do telemóvel de quem ativou as notificações. Os clientes nunca recebem novidades nem avisos de festa entre as 21h e as 7h.</p>' +
@@ -175,7 +187,7 @@
         '</section>' +
         '<div id="au-form"></div>';
 
-      body.querySelectorAll('[data-set]').forEach(function (c) { c.onchange = function () { saveSetting(c.getAttribute('data-set'), c.checked); }; });
+      body.querySelectorAll('[data-set]').forEach(function (c) { c.onchange = function () { saveSetting(c.getAttribute('data-set'), c.checked); syncGm(c); }; });
       var capSel = body.querySelector('#au-cap'); if (capSel) { capSel.onchange = function () { saveCap(parseInt(capSel.value, 10)); }; }
       body.querySelector('#au-new').onclick = function () { openForm(null); };
       body.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { openForm(b.getAttribute('data-edit')); }; });
@@ -370,7 +382,7 @@
       }
       host.innerHTML = html + '</section>';
 
-      host.querySelectorAll('[data-set]').forEach(function (c) { c.onchange = function () { saveSetting(c.getAttribute('data-set'), c.checked); }; });
+      host.querySelectorAll('[data-set]').forEach(function (c) { c.onchange = function () { saveSetting(c.getAttribute('data-set'), c.checked); syncGm(c); }; });
       var sw = host.querySelector('#ml-swap');
       if (sw) {
         sw.onclick = function () {

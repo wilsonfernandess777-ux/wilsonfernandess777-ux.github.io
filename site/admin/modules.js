@@ -661,7 +661,7 @@
         { key: 'category_id', label: 'Categoria do produto', type: 'select', blank: '— Usa a categoria da loja —', options: (d.cats || []).map(function (c) { return [c.id, c.name]; }),
           hint: 'É nesta categoria que o cliente encontra o produto. Para produtos da MOVA, escolhe sempre uma categoria.' },
         { key: 'description', label: 'Descrição', type: 'textarea', max: 400, full: true },
-        { key: 'price', label: 'Preço (Kz)', type: 'money', required: true, placeholder: '5000', group: 'Preço' },
+        { key: 'price', label: 'Preço (Kz)', type: 'money', required: true, placeholder: '5000', group: 'Preço', hint: 'Se mudares o preço aqui, ele fica fixo e a margem geral deixa de o mexer. Para pôr uma percentagem em todos os preços, usa «Preços e margem».' },
         { key: 'old_price', label: 'Preço antigo (Kz)', type: 'money', hint: 'Opcional. Se preencheres, aparece riscado (tem de ser maior que o preço).' },
         { key: 'tone', label: 'Cor do cartão', type: 'select', options: TONES, group: 'Aparência' },
         { key: 'glyph', label: 'Ícone', type: 'select', options: GLYPHS },

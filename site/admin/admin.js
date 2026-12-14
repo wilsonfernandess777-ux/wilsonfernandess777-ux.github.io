@@ -122,6 +122,7 @@
     { id: 'lojas', label: 'Lojas', icon: 'store', text: 'Gestão de lojas e restaurantes.' },
     { id: 'categorias', label: 'Categorias', icon: 'grid', text: 'Gestão das categorias do marketplace.' },
     { id: 'produtos-e-menus', label: 'Produtos e menus', icon: 'box', text: 'Gestão de produtos e menus das lojas.' },
+    { id: 'precos', label: 'Preços e margem', icon: 'percent', text: 'Percentagem em todos os preços de uma vez; preço próprio por produto.' },
     { id: 'encomendas', label: 'Encomendas', icon: 'receipt', text: 'Acompanhamento das encomendas.' },
     { id: 'pagamentos', label: 'Pagamentos', icon: 'wallet', text: 'Controlo de pagamentos.' },
     { id: 'clientes', label: 'Clientes', icon: 'users', text: 'Clientes, melhores clientes, editar, bloquear e remover.' },

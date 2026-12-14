@@ -125,12 +125,7 @@
   <sc-if value="{{isList}}" hint-placeholder-val="{{ false }}">
     <sc-if value="{{showProducts}}" hint-placeholder-val="{{ false }}">
       <main style="flex:1;padding:18px 0 36px;animation:mvin .3s ease">
-        <div class="sc-row" aria-label="Lojas">
-          <sc-for list="{{storeChips}}" as="c" hint-placeholder-count="3">
-            <button type="button" class="{{c.cls}}" onClick="{{c.pick}}" aria-pressed="{{c.on}}">{{c.label}}</button>
-          </sc-for>
-        </div>
-        <h2 class="res-h" style="margin-top:16px">{{prodHeading}}</h2>
+        <h2 class="res-h">{{prodHeading}}</h2>
         <div class="mv-grid-prod">
           <sc-for list="{{catProducts}}" as="it" hint-placeholder-count="4">
             <dc-import name="ProductCard" item="{{it}}" hint-size="100%,250px"></dc-import>
@@ -144,6 +139,7 @@
 
     <sc-if value="{{hasStores}}" hint-placeholder-val="{{ true }}">
       <main style="flex:1;padding:24px 0 36px;animation:mvin .3s ease">
+        <sc-if value="{{showStoresHeading}}" hint-placeholder-val="{{ false }}"><h2 class="res-h">{{storesHeading}}</h2></sc-if>
         <div class="mv-grid-2">
           <sc-for list="{{stores}}" as="s" hint-placeholder-count="3">
             <a class="store-card mv-lift" href="{{s.href}}">
@@ -284,8 +280,10 @@ class Component extends DCLogic {
       prodHeading: shownProds.length + (shownProds.length === 1 ? ' produto' : ' produtos'),
       hasMoreProducts: shownProds.length > s.limit,
       showMore: () => this.setState((st) => ({ limit: st.limit + 48 })),
-      hasStores: !prodMode && list.length > 0,
+      hasStores: list.length > 0,
       noStores: !prodMode && list.length === 0,
+      showStoresHeading: prodMode && list.length > 0,
+      storesHeading: (list.length === 1 ? '1 loja' : list.length + ' lojas') + ' em ' + cat.label,
       stores: list.map(fee),
       foundStores: foundStores,
       hasFoundStores: foundStores.length > 0,
