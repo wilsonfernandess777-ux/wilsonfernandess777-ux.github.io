@@ -82,7 +82,7 @@
       api('PATCH', '/rest/v1/shop_settings?id=eq.true', { body: patch, prefer: 'return=representation' }).then(function (r) {
         if (!alive(body)) { return; }
         S.busy = false;
-        if (r.ok && Array.isArray(r.data) && r.data[0]) { S.row = r.data[0]; S.mode = S.row.shipping_mode; paint(); toast('Guardado. O carrinho dos clientes já usa estas regras.'); try { localStorage.removeItem('mova.catalog.v4'); } catch (e) { /* sem armazenamento */ } }
+        if (r.ok && Array.isArray(r.data) && r.data[0]) { S.row = r.data[0]; S.mode = S.row.shipping_mode; paint(); toast('Guardado. O carrinho dos clientes já usa estas regras.'); try { localStorage.removeItem('mova.catalog.v5'); } catch (e) { /* sem armazenamento */ } }
         else { S.err = r.error || 'Não foi possível guardar. Tenta de novo.'; paint(); }
       });
     }
@@ -115,7 +115,7 @@
           if (r.ok) {
             M.stores.forEach(function (s) { if (M.pick[s.id]) { s.delivery_fee = v; } });
             M.msg = 'Feito: ' + ids.length + (ids.length === 1 ? ' loja usa' : ' lojas usam') + ' agora ' + (v === 0 ? 'entrega grátis' : kz(v)) + '.';
-            try { localStorage.removeItem('mova.catalog.v4'); } catch (e) { /* sem armazenamento */ }
+            try { localStorage.removeItem('mova.catalog.v5'); } catch (e) { /* sem armazenamento */ }
           } else { M.msg = r.error || 'Não foi possível guardar. Tenta de novo.'; }
           paintMulti();
         });

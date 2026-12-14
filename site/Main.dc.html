@@ -80,7 +80,7 @@
 
     <sc-if value="{{hasBanner}}" hint-placeholder-val="{{ true }}">
     <section aria-label="Promoção" class="mv-px" style="margin-top:-34px;position:relative;order:-1">
-      <div class="mv-banner">
+      <div class="mv-banner" style="animation:{{bAnim}}" onTouchStart="{{bDown}}" onTouchEnd="{{bUp}}" onMouseEnter="{{bHold}}" onMouseLeave="{{bFree}}">
         <div class="b-photo">
           <dc-import name="Photo" tone="{{banner.tone}}" glyph="{{banner.glyph}}" img="{{banner.img}}" x="62" hint-size="100%,212px"></dc-import>
         </div>
@@ -292,15 +292,30 @@
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { bi: 0, added: {}, count: window.MOVA.cartCount(), toast: '', th: 0 };
+    this.state = { bi: 0, bn: 0, added: {}, count: window.MOVA.cartCount(), toast: '', th: 0 };
     this.timers = [];
   }
   componentDidMount() {
     // festa / modo preto mudam em segundo plano (quando o painel altera) e o ecrã acompanha
     this.onTheme = () => this.setState({ th: Date.now() });
     document.addEventListener('mova:theme', this.onTheme);
+    // Os banners deslizam sozinhos: o tempo vem do painel (Página inicial). Pausa ao tocar, com o separador escondido ou com «reduzir movimento».
+    this.bElapsed = 0; this.bPaused = false;
+    const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.bTimer = setInterval(() => {
+      const M = window.MOVA, n = M && M.banners ? M.banners.length : 0, sec = M && M.home && M.home.banners ? Number(M.home.banners.rotate) : 6;
+      if (reduce || n < 2 || !(sec > 0) || this.bPaused || document.hidden) { this.bElapsed = 0; return; }
+      this.bElapsed += 1;
+      if (this.bElapsed >= sec) { this.bElapsed = 0; this.setState((st) => ({ bi: (Math.min(st.bi, n - 1) + 1) % n, bn: st.bn + 1 })); }
+    }, 1000);
+  }
+  goBanner(i) { this.bElapsed = 0; this.setState((st) => ({ bi: i, bn: st.bn + 1 })); }
+  swipe(dx) {
+    const n = window.MOVA.banners.length; if (n < 2 || Math.abs(dx) < 40) { return; }
+    this.goBanner((Math.min(this.state.bi, n - 1) + (dx < 0 ? 1 : n - 1)) % n);
   }
   componentWillUnmount() {
+    if (this.bTimer) { clearInterval(this.bTimer); }
     this.timers.forEach((t) => clearTimeout(t));
     if (this.onTheme) { document.removeEventListener('mova:theme', this.onTheme); }
   }
@@ -338,12 +353,17 @@ class Component extends DCLogic {
     return {
       city: M.city,
       hasBanner: !!H.banners.visible && M.banners.length > 0,
+      bAnim: s.bn === 0 ? 'none' : (s.bn % 2 ? 'bslideA' : 'bslideB') + ' .5s cubic-bezier(.2,.7,.2,1)',
+      bDown: (e) => { const t = e.touches && e.touches[0]; this.bPaused = true; this.bx = t ? t.clientX : null; },
+      bUp: (e) => { const t = e.changedTouches && e.changedTouches[0]; this.bPaused = false; if (this.bx != null && t) { this.swipe(t.clientX - this.bx); } this.bx = null; },
+      bHold: () => { this.bPaused = true; },
+      bFree: () => { this.bPaused = false; },
       banner: M.banners[bi] || {},
       dots: M.banners.length < 2 ? [] : M.banners.map((b, i) => ({
         w: i === bi ? 24 : 8,
         bg: i === bi ? 'linear-gradient(90deg,var(--brand-3),var(--brand))' : 'var(--dot-off)',
         label: 'Ver promoção ' + (i + 1),
-        go: () => this.setState({ bi: i })
+        go: () => this.goBanner(i)
       })),
       cats: M.categories.slice(0, (window.matchMedia && window.matchMedia('(min-width:700px)').matches) ? 12 : 8).map((c) => { const ns = M.shops.filter((x) => x.cat === c.id || x.cat2 === c.id).length; const np = M.productsOf(c.id).length; const n = ns + np; return Object.assign({}, c, { href: 'Categorias.dc.html?cat=' + c.id, soon: n === 0, aria: c.label + (n === 0 ? ', em breve' : (M.catLayout(c.id) === 'products' ? ', ' + np + (np === 1 ? ' produto' : ' produtos') : ', ' + ns + (ns === 1 ? ' loja' : ' lojas'))) }); }),
       search: (e) => {

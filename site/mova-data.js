@@ -225,7 +225,7 @@
       rest('products?select=id,store_id,section_id,category_id,name,description,price,old_price,tone,glyph,image_path,is_popular,is_featured,sort_order&is_available=eq.true&order=sort_order.asc,name.asc&limit=1000'),
       rest('product_option_groups?select=id,product_id,title,note,is_required,is_multiple,sort_order,product_options(id,label,extra_price,sort_order)&order=sort_order.asc&limit=2000'),
       rest('promotions?select=id,title,text,cta_label,tone,glyph,image_path,sort_order,starts_at,ends_at,advertiser,target_store_id,target_product_id,target_category_id,target_url&is_active=eq.true&order=sort_order.asc,created_at.desc'),
-      rest('home_sections?select=key,title,is_visible,sort_order'),
+      rest('home_sections?select=key,title,is_visible,sort_order,rotate_seconds'),
       G.api('POST', '/rest/v1/rpc/store_stats', { anon: true, body: {} }),
       rest('shop_settings?select=shipping_mode,flat_fee,free_from,poupe_enabled,suggestions_enabled&limit=1')
     ]).then(function (r) {
@@ -325,7 +325,7 @@
 
     home.forEach(function (h) {
       if (!M.home[h.key]) { return; }
-      M.home[h.key] = { title: h.title || DEFAULT_TITLES[h.key], visible: !!h.is_visible, order: h.sort_order };
+      M.home[h.key] = { title: h.title || DEFAULT_TITLES[h.key], visible: !!h.is_visible, order: h.sort_order, rotate: h.rotate_seconds == null ? 6 : Number(h.rotate_seconds) };
     });
   }
 
@@ -337,7 +337,7 @@
        • cópia mais antiga: espera pelos dados atuais (e usa a cópia só se a rede falhar, até 7 dias);
        • /finalizar (data-fresh) nunca usa a cópia: preços sempre atuais.
      O preço final é sempre recalculado no servidor, qualquer que seja a cópia. */
-  var CACHE_KEY = 'mova.catalog.v4';
+  var CACHE_KEY = 'mova.catalog.v5';
   var USE_MS = 6 * 3600 * 1000, MAX_MS = 7 * 24 * 3600 * 1000, CHECK_AFTER_MS = 60 * 1000;
   function cacheRead() {
     try {

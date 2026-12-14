@@ -257,6 +257,42 @@ if (process.env.MOVA_SPEED !== 'off') {
   files.push(...walk(out).filter((x) => !files.includes(x)));
 }
 
+// ---------------------------------------------------------------- 5b. Endereço do site, partilha (WhatsApp) e motores de busca
+// O endereço público vem, por ordem: da variável SITE_URL; do ficheiro site/CNAME (o domínio próprio, ex.: www.lojasmova.com);
+// ou, enquanto não houver domínio, do GitHub Pages. Assim, quando o domínio estiver ligado, basta criar o ficheiro site/CNAME
+// e tudo (canonical, cartão de partilha, sitemap, robots) passa para o domínio novo sozinho.
+const cnameFile = join(src, 'CNAME');
+const cname = existsSync(cnameFile) ? readFileSync(cnameFile, 'utf8').trim().toLowerCase() : '';
+if (cname && !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/.test(cname)) fail('site/CNAME tem de ter só o domínio (por exemplo www.lojasmova.com), sem https:// nem barras.');
+const siteUrl = (process.env.SITE_URL || (cname ? 'https://' + cname : 'https://wilsonfernandess777-ux.github.io')).trim().replace(/\/+$/, '');
+if (!/^https:\/\/[a-z0-9.-]+$/.test(siteUrl)) fail('SITE_URL tem de ter o formato https://dominio (sem barra final).');
+if (cname) writeFileSync(join(out, 'CNAME'), cname + '\n');
+{
+  const T = 'MOVA — Tudo perto. Tudo chega.';
+  const D = 'Compra restaurantes, supermercado, farmácia, tecnologia e muito mais no Huambo. Pagas com Multicaixa e recebes em casa.';
+  const og = (url) => '<meta name="description" content="' + D + '">\n' + (url ? '<link rel="canonical" href="' + url + '">\n' : '') +
+    '<meta property="og:type" content="website"><meta property="og:site_name" content="MOVA"><meta property="og:locale" content="pt_AO">\n' +
+    '<meta property="og:title" content="' + T + '"><meta property="og:description" content="' + D + '">\n' + (url ? '<meta property="og:url" content="' + url + '">\n' : '') +
+    '<meta property="og:image" content="' + siteUrl + '/brand/og-mova.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">\n' +
+    '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + T + '"><meta name="twitter:description" content="' + D + '"><meta name="twitter:image" content="' + siteUrl + '/brand/og-mova.jpg">\n';
+  // Páginas públicas. As de loja, produto e categoria são dinâmicas (o conteúdo vem do endereço ?…), por isso levam o cartão geral e nenhum canonical.
+  const pub = { 'Main.dc.html': siteUrl + '/', 'Restaurante.dc.html': '', 'Produto.dc.html': '', 'Categorias.dc.html': '' };
+  for (const [name, url] of Object.entries(pub)) {
+    const f = join(out, name);
+    if (!existsSync(f)) continue;
+    let t = readFileSync(f, 'utf8');
+    if (t.includes('property="og:title"') || !/<meta name="theme-color"[^>]*>/.test(t)) continue;
+    t = t.replace(/(<meta name="theme-color"[^>]*>\s*)/, (m) => m + og(url));
+    writeFileSync(f, t);
+  }
+  writeFileSync(join(out, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: ' + siteUrl + '/sitemap.xml\n');
+  const urls = ['/', '/ajuda.html', '/legal.html'].filter((u) => u === '/' || existsSync(join(out, u.slice(1))));
+  writeFileSync(join(out, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    urls.map((u) => '  <url><loc>' + siteUrl + u + '</loc></url>').join('\n') + '\n</urlset>\n');
+  files.push(...walk(out).filter((x) => !files.includes(x)));
+  console.log('  endereço público: ' + siteUrl + (cname ? ' (domínio próprio, site/CNAME)' : ' (GitHub Pages; ainda sem domínio próprio)'));
+}
+
 // ---------------------------------------------------------------- 6. GitHub Pages
 // 6a. A raiz "/" mostra o ecrã Início. No Netlify isto era um redirecionamento (netlify.toml); no GitHub Pages
 // tem de existir o ficheiro index.html. É uma cópia exata de Main.dc.html já otimizada (os componentes e

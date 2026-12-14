@@ -1115,7 +1115,7 @@
   function homeView(el) {
     el.innerHTML = head('Página inicial', 'O que os clientes veem no ecrã principal da app: banners publicitários e secções.') + loadingHtml();
     Promise.all([
-      api('GET', '/rest/v1/home_sections?select=key,title,is_visible,sort_order&order=sort_order.asc'),
+      api('GET', '/rest/v1/home_sections?select=key,title,is_visible,sort_order,rotate_seconds&order=sort_order.asc'),
       api('GET', '/rest/v1/promotions?select=*,store:stores!target_store_id(name),product:products!target_product_id(name),category:categories!target_category_id(name)&order=sort_order.asc,created_at.desc&limit=200')
     ]).then(function (res) {
       if (!alive(el)) { return; }
@@ -1162,7 +1162,11 @@
     el.innerHTML = head('Página inicial', 'O que os clientes veem no ecrã principal da app: banners publicitários e secções.', { href: '#pagina-inicial/novo', label: 'Adicionar banner' }) +
       '<p><a class="mini" href="/" target="_blank" rel="noopener">Ver a app (abre noutro separador)</a></p>' +
       '<section class="card" aria-labelledby="h-bn"><div class="card-head"><div><h2 class="card-title" id="h-bn">Banners publicitários</h2>' +
-      '<p class="card-sub">Aparecem no topo, em carrossel. Cada banner pode abrir uma loja, um produto, uma categoria ou um site.</p></div>' +
+      '<p class="card-sub">Aparecem no topo, em carrossel. Cada banner pode abrir uma loja, um produto, uma categoria ou um site.</p>' +
+      (ban ? '<div class="fld" style="margin-top:10px;max-width:280px"><label class="gate-label" for="bn-rot">Passar ao banner seguinte a cada</label><select class="gate-input" id="bn-rot">' +
+        [[0, 'Não deslizar sozinho'], [3, '3 segundos'], [5, '5 segundos'], [6, '6 segundos'], [8, '8 segundos'], [10, '10 segundos'], [15, '15 segundos'], [20, '20 segundos'], [30, '30 segundos']].map(function (o) {
+          return '<option value="' + o[0] + '"' + (Number(ban.rotate_seconds == null ? 6 : ban.rotate_seconds) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+        }).join('') + '</select></div>' : '') + '</div>' +
       (ban ? '<label class="chk"><input type="checkbox" id="bn-vis"' + (ban.is_visible ? ' checked' : '') + '><span>Mostrar banners</span></label>' : '') + '</div>' +
       '<ul class="lst" id="bn-list"></ul></section>' +
       '<section class="card" aria-labelledby="h-hs"><div class="card-head"><div><h2 class="card-title" id="h-hs">Secções do ecrã principal</h2>' +
@@ -1206,6 +1210,19 @@
         renumber().then(function (okAll) { if (alive(el)) { toast(okAll ? 'Ordem dos banners guardada.' : 'Não foi possível guardar a ordem. Recarrega a página.'); } });
       }
     };
+    var br = el.querySelector('#bn-rot');
+    if (br) {
+      br.onchange = function () {
+        var sec = parseInt(br.value, 10); br.disabled = true;
+        api('PATCH', '/rest/v1/home_sections?key=eq.banners', { body: { rotate_seconds: sec }, prefer: 'return=representation' }).then(function (r) {
+          if (!alive(el)) { return; }
+          br.disabled = false;
+          if (!r.ok || !r.data || !r.data.length) { toast(r.error || 'Não foi possível guardar o tempo.'); return; }
+          ban.rotate_seconds = sec; try { localStorage.removeItem('mova.catalog.v5'); } catch (e) { /* sem armazenamento */ }
+          toast(sec === 0 ? 'Os banners deixam de deslizar sozinhos.' : 'Os banners passam a deslizar a cada ' + sec + ' segundos.');
+        });
+      };
+    }
     var bv = el.querySelector('#bn-vis');
     if (bv) {
       bv.onchange = function () {

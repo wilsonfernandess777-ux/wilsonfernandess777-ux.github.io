@@ -414,9 +414,20 @@
       api('POST', '/rest/v1/rpc/admin_overview', { body: {} }),
       api('GET', '/rest/v1/orders?select=code,total,status,created_at,customers(full_name,phone,email),stores(name)&order=created_at.desc&limit=6'),
       api('POST', '/rest/v1/rpc/admin_customers', { body: { p_search: null, p_sort: 'top', p_limit: 5, p_offset: 0 } }),
-      api('GET', '/rest/v1/auto_settings?select=mail_user,mail_tested_at,email_confirm_signup&limit=1')
+      api('GET', '/rest/v1/auto_settings?select=mail_user,mail_tested_at,email_confirm_signup&limit=1'),
+      api('POST', '/rest/v1/rpc/admin_gateway_status', { body: {} }),
+      api('POST', '/rest/v1/rpc/admin_push_devices', { body: {} }),
+      api('GET', '/rest/v1/stores?select=id&is_house=eq.false&is_active=eq.true&opens_at=is.null&limit=50'),
+      api('GET', '/rest/v1/products?select=id&is_available=eq.false&limit=1000')
     ]).then(function (res) {
       var o = res[0], rec = res[1], top = res[2], ms = res[3];
+      /* Lista de lançamento: o que ainda falta ligar ou preencher (cada falha de leitura simplesmente não mostra o aviso). */
+      var gw = res[4] && res[4].ok && res[4].data ? res[4].data : null, devs = res[5] && res[5].ok && typeof res[5].data === 'number' ? res[5].data : null;
+      REAL.launch = {
+        gwKey: gw ? !!gw.key_saved : null, gwMode: gw ? gw.mode : null, devices: devs,
+        noHours: res[6] && res[6].ok && Array.isArray(res[6].data) ? res[6].data.length : 0,
+        hidden: res[7] && res[7].ok && Array.isArray(res[7].data) ? res[7].data.length : 0
+      };
       REAL.mail = ms && ms.ok && Array.isArray(ms.data) && ms.data[0] ? { ready: !!(ms.data[0].mail_user && ms.data[0].mail_tested_at), on: ms.data[0].email_confirm_signup !== false } : null;
       REAL.top = (top && top.ok && Array.isArray(top.data) ? top.data : []).filter(function (c) { return Number(c.paid_total) > 0; });
       if (!o.ok || !o.data) {
@@ -580,6 +591,14 @@
       items += '<a class="qa" href="#automaticos"><span class="qa-ico">' + ic('info', 22) + '</span><span><div class="qa-t">Pedir o código ao criar conta</div>' +
         '<div class="qa-s">O Gmail já funciona, mas o interruptor «Pedir o Gmail e um código a quem cria conta» está desligado.</div></span></a>';
     }
+    var L = REAL.launch || {};
+    function qa(href, t, sub) { return '<a class="qa" href="' + href + '"><span class="qa-ico">' + ic('info', 22) + '</span><span><div class="qa-t">' + t + '</div><div class="qa-s">' + sub + '</div></span></a>'; }
+    if (L.gwKey === false) { items += qa('#configuracoes', 'Ligar a Kambatime (pagamento online)', 'Sem a chave da Kambatime, os clientes só podem pagar por comprovativo. Cola a chave em Configurações.'); }
+    else if (L.gwKey && L.gwMode === 'test') { items += qa('#configuracoes', 'Kambatime está em modo de teste', 'Os pagamentos online são simulados. Quando fores receber a sério, guarda a chave real em Configurações.'); }
+    if (L.devices === 0) { items += qa('#notificacoes', 'Ativar as notificações no teu telemóvel', 'Ainda não há nenhum telemóvel registado. Abre a app no teu telemóvel, toca em «Ativar» e testa um aviso.'); }
+    if (L.noHours > 0) { items += qa('#lojas', 'Horário de ' + L.noHours + (L.noHours === 1 ? ' loja' : ' lojas'), 'Sem horário, a loja aparece sempre aberta. Preenche «Abre às» e «Fecha às» em Lojas.'); }
+    if (L.hidden > 0) { items += qa('#precos', L.hidden + (L.hidden === 1 ? ' produto escondido' : ' produtos escondidos') + ' à espera de preço', 'Define o preço real em Preços e margem e liga «Disponível» para aparecerem aos clientes.'); }
+    if (/\.github\.io$/i.test(location.hostname)) { items += '<div class="qa"><span class="qa-ico">' + ic('info', 22) + '</span><span><div class="qa-t">Ligar o domínio próprio</div><div class="qa-s">O site ainda está em ' + esc(location.hostname) + '. Quando o domínio estiver comprado e apontado, diz-me e eu mudo o resto (partilha, e-mails, avisos).</div></span></div>'; }
     if (!items) { return ''; }
     return '<section class="card" aria-labelledby="h-todo"><div class="card-head"><div><h2 class="card-title" id="h-todo">Falta ligar</h2><p class="card-sub">Faz isto uma vez e fica a funcionar sozinho.</p></div></div><div class="quick">' + items + '</div></section>';
   }

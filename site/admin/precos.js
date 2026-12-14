@@ -115,7 +115,7 @@
         S.busy = false;
         if (res.ok) {
           toast('Margem de ' + (r.p + r.d) + ' % aplicada a ' + res.data + ' produtos.');
-          try { localStorage.removeItem('mova.catalog.v4'); } catch (e) { /* sem armazenamento */ }
+          try { localStorage.removeItem('mova.catalog.v5'); } catch (e) { /* sem armazenamento */ }
           load();
         } else { S.err = 'Não foi possível aplicar a margem. ' + (res.error || ''); paint(); }
       });
@@ -128,7 +128,7 @@
         if (!alive(body)) { return; }
         if (res.ok) {
           toast('Guardado: ' + kz(Number(res.data)) + '.');
-          try { localStorage.removeItem('mova.catalog.v4'); } catch (e) { /* sem armazenamento */ }
+          try { localStorage.removeItem('mova.catalog.v5'); } catch (e) { /* sem armazenamento */ }
           S.edit = ''; load(true);
         } else { toast('Não foi possível guardar. ' + (res.error || '')); }
       });
